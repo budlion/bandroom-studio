@@ -31,6 +31,7 @@ private struct PerformanceMIDI: View {
   @StateObject private var input = Keyboard3()
   @State private var showing = false
   var compact = false
+  var buttonHeight: CGFloat = 28
   @State private var source: UInt32 = 0
   @State private var channel = 0
   @State private var outputs = [AudioPort3]()
@@ -45,7 +46,7 @@ private struct PerformanceMIDI: View {
     #endif
   }
   var body: some View {
-    pad(compact ? "" : "MIDI", s.midiPedals.isEmpty ? "cable.connector" : "pianokeys", input.connected, 28) {
+    pad(compact ? "" : "MIDI", s.midiPedals.isEmpty ? "cable.connector" : "pianokeys", input.connected, buttonHeight) {
       refresh()
       showing = true
     }
@@ -136,15 +137,44 @@ let shapes = [
   "G7": "320001", "A7": "x02020", "D7": "xx0212", "E7": "020100",
 ]
 enum PianoWindow3 {
+  static let manualWidth: CGFloat = 52 * 33
+  static let dialsWidth: CGFloat = 190
+  static let gap: CGFloat = 8
+
+  static func fitsDials(width: CGFloat, large: Bool, pinned: Bool) -> Bool {
+    pinned || large || width < manualWidth || width - dialsWidth - gap >= manualWidth
+  }
+
+  static func autoSplit(width: CGFloat, short: Bool) -> Bool {
+    width < (short ? 1100 : 750)
+  }
+
   static func notes(octave: Int, window: Int, large: Bool, width: CGFloat = 0) -> [Int] {
     if large {
       let first = clip(octave * 12, 21, 84)
       return Array(first...(first + 24))
     }
     // A full manual needs 52 white keys with at least 33 points per key.
-    if width >= 52 * 33 { return Array(21...108) }
+    if width >= manualWidth { return Array(21...108) }
     let start = [21, 24, 36, 48, 60, 61][clip(window, 0, 5)]
     return Array(start..<(start + 48))
+  }
+}
+
+/// Keyboard and string art occupies space above the playing surface, never over a hit zone.
+struct PlayingArea3 {
+  let height: CGFloat
+  let split, compact: Bool
+  var art: CGFloat { compact || height < 360 ? 0 : split ? 32 : 56 }
+  var playable: CGFloat { height - art }
+
+  // The top 61% of a white key is shared with the black keys in keys(_:_:_:_:).
+  static func labelBand(_ key: CGRect, hints: Bool) -> (name: CGRect, hint: CGFloat) {
+    let clear = key.height * 0.39
+    let hint = hints ? min(18, max(0, (clear - 5) / 2)) : 0
+    let band = CGRect(x: key.minX, y: key.maxY - clear + 2, width: key.width,
+      height: max(0, clear - hint - 6))
+    return (band, hint)
   }
 }
 
@@ -154,11 +184,14 @@ struct Instrument: View {
   @AppStorage("bandroom.piano.doubleLarge") private var doubleLarge = true
   @State private var options = false
   @AppStorage("bandroom.piano.singleLarge") private var singleLarge = false
+  @AppStorage("bandroom.piano.pinDials") private var pinDials = false
   @ObservedObject var s: Studio
   @Environment(\.studioSkin) private var skin
   @Binding var computerOctave: Int
   var focusedKeys = false
   var floatingPedals = false
+  var compactStage = false
+  private var buttonHeight: CGFloat { compactStage ? 44 : 28 }
   @State private var pedals = false
   var t: Int { s.track }
   var classical: Bool { s.song.genre == .classical }
@@ -177,12 +210,18 @@ struct Instrument: View {
   }
   var body: some View {
     GeometryReader { g in
-      let wide = s.practice == nil && g.size.width > 970 && g.size.height >= 336 && !focusedKeys
-      let w = max(1, g.size.width - (wide ? 198 : 0))
-      let split = s.practice == nil && t == 0 && (s.split ?? (w < 750 || (floatingPedals && w < 900)))
-      VStack(alignment: .leading, spacing: 6) {
+      let split = s.practice == nil && t == 0 &&
+        (s.split ?? PianoWindow3.autoSplit(width: g.size.width, short: floatingPedals))
+      let large = split ? doubleLarge : singleLarge
+      let wide = s.practice == nil && g.size.width > 970 && g.size.height >= 336 && !focusedKeys &&
+        (t != 0 || PianoWindow3.fitsDials(width: g.size.width, large: large, pinned: pinDials))
+      let w = max(1, g.size.width - (wide ? PianoWindow3.dialsWidth + PianoWindow3.gap : 0))
+      VStack(alignment: .leading, spacing: focusedKeys ? 0 : compactStage ? 2 : 6) {
+        // Keep the connected MIDI input alive when hiding the toolbar.
         toolbar(split, width: w).strip()
-        HStack(spacing: 8) {
+          .frame(height: focusedKeys ? 0 : nil).clipped()
+          .allowsHitTesting(!focusedKeys).accessibilityHidden(focusedKeys)
+        HStack(spacing: PianoWindow3.gap) {
           GeometryReader { box in
             let h = max(1, box.size.height)
             if t == 3 {
@@ -198,14 +237,15 @@ struct Instrument: View {
             .settle3(split, travel: 0)
             .settle3(split ? doubleLarge : singleLarge, travel: 0)
             .clipShape(RoundedRectangle(cornerRadius: skin.isCandy ? 14 : 8))
-          if wide { Dials(s: s).frame(width: 190) }
+          if wide { Dials(s: s).frame(width: PianoWindow3.dialsWidth) }
         }
-        if !focusedKeys && g.size.height > 310 && t != 4 && s.practice == nil {
+        if !focusedKeys && !floatingPedals && g.size.height > 310 && t != 4 &&
+          s.practice == nil && (t != 0 || showKeyHints) {
           Text(t == 3 ? s.l("鼓组 · A S D F G H J K Q W E", "Kit · A S D F G H J K Q W E") : keyHint)
             .font(.caption2).foregroundStyle(.secondary).lineLimit(1).fixedSize().strip()
         }
       }
-    }.padding(8).background(
+    }.padding(compactStage ? 3 : 8).background(
       skin == .classic ? rgb(classical ? 0x0d1713 : 0x171211) : skin.panel,
       in: RoundedRectangle(cornerRadius: skin.isCandy ? 18 : 10))
   }
@@ -241,7 +281,7 @@ struct Instrument: View {
         }
       }
     } label: {
-      face(s.song.piano.title(s.enMode), "pianokeys", true, 28)
+      face(s.song.piano.title(s.enMode), "pianokeys", true, buttonHeight)
     }.fixedSize().help(s.l("切换钢琴音色", "Choose piano sound"))
   }
   private func movePiano(_ direction: Int) {
@@ -252,28 +292,31 @@ struct Instrument: View {
     let large = split ? doubleLarge : singleLarge
     let range = notes(split, width: width)
     let entire = range.count == 88
-    return HStack(spacing: 5) {
-      pad(icons ? "" : split ? s.l("单排", "Single") : s.l("双排", "Double"), "rectangle.split.1x2", icons && split, 28) {
+    let rangeLabel = pitch(range.first!) + "–" + pitch(range.last!)
+    return HStack(spacing: width < 335 ? 2 : 5) {
+      pad(icons ? "" : split ? s.l("单排", "Single") : s.l("双排", "Double"), "rectangle.split.1x2", icons && split, buttonHeight) {
         s.releaseAll()
         s.split = !split
       }.contextMenu { Button(s.l("自动", "Auto")) { s.releaseAll(); s.split = nil } }
         .accessibilityLabel(split ? s.l("切换到单排", "Switch to single row") : s.l("切换到双排", "Switch to double row"))
       pad(icons ? "" : large ? s.l("缩小", "Smaller") : s.l("放大", "Larger"),
-          large ? "minus.magnifyingglass" : "plus.magnifyingglass", false, 28) {
+          large ? "minus.magnifyingglass" : "plus.magnifyingglass", false, buttonHeight) {
         s.releaseAll()
         if split { doubleLarge.toggle() } else { singleLarge.toggle() }
       }.accessibilityLabel(large ? s.l("缩小琴键", "Smaller keys") : s.l("放大琴键", "Larger keys"))
-      pad("", "chevron.left", false, 28) {
+      pad("", "chevron.left", false, buttonHeight) {
         s.releaseAll()
         if large { computerOctave -= 1 } else { movePiano(-1) }
       }.disabled(entire || (large ? computerOctave <= PerformanceKeys(track: 0).lower : s.oct == 0))
         .accessibilityLabel(s.l("降低八度", "Lower octave"))
-      Text(pitch(range.first!) + "–" + pitch(range.last!)).font(.caption).monospacedDigit().fixedSize()
-      pad("", "chevron.right", false, 28) {
+        .accessibilityValue(rangeLabel)
+      if width >= 335 { Text(rangeLabel).font(.caption).monospacedDigit().fixedSize() }
+      pad("", "chevron.right", false, buttonHeight) {
         s.releaseAll()
         if large { computerOctave += 1 } else { movePiano(1) }
       }.disabled(entire || (large ? computerOctave >= PerformanceKeys(track: 0).upper : s.oct == 5))
         .accessibilityLabel(s.l("升高八度", "Higher octave"))
+        .accessibilityValue(rangeLabel)
     }
   }
   private var pianoOptions: some View {
@@ -311,9 +354,11 @@ struct Instrument: View {
   }
   func toolbar(_ split: Bool, width: CGFloat) -> some View {
     let compact = t == 0 && s.practice == nil && width < 1250
-    let condensed = t != 0 && t != 4 && width < (t == 1 && s.strum ? 1030 : 750)
-    return HStack(spacing: compact ? 4 : 7) {
-      if t != 4 { PerformanceMIDI(s: s, compact: (compact || condensed) && width < 395) }
+    let condensed = t != 0 && t != 4 && (compactStage || width < (t == 1 && s.strum ? 1030 : 750))
+    return HStack(spacing: compact ? (width < 335 ? 2 : 4) : 7) {
+      if t != 4 {
+        PerformanceMIDI(s: s, compact: (compact || condensed) && width < 395, buttonHeight: buttonHeight)
+      }
       if t == 1 {
         pad(width < 425 ? "" : s.l("效果器", "Pedals"), "switch.2", floatingPedals ? pedals : s.showBoard, 28) {
           if floatingPedals { pedals = true } else { s.showBoard.toggle() }
@@ -328,10 +373,10 @@ struct Instrument: View {
         pianoSize(split, width: width, icons: width < 550)
         if width >= 680 { pianoSelector }
         if width >= 850 {
-          pad(s.l("练一句", "Practice"), "ear", false, 28) { s.openPractice() }
+          pad(s.l("练一句", "Practice"), "ear", false, buttonHeight) { s.openPractice() }
             .disabled(s.rec || s.running)
         }
-        pad(width < 410 ? "" : s.l("更多", "More"), "ellipsis.circle", options, 28) { options = true }
+        pad(width < 410 ? "" : s.l("更多", "More"), "ellipsis.circle", options, buttonHeight) { options = true }
           .accessibilityLabel(s.l("音色、键位与练习", "Piano sound, key hints and practice"))
           .popover(isPresented: $options) { pianoOptions }
       } else if t == 0 {
@@ -354,10 +399,10 @@ struct Instrument: View {
         if t == 1 || t == 2 {
           stringControls(compact: true)
         } else {
-          Text(s.name(t)).font(.headline).foregroundStyle(skin.accent)
+          if !s.full { Text(s.name(t)).font(.headline).foregroundStyle(skin.accent) }
           if t != 3 { keyMode }
         }
-        pad(width < 460 ? "" : s.l("更多", "More"), "ellipsis.circle", options, 28) { options = true }
+        pad(width < 460 ? "" : s.l("更多", "More"), "ellipsis.circle", options, buttonHeight) { options = true }
           .accessibilityLabel(s.l("更多乐器控制", "More instrument controls"))
           .popover(isPresented: $options) {
             VStack(spacing: 12) {
@@ -388,15 +433,24 @@ struct Instrument: View {
         Text(pitch(lesson.register * 12) + " – " + pitch(lesson.register * 12 + 24)).font(.caption)
       } else if !compact && !condensed {
         instrumentOptions
+        if t == 0 {
+          let label = s.l("固定音色旋钮", "Pin tone dials")
+          pad("", pinDials ? "pin.fill" : "pin", pinDials, 28) { pinDials.toggle() }
+            .accessibilityLabel(label).accessibilityValue(pinDials ? s.l("开", "On") : s.l("关", "Off"))
+            .help(label)
+        }
       }
     }
   }
   @ViewBuilder private var keyMode: some View {
     if [6, 7].contains(t) {
-      pad(pluck ? s.l("键盘", "Keys") : s.l("弦列", "Strings"), "", false, 25) { s.strings.toggle() }
+      pad(pluck ? s.l("键盘", "Keys") : s.l("弦列", "Strings"), "", false, buttonHeight) { s.strings.toggle() }
     }
-    if t != 0 { pad("", "magnifyingglass", s.magnify, 25) { s.magnify.toggle() } }
-    pad(s.l("延音", "Hold"), "", s.sustain, 25) { s.sustain.toggle() }
+    if t != 0 {
+      pad("", "magnifyingglass", s.magnify, buttonHeight) { s.magnify.toggle() }
+        .accessibilityLabel(s.l("放大乐器", "Magnify instrument"))
+    }
+    pad(s.l("延音", "Hold"), "", s.sustain, buttonHeight) { s.sustain.toggle() }
   }
   @ViewBuilder private var chordShape: some View {
     ForEach(0..<6, id: \.self) { i in
@@ -443,14 +497,15 @@ struct Instrument: View {
     if t != 3 && t != 4 { keyControls }
     if t != 4 { velocity }
     pad("", "slider.horizontal.3", false, 25) { s.sheet = "tone" }
+      .accessibilityLabel(s.l("音色", "Tone"))
   }
   func keyboard(_ w: CGFloat, _ h: CGFloat, _ split: Bool) -> some View {
     let notes = notes(split, width: w)
     let mapping = PerformanceKeys(track: t).pianoHints(octave: computerOctave)
     let hints = (s.practice?.showKeys ?? showKeyHints) ? mapping : [:]
-    let top: CGFloat = focusedKeys || h < 210 || (floatingPedals && split) ? 0 :
-      t == 0 && split ? (h < 230 ? 0 : min(82, h * 0.15)) : h * (t == 0 ? 0.24 : pluck ? 0.46 : 0.41)
-    let height = h - top
+    let area = PlayingArea3(height: h, split: split, compact: focusedKeys || floatingPedals)
+    let top = area.art
+    let height = area.playable
     let count = max(1, pluck ? notes.count : notes.filter { !black($0) }.count / (split ? 2 : 1))
     let width = max(w, CGFloat(count) * (s.practice != nil ? 20 : t == 0 ? 23 : s.magnify ? 51 : pluck ? 15 : 23))
     let zones =
@@ -496,7 +551,7 @@ struct Instrument: View {
                   ? rgb(on ? 0x96541d : 0x34190c) : (on ? skin.selected : skin.base)
                 c.fill(Path(r), with: .color(wood))
                 c.fill(
-                  Path(CGRect(x: r.midX, y: 0, width: 1.6, height: height - 23)),
+                  Path(CGRect(x: r.midX, y: 0, width: 1.6, height: max(0, height - 23))),
                   with: .color(
                     skin.isCandy ? CandyScale.color(n) : n % 12 == 0 ? .red : skin.track(0)))
               } else {
@@ -530,20 +585,18 @@ struct Instrument: View {
                   continue
                 }
               }
-              // Only the bottom 39% of a white key is clear of overlapping black keys.
-              // Share that space with the note name even in the short two-row layout.
-              let badge = hints.isEmpty ? 0 : min(18, max(0, (r.height * 0.39 - 5) / 2))
+              let band = PlayingArea3.labelBand(r, hints: !hints.isEmpty)
               if let hint = hints[n] {
-                drawHint(hint, in: r, height: badge, dark: false, context: &c)
+                drawHint(hint, in: r, height: band.hint, dark: false, context: &c)
               }
-              let nameSpace = r.height * 0.39 - badge
               if skin.isCandy && !pluck {
-                drawScaleKey(n, in: r, reserved: badge, context: &c)
+                drawScaleKey(n, in: band.name, compact: floatingPedals || r.height < 160, context: &c)
                 continue
               }
-              let y = hints.isEmpty ? r.maxY - 14 : r.maxY - badge - min(14, nameSpace / 2 + 2)
+              let y = pluck ? r.maxY - 14 : max(band.name.midY, band.name.maxY - 11)
+              let size = min(pluck ? 11 : 14, r.width * 0.36, max(1, band.name.height * 0.8))
               c.draw(
-                Text(pitch(n)).font(.system(size: min(11, r.width * 0.36), weight: .semibold))
+                Text(pitch(n)).font(.system(size: size, weight: .semibold))
                   .foregroundColor(pluck ? skin.text : .black.opacity(0.7)),
                 at: CGPoint(x: r.midX, y: y))
             }
@@ -594,22 +647,23 @@ struct Instrument: View {
       at: CGPoint(x: box.midX, y: box.midY))
   }
   private func drawScaleKey(
-    _ n: Int, in r: CGRect, reserved: CGFloat, context c: inout GraphicsContext
+    _ n: Int, in r: CGRect, compact: Bool, context c: inout GraphicsContext
   ) {
-    let available = r.height * 0.39 - reserved
-    let height = min(20, r.height * 0.30, max(1, available - 5))
-    let width = min(38, r.width - 3)
+    guard r.height >= 5 else { return }
+    let showScale = !compact && r.height >= 40
+    let height = min(showScale ? 20 : 23, r.height)
+    let width = min(40, r.width - 3)
     let box = CGRect(
-      x: r.midX - width / 2, y: r.maxY - reserved - height - 4, width: width, height: height)
-    let label = CandyScale.names[CandyScale.step(n)]
+      x: r.midX - width / 2, y: r.maxY - height, width: width, height: height)
+    let label = showScale ? CandyScale.names[CandyScale.step(n)] : pitch(n)
     let textColor = rgb(0x262044)
     c.fill(Path(roundedRect: box, cornerRadius: height / 2), with: .color(CandyScale.color(n)))
-    let size = min(13, max(9, height * 0.68), width * 0.47)
+    let size = min(14, height * 0.68, width * 0.47)
     c.draw(
       Text(label).font(.system(size: size, weight: .heavy, design: .rounded)).foregroundColor(
         textColor),
       at: CGPoint(x: r.midX, y: box.midY))
-    if available > height + 20 {
+    if showScale {
       c.draw(
         Text(pitch(n)).font(.system(size: 10, weight: .medium)).foregroundColor(textColor),
         at: CGPoint(x: r.midX, y: box.minY - 8))

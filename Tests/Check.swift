@@ -2,6 +2,97 @@ import AVFoundation
 import SwiftUI
 
 @main struct Check {
+  // PLAY-01: a compact two-row piano and a landscape guzheng, in either UI language.
+  @MainActor private static func checkPlaySurface() {
+    let phone = StageLayout3(width: 667, height: 318)
+    precondition(phone.shortStage && PianoWindow3.autoSplit(width: 940, short: true))
+    precondition(!PianoWindow3.autoSplit(width: 940, short: false))
+    let notes = PianoWindow3.notes(octave: 5, window: 2, large: true)
+    let surface = PlayingArea3(height: 206, split: true, compact: true)
+    let zones = keys(notes, 633, surface.playable, true)
+    let whites = zones.filter { !black($0.n) }
+    let blacks = zones.filter { black($0.n) }
+    precondition(whites.count == 16 && whites.filter { $0.n == 72 }.count == 2)
+    for key in whites {
+      precondition(key.rect.width >= 44)
+      for hints in [false, true] {
+        let band = PlayingArea3.labelBand(key.rect, hints: hints)
+        precondition(band.name.height > 12 && key.rect.contains(band.name))
+        precondition(band.name.maxY + band.hint < key.rect.maxY)
+        precondition(!blacks.contains { $0.rect.intersects(band.name) })
+        let point = CGPoint(x: band.name.midX, y: band.name.midY)
+        precondition(zones.last(where: { $0.rect.contains(point) })?.n == key.n)
+      }
+    }
+    precondition(PlayingArea3(height: 244, split: false, compact: true).playable == 244)
+    precondition(PlayingArea3(height: 359, split: true, compact: false).art == 0)
+    precondition(PlayingArea3(height: 400, split: true, compact: false).art == 32)
+    precondition(PlayingArea3(height: 400, split: false, compact: false).art == 56)
+    for width: CGFloat in [1715, 1716, 1800, 1913, 1914, 2520] {
+      let dials = PianoWindow3.fitsDials(width: width, large: false, pinned: false)
+      let remaining = width - (dials ? 198 : 0)
+      let manual = PianoWindow3.notes(octave: 5, window: 2, large: false, width: remaining)
+      precondition(manual.count == (width >= 1716 ? 88 : 48))
+      precondition(PianoWindow3.fitsDials(width: width, large: false, pinned: true))
+    }
+    var contacts = SurfaceContacts3()
+    let center = CGPoint(x: 100, y: 30)
+    let stage = Studio(restore: false)
+    for id in [1, 2, 3, -1, -4096] { stage.held[id] = Note(t: 0, n: 72, s: -1, d: 1) }
+    for id in 1...3 { precondition(contacts.move(id, to: center, began: true) == center) }
+    precondition(contacts.end(1))
+    stage.release(1)
+    precondition(stage.held[2]?.n == 72 && stage.held[3]?.n == 72)
+    for id in contacts.cancel() { stage.release(id) }
+    precondition(Set(stage.held.keys) == [-1, -4096], "rotation must preserve keyboard and MIDI")
+    precondition(contacts.move(2, to: .zero, began: false) == nil && !contacts.end(2))
+    precondition(contacts.move(2, to: .zero, began: true) == .zero)
+    stage.releaseAll()
+    print("PLAY-01 layout, shared notes, finger cancellation and MIDI isolation passed")
+  }
+
+  // Optional window-server check. Measure the native input view, not just the drawing canvas.
+  @MainActor private static func checkStageFrames() throws {
+    _ = NSApplication.shared
+    let domain = "studio.play." + UUID().uuidString
+    guard let prefs = UserDefaults(suiteName: domain) else { throw Failure.invalid }
+    defer { prefs.removePersistentDomain(forName: domain) }
+    let stage = Studio(restore: false)
+    stage.full = true
+    stage.producing = false
+    func surface(_ view: NSView) -> CGSize? {
+      if view is Surface.InputView { return view.bounds.size }
+      for child in view.subviews {
+        if let size = surface(child) { return size }
+      }
+      return nil
+    }
+    let cases = [(0, 320, 570, false), (0, 667, 318, false), (7, 844, 390, false),
+      (7, 667, 318, true), (0, 1800, 900, false), (0, 1800, 900, true)]
+    for (track, width, height, option) in cases {
+      stage.select(track, 0)
+      prefs.set(option, forKey: "bandroom.strings.focus")
+      prefs.set(option, forKey: "bandroom.piano.pinDials")
+      let size = CGSize(width: width, height: height)
+      let root = Rack(s: stage).frame(width: size.width, height: size.height).defaultAppStorage(prefs)
+      let view = NSHostingView(rootView: root)
+      let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless,
+        backing: .buffered, defer: false)
+      window.contentView = view
+      view.layoutSubtreeIfNeeded()
+      RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+      view.layoutSubtreeIfNeeded()
+      guard let actual = surface(view) else { throw Failure.invalid }
+      precondition(actual.height >= (track == 7 ? 220 : 200))
+      if width == 1800 { precondition((actual.width >= PianoWindow3.manualWidth) != option) }
+      print("PLAY-01", track, size, "focus / pinned", option, "surface", actual)
+      guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { throw Failure.invalid }
+      view.cacheDisplay(in: view.bounds, to: bitmap)
+      guard let png = bitmap.representation(using: .png, properties: [:]) else { throw Failure.invalid }
+      try png.write(to: URL(fileURLWithPath: "Play-\(track)-\(width)-\(option).png"))
+    }
+  }
+
   @MainActor static func main() throws {
     if CommandLine.arguments.contains("--test-server") {
       guard let socketDir = ProcessInfo.processInfo.environment["BANDROOM_SOCKET_DIR"] else {
@@ -17,6 +108,8 @@ import SwiftUI
       }
       return
     }
+    checkPlaySurface()
+    if CommandLine.arguments.contains("--play-layout") { try checkStageFrames(); return }
     let a = Song.demo(true)
     let score = try String(contentsOfFile: "Stars.csv", encoding: .utf8)
     let rows = score.split(whereSeparator: \.isNewline).map(String.init)
