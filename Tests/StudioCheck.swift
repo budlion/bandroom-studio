@@ -2,6 +2,151 @@ import AVFoundation
 import SwiftUI
 
 @main struct StudioCheck {
+  // REC-01 | Production desk, Opus v3, both languages. Synthetic host times,
+  // no audio device, no microphone, no wall-clock sleeps.
+  @MainActor private static func checkPhraseRecording(_ check: (Bool, String) throws -> Void) throws {
+    let desk = Desk3(vault: nil)
+    var score = Opus()
+    score.bars = [
+      Bar3(n: 1, bpm: 160, endBPM: 148), Bar3(n: 7, d: 8, bpm: 148, endBPM: 182),
+      Bar3(n: 3, bpm: 182, endBPM: 170), Bar3(n: 2, bpm: 170, endBPM: 150),
+      Bar3(n: 6, d: 8, bpm: 150, endBPM: 155), Bar3(n: 2, bpm: 155, endBPM: 155),
+    ]
+    score.parts[0].notes = [Tone3(pitch: 53, start: 0, duration: 3)]
+    score.parts[0].solo = true
+    desk.install(score)
+    let depth = desk.undo.count
+    let revision = desk.revision
+    desk.at = score.clock.beats[4]
+    try check((try? PhraseSelection3(desk).timing()) == nil, "refuse a partial four-bar range")
+    desk.loop = BarLoop3(first: 1, count: 3)
+    try check((try? PhraseSelection3(desk).timing()) == nil, "do not silently extend a short loop")
+    desk.loop = BarLoop3(first: 1, count: 4)
+    let selection = PhraseSelection3(desk)
+    let timing = try selection.timing()
+    let backing = try PhrasePlayer3.render(score, timing: timing, countIn: true)
+    let playback = try PhrasePlayer3.render(score, timing: timing, countIn: false)
+    let count = timing.countFrames
+    try check(count == sampleFrame(3.5 * 60 / 148) &&
+      Int(backing.frameLength) == count + timing.frames.count &&
+      Int(playback.frameLength) == timing.frames.count, "one count-in bar before four backing bars")
+    let pcm = backing.floatChannelData![0]
+    for n in 0..<7 {
+      let position = sampleFrame(Double(n) * 30 / 148)
+      try check(abs(pcm[position + 8]) > 0.05 && pcm[position + 1800] == 0,
+        "subdivisions follow the count-in meter")
+    }
+    let reference = playback.floatChannelData![0]
+    try check((0..<timing.frames.count).allSatisfy { pcm[count + $0] == reference[$0] }
+      && (0..<4096).contains { abs(reference[$0]) > 1e-6 },
+      "backing starts on the exact sample with audio from the previous bar")
+    var errors = [Double]()
+    var latest: PhraseTake3?
+    let midi = Keyboard3()
+    for run in 0..<20 {
+      let start = mach_absolute_time() + AVAudioTime.hostTime(forSeconds: Double(10 * run))
+      let pass = try PhraseRecording3(selection: selection, instrument: 0, playbackStart: start)
+      midi.onTimedPerformance = pass.midi
+      pass.touch(1, pitch: 72, at: pass.origin - 1)
+      midi.event(pass.origin - 1, 9, 1, 72, 71)
+      pass.touch(1, pitch: 60, at: pass.origin)
+      pass.touch(1, pitch: 60, at: pass.origin + 1)
+      pass.touch(1, pitch: nil, at: pass.origin + AVAudioTime.hostTime(forSeconds: 0.04))
+      let target = timing.start + (timing.end - timing.start) * Double(run + 1) / 22
+      let at = timing.clock.seconds(target) - timing.clock.times[timing.first]
+      let stamp = pass.origin + AVAudioTime.hostTime(forSeconds: at)
+      midi.event(stamp, 9, 0, 61, 88)
+      midi.event(stamp, 11, 0, 64, 127)
+      midi.event(stamp, 9, 0, 61, 0)
+      midi.event(stamp + AVAudioTime.hostTime(forSeconds: 0.05), 11, 0, 64, 0)
+      pass.touch(2, pitch: 62, at: stamp + AVAudioTime.hostTime(forSeconds: 0.06))
+      midi.event(pass.end, 9, 0, 66, 110)
+      let take = try pass.finish(at: pass.end + AVAudioTime.hostTime(forSeconds: 1))
+      latest = take
+      let notes = take.part.notes
+      try check(notes.map(\.pitch) == [60, 61, 62] && notes[0].start == timing.start &&
+        notes[1].velocity == 88 && notes[2].start + notes[2].duration == timing.end &&
+        take.part.solo && pass.pressed.isEmpty, "bounded take preserves velocity and clamps held notes")
+      let on = timing.clock.seconds(notes[1].start)
+      let off = timing.clock.seconds(notes[1].start + notes[1].duration)
+      try check(abs((off - on) - 0.05) < 1e-6, "MIDI sustain records pedal length")
+      errors.append(abs(on - timing.clock.seconds(target)) * 1000)
+    }
+    let p95 = errors.sorted()[18]
+    try check(p95 < 0.001, "synthetic host-time conversion error")
+    print(String(format: "REC-01 synthetic conversions, 20 passes, p95 %.7f ms (hardware unmeasured)", p95))
+    guard let take = latest else { throw Failure.invalid }
+    // Exercise the actual review/stop controls with a deterministic output.
+    // A late callback for a stopped player must never approve the next take.
+    final class Output: PhraseTransport3 {
+      var finish: (() -> Void)?
+      var voices = Set<UUID>()
+      func monitor(_ event: PhraseRecording3.Monitor) {
+        switch event {
+        case .down(let note): voices.insert(note.id)
+        case .up(let id): voices.remove(id)
+        }
+      }
+      func play(_ buffer: AVAudioPCMBuffer, device: String, live: Bool,
+        ready: @escaping (Result<UInt64, Error>) -> Void, finished: @escaping () -> Void) {
+        finish = finished
+        ready(.success(mach_absolute_time() - AVAudioTime.hostTime(forSeconds: 10)))
+      }
+      func stop() { voices.removeAll() }
+    }
+    let output = Output()
+    let session = PhraseSession3(makePlayer: { output })
+    func play(_ preview: Bool) throws {
+      session.start(selection, desk: desk, instrument: 0, preview: preview)
+      let deadline = Date().addingTimeInterval(12)
+      while session.active && !session.reviewing && session.recording == nil && Date() < deadline {
+        RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+      }
+      try check(session.active && (preview ? session.reviewing : session.recording != nil),
+        "scheduled phrase transport starts")
+      if let pass = session.recording {
+        session.midi(pass.origin, 9, 1, 64, 98)
+        try check(output.voices.count == 1, "live note reaches exactly one monitor")
+      }
+    }
+    try play(false)
+    output.finish?()
+    let beforeRetry = session.take?.id
+    try play(true)
+    let late = output.finish
+    session.stop()
+    late?()
+    try check(session.auditioned == nil && !session.insert(into: desk) && output.voices.isEmpty,
+      "a stopped review cannot authorize insertion")
+    try play(true)
+    output.finish?()
+    try check(beforeRetry != nil && session.auditioned == beforeRetry, "full review authorizes this take")
+    try play(false)
+    output.finish?()
+    try check(session.take?.id != beforeRetry && session.auditioned == nil, "retry requires a fresh listen")
+    session.discard()
+    try check(session.take == nil && !session.active && desk.revision == revision &&
+      desk.undo.count == depth, "discard does not edit or save")
+
+    let rejected: Void? = try? desk.insertPhrase(take, auditioned: UUID())
+    desk.loop = nil
+    let moved: Void? = try? desk.insertPhrase(take, auditioned: take.id)
+    desk.loop = selection.loop
+    try check(rejected == nil && moved == nil && desk.undo.count == depth &&
+      desk.revision == revision && desk.score == score, "retry, stale range and wrong audition are inert")
+    try desk.insertPhrase(take, auditioned: take.id)
+    try check(desk.score == take.score && desk.focus == take.part.id &&
+      desk.undo.count == depth + 1 && desk.score.parts.dropLast() == score.parts[...],
+      "insert exactly the reviewed take once, preserving the original tracks")
+    desk.history(false)
+    desk.loop = selection.loop
+    desk.at = selection.at
+    desk.focus = selection.focus
+    let stale: Void? = try? desk.insertPhrase(take, auditioned: take.id)
+    try check(stale == nil && desk.score == score && desk.undo.count == depth,
+      "one undo restores the full project and invalidates the take even after restoring selection")
+  }
+
   @MainActor private static func checkWAVTail(_ check: (Bool, String) throws -> Void) throws {
     let desk = Desk3(vault: nil)
     var score = Opus()
@@ -462,6 +607,7 @@ import SwiftUI
         && limited.versions().isEmpty && edited.title.hasSuffix("one edit"),
         "Reject oversized save before rotation or version creation (version=\(version))")
     }
+    try checkPhraseRecording(check)
     try checkWAVTail(check)
     try checkPianoHints(check)
     try checkTempoBridge(check)
