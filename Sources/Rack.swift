@@ -861,9 +861,11 @@ struct Rack: View {
           s.pausePractice()
           s.releaseAll()
         }
-        if p == .background { s.stop() }
+        if p == .background { s.finishPerformance(leaving: false) }
       }
-      .onDisappear { s.pausePractice(exit: true) }
+      .onDisappear {
+        if !s.producing { s.finishPerformance(leaving: false) }
+      }
       .onChange(of: s.mode) { _, mode in
         if mode != 0 { s.pausePractice(exit: true) }
       }
@@ -1042,8 +1044,19 @@ struct Rack: View {
       .accessibilityLabel(s.l("切换到英文", "Switch to Chinese"))
   }
   var backToStudio: some View {
-    pad(s.l("制作台", "Studio"), "chevron.left", false, 32) { s.producing = true }
-      .accessibilityLabel(s.l("返回制作台", "Return to Studio"))
+    HStack(spacing: 5) {
+      pad(s.l("制作台", "Studio"), "chevron.left", false, 32) { s.returnToStudio() }
+        .accessibilityLabel(s.l("返回制作台", "Return to Studio"))
+        .accessibilityHint(s.l("自动保存演奏草稿，不改动制作台工程", "Save the draft and leave the Studio project unchanged"))
+      if s.full {
+        let title = tr(s.song.title)
+        let label = s.l("保存演奏 · ", "Save performance · ") + title
+        pad("", s.notice.isEmpty ? (s.dirty ? "square.and.arrow.down.fill" : "square.and.arrow.down") : "checkmark",
+            s.dirty, 32) { s.save() }
+          .disabled(s.rec).help(label).accessibilityLabel(label)
+          .accessibilityValue(s.dirty ? s.l("草稿", "Draft") : s.notice)
+      }
+    }.fixedSize()
   }
   var libraryButton: some View {
     pad(s.l("乐器库", "Library"), "plus.circle.fill", true, 35) { s.sheet = "library" }
@@ -1052,7 +1065,7 @@ struct Rack: View {
     HStack(spacing: 5) {
       libraryButton
       Menu {
-        Button(s.l("返回制作台 3.0", "Production desk")) { s.producing = true }
+        Button(s.l("返回制作台 3.0", "Production desk")) { s.returnToStudio() }
         Button(s.l("脚本编曲 · ABC / JS", "Score editor · ABC / JS")) {
           s.stop()
           s.sheet = "script"
@@ -1104,7 +1117,7 @@ struct Rack: View {
       }.fixedSize()
       pad(s.notice.isEmpty ? s.l("保存", "Save") : tr(s.notice), "square.and.arrow.down", false, 35) {
         s.save()
-      }
+      }.disabled(s.rec)
       Menu {
         Button(s.l("混音 WAV", "Mix WAV")) { s.output("wav") }
         Menu(s.l("独轨 WAV", "Stems WAV")) {
@@ -1127,13 +1140,14 @@ struct Rack: View {
         s.select(s.track, s.song.loop ? s.song.lo : 0)
       }
       pad("", s.running ? "pause.fill" : "play.fill", true, 38) { play() }
+        .accessibilityLabel(s.running ? s.l("停止", "Stop") : s.l("播放", "Play"))
       Button {
         if s.running { s.stop() } else if s.track == 4 { s.voiceRecord() } else { s.start(true) }
       } label: {
         face("", "", s.rec, 38).overlay(
           Image(systemName: s.rec ? "stop.fill" : "record.circle").font(.title2).foregroundStyle(
             .red))
-      }
+      }.accessibilityLabel(s.rec ? s.l("停止录音", "Stop recording") : s.l("录音", "Record"))
       pad("", "repeat", s.song.loop, 38) {
         s.song.loop.toggle()
         s.dirty = true

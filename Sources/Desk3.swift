@@ -351,6 +351,8 @@ final class Desk3: ObservableObject {
     let token = generation
     let snapshot = score
     let id = focus
+    // Track selection can change independently of the score while rendering.
+    let exportName = format == "stem" ? part.name : format
     let rate = rate
     let bits = bits
     // Playback caches use the score clock. The tail applies to WAVs and their measurements.
@@ -385,7 +387,7 @@ final class Desk3: ObservableObject {
             self.cache = data
             self.play(data)
           } else if format != "meter" {
-            self.export(data, format)
+            self.export(data, format, title: snapshot.title, suffix: exportName)
           }
         }
       } catch {
@@ -398,12 +400,12 @@ final class Desk3: ObservableObject {
       }
     }
   }
-  func export(_ data: Data, _ format: String) {
+  func export(_ data: Data, _ format: String, title: String, suffix: String) {
     let ext =
       ["staff", "number", "tab"].contains(format) ? "html" : format == "stem" ? "wav" : format
     type = UTType(filenameExtension: ext) ?? .data
     filename =
-      String((score.title + "-" + (format == "stem" ? part.name : format)).prefix(64))
+      (String(title.prefix(max(1, 63 - suffix.count))) + "-" + String(suffix.prefix(62)))
       .replacingOccurrences(of: "/", with: "-") + "." + ext
     output = Document(data)
     saving = true
