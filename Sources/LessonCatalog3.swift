@@ -69,8 +69,8 @@ enum Lesson3: String, CaseIterable, Identifiable {
       return tr("听完 Chamber Pulse 处理的乐句，再采纳这一版。",
         "Listen to the full Chamber Pulse variation, then keep it.")
     case .record:
-      return tr("跟着伴奏录四小节，试听后插入新轨。",
-        "Play along for four bars, listen back and insert your take as a new track.")
+      return tr("在四小节伴奏中弹几个音，试听后插入新轨。",
+        "Play a few notes over the four bars, listen back and insert your take as a new track.")
     case .master:
       return tr("降低母带增益，让整段合奏轻一点。",
         "Lower the master gain to make the whole mix a little quieter.")
@@ -86,8 +86,8 @@ enum Lesson3: String, CaseIterable, Identifiable {
       return tr("先点吉他的轨名，再点 S。再点一次就能恢复合奏。",
         "Tap the Guitar track name, then S. Tap S again to bring the piano back.")
     case .place:
-      return tr("在第 1 小节找一条白键对应的横行，点一下空格。",
-        "Find a row that lines up with a white key. Tap an empty spot in bar 1.")
+      return tr("第 1 小节第 3 拍留了空位，试试点一下 C4 这一行。",
+        "Try tapping the C4 row on beat 3 of bar 1. We left a gap there.")
     case .undo:
       return tr("点一次「撤销」，看看刚加的音符是否消失。",
         "Press Undo once and watch for the extra note to disappear.")

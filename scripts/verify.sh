@@ -26,7 +26,7 @@ cleanup() {
   local code=$? file
   trap - EXIT
   if [[ -n "$diagnostics" ]]; then
-    for file in "$scratch"/editor/Editor*.png "$scratch"/stage/live-host.log \
+    for file in "$scratch"/ideas/Learn-*.png "$scratch"/editor/Editor*.png "$scratch"/stage/live-host.log \
         "$scratch"/studio/live3.log "$scratch"/dsp.json; do
       [[ -f "$file" ]] || continue
       cp "$file" "$diagnostics/" || { if [[ $code == 0 ]]; then code=1; fi; }
@@ -66,7 +66,7 @@ DEST="$scratch/modules" bash Tests/check-modules.sh
 echo "Checking offline audio rendering"
 DEST="$scratch/render" bash Tests/render3.sh
 echo "Checking proposals, undo, routing permissions, recovery and playback loops"
-DEST="$scratch/ideas" bash Tests/ideas3.sh
+DEST="$scratch/ideas" bash Tests/ideas3.sh --lessons
 echo "Checking editor transactions and recovery"
 DEST="$scratch/editor" bash Tests/editor.sh
 DEST="$scratch/recovery" bash Tests/recovery.sh

@@ -179,6 +179,8 @@ import SwiftUI
   static func main() throws {
     _ = NSApplication.shared
     try pluginChecks()
+    try learningChecks()
+    if CommandLine.arguments.contains("--lessons") { try learningSnapshots() }
     for motion in StudioMotion3.allCases {
       try check(
         motion.seconds(reduced: true) == 0 && motion.curve(reduced: true) == nil

@@ -407,6 +407,7 @@ struct StudioView3: View {
       }
     case .versions: Versions3(d: d)
     case .script: Script3(d: d)
+    case .learn: LearningPath3(device: d.device, related: .related(tab: d.tab, instrument: d.part.instrument))
     case .assistant: IdeaDesk3(s: s, d: d)
     case .loop: LoopEditor3(d: d)
     }
