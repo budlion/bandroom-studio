@@ -95,3 +95,9 @@ Use a copy of a demo project. Record the commit, platform, window size, language
 | Hardware | With monitoring off and playback stopped, run `bash Tests/check-modules.sh --hardware`. Use exact names with `--probe-midi "PORT NAME"` or `--probe-output "DEVICE NAME"`. In the app, select the interface and keyboard, play varied velocities and sustain, then unplug the keyboard. Check for stuck notes and test reconnection. Audibly verify the intended output at low volume. |
 
 A successful device probe checks connection or routing only. Record the actual sample rate, channel pair, audible glitches and any measured round-trip latency separately. Review logs and screenshots for personal information before sharing them.
+
+## 3.0.0 cases
+
+See [validation and follow-up measurements](Validation-3.0.0.md). The full offline run includes [the agent surface check](../Tests/CapabilityCheck.py). Require complete coverage of the declared commands, explicit rejection of out-of-scope requests and equal-length audio for each alternative. For a performance insert, try a stale revision, undo, redo, a tempo change and a recording near the final bar.
+
+Run `Tests/ios-smoke.sh /path/to/empty-results` on a Mac with XcodeGen and an installed iPhone Simulator runtime. It creates and removes a dedicated simulator. Check the three screenshots in the result bundle, including the landscape recording controls. With the SDK only, add `--build-only` to check compilation without launching. VoiceOver speech, physical contact and real audio require separate checks.

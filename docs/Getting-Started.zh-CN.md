@@ -12,13 +12,13 @@
 
 ## 文档
 
-[下载预览版 4](https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0-preview.4) · [预览版更新说明](../RELEASE_NOTES.md#预览版-4) · [迭代计划](https://github.com/budlion/bandroom-studio/issues/1)
+[下载正式版 3.0.0](https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0) · [版本更新说明](../RELEASE_NOTES.md#正式版-300) · [迭代计划](https://github.com/budlion/bandroom-studio/issues/1)
 
 [中文使用手册](pdf/Bandroom-Studio-Guide-zh-CN.pdf) · [English user guide](pdf/Bandroom-Studio-Guide-en.pdf) · [系统架构报告](pdf/Bandroom-Studio-Architecture-zh-CN.pdf)
 
 两本 PDF 手册的页码一致。第 3 页从示范曲开始导出，第 10 页讲解双吉他并联，第 12 页介绍两路混响与实测音乐厅，第 17 页演示如何让 Agent 预览并提交修改。架构报告介绍工程模型、时间映射、信号路径、恢复机制与测试范围。
 
-本页适用于[预览版 4](../RELEASE_NOTES.md#预览版-4)。PDF 手册保留了较早的界面。Strudel、录音恢复和横屏操作请以本页为准。
+本页适用于[正式版 3.0.0](../RELEASE_NOTES.md#正式版-300)。PDF 手册保留了较早的界面。Strudel、录音恢复和横屏操作请以本页为准。
 
 ## 先听两首卡农
 
@@ -74,7 +74,17 @@
 
 默认用本地规则处理留白、呼应、轻奏和渐强。设备端系统模型可用时，可选择让它仅对输入的文字做意图分类。界面显示实际使用的方式。Mac 上关闭完整控制后，可单独邀请同一账户的本机 Agent 读取所选音符与节拍，在五分钟内提交一份提案。授权期间同账户下的其他程序也可访问该选区。不能自动试听、应用或保存。详见[提案协议](../bandroom-studio/references/production.md)。
 
+### 给现有编曲加一段演奏
+
+将光标移到准备进入的位置，在「乐器演奏」录一段，停止后返回制作台。点底部「插入演奏」，或选「工程 → 插入演奏到新轨」，选「当前光标」或「指定小节」，然后点「写入新轨」。每件录到的乐器会新增一轨。一次撤销即可移除这批新轨和自动增加的小节。请在下一次录制或退出前插入想保留的片段。[录音插入和恢复](Take-Transfer.md#中文)
+
+切到乐器时，制作台会在后台保存工程。应用进入后台时也会等待待写内容保存完成。正式录音前建议先手动保存一份版本。
+
+用 [Agent 权限与试听说明](Agent-Capabilities.md) 查阅脚本支持的动作。可离线识别中英文要求，导出原稿和两版提案的等响度试听，采纳仍需单独操作。
+
 ### 将 Strudel 乐句写入新轨
+
+试试 `note("{d4 e4 f4, a4 b4}%4").s("gm_oboe")`，听两条不同长度的旋律如何错开。把它换成 `note("d4 _ a4!2").s("guqin")`，对比延音和两次独立拨弦。[语法与限制](Strudel.md#简体中文)
 
 打开「工程 → 脚本编曲 · JS / Strudel → Strudel」。选择至少还剩 8 个四分拍的工程，从第 1 小节开始，将周期数设为 2，试试内置示例。
 
@@ -98,7 +108,7 @@ stack(
 3. 在「乐器演奏 → MIDI」选择键盘的音符端口和通道，点击「连接」。USB 直连选择键盘的 MIDI 端口，避开 MCU/HUI 等控制端口。使用五针线时，键盘 MIDI OUT 接到声卡 MIDI IN，软件中选择声卡的 MIDI 端口。遇到持续发声可点「全部松开」。拔线后需要手动重新连接。
 4. 要录成可编辑音符，在制作台「录音 → MIDI 键盘」选择乐器轨、端口与通道，连接后开始录制，停止后点「写入工程」。支持力度、延音踏板 CC64、表情 CC11 和弯音。同一音轨共用一条延音曲线，需要独立踏板时请按通道分轨录制。
 
-Mac 上用 `"$BR" studio --devices` 只读查看通道名、采样率与 MIDI 来源。接线与端口辨认可查阅 [MOTU M 系列手册](https://cdn-data.motu.com/manuals/usb-c-audio/M_Series_User_Guide.pdf)和 [Apple MIDI 工作室说明](https://support.apple.com/guide/audio-midi-setup/ams1001/mac)。端口识别与连接结果见[预览版说明](../RELEASE_NOTES.md#预览版-4)。
+Mac 上用 `"$BR" studio --devices` 只读查看通道名、采样率与 MIDI 来源。接线与端口辨认可查阅 [MOTU M 系列手册](https://cdn-data.motu.com/manuals/usb-c-audio/M_Series_User_Guide.pdf)和 [Apple MIDI 工作室说明](https://support.apple.com/guide/audio-midi-setup/ams1001/mac)。端口识别与连接结果见[预览版说明](../RELEASE_NOTES.md#正式版-300)。
 
 ## 语言与皮肤
 
@@ -202,3 +212,5 @@ studio.curve(violin, "expression", [[0, 0.45], [3, 1]], "smooth")
 ## 许可
 
 原创代码、文档与美术资源采用 [Apache License 2.0](../LICENSE)，第 3 条说明专利授权。署名见 [NOTICE](../NOTICE)。FluidR3 音库、民族乐器录音、德特莫尔德音乐厅响应、abcjs、sprintf 与 Acorn 沿用原许可，详见[第三方声明](../THIRD_PARTY_NOTICES.md)。分发素材时请保留署名。公开版不包含参考手册及其提取图片。
+
+在效果器蓝图的定位菜单里点「选择连线」。编号可以帮助区分同款踏板。选中连接后即可调增益、静音或剪断。

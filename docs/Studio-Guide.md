@@ -10,7 +10,7 @@ Press **Space** to play or stop a project on the Mac. Use **ZH** or **EN** in th
 
 Both PDF guides use the same page numbers. Start on page 3 to export your first mix, page 10 to route two guitars, page 12 to blend room and hall reverb, or page 17 to preview and apply agent edits. The architecture report covers project data, timing, signal flow, recovery and test coverage.
 
-This guide covers [Preview 4](../RELEASE_NOTES.md#preview-4). The PDF guides show an earlier interface. For Strudel, recording recovery and landscape layouts, use this page.
+This guide covers [3.0.0](../RELEASE_NOTES.md#version-300). The PDF guides show an earlier interface. For Strudel, recording recovery and landscape layouts, use this page.
 
 ## Listen and explore
 
@@ -24,6 +24,16 @@ These 30-second excerpts were rendered locally with the included sounds. Both ar
 Play with a computer keyboard or touch controls on the [performance desk](images/Stage.png). Choose from ten keyboard voices including concert grand, bright grand and electric pianos, or try accordion, harmonica, pipa, erhu and guzheng. On the production desk you can layer several tracks of the same instrument, each with its own [pedal routing](images/BlueprintEN.png) and [automation](images/Automation.png).
 
 Choose piano on the performance desk and enable [Key hints](images/PianoHints.png) to see physical key labels. Use Z and X to change the computer keyboard octave. K and Q play the same note.
+
+## Record into an arrangement
+
+1. Move the playhead to the entry point. Select **Play instruments**, record a phrase and stop. Return to **Studio**.
+2. Choose **Insert take** at the bottom or **Project → Insert take on new tracks**. Choose **Cursor** or **Bar start**, then **Add tracks**. The original parts stay in place. One undo removes the insert and any extra bars. Play another take only after inserting the one you want. [Timing and recovery](Take-Transfer.md)
+3. For two independent lines, try `note("{d4 e4 f4, a4 b4}%4").s("gm_oboe")` in the Strudel editor. Try `note("d4 _ a4!2").s("guqin")` to compare a tied D with two separate attacks. [Syntax and limits](Strudel.md)
+
+Switching to an instrument queues the current project for saving. Backgrounding the app flushes pending work even on the performance desk. A manual version remains useful before a long recording session.
+
+Use [capabilities and comparisons](Agent-Capabilities.md) to check what an agent can do, interpret a request in English or Chinese and audition two proposals offline. A preview never grants permission to apply it.
 
 ## Play and arrange
 
@@ -205,3 +215,5 @@ Open [Actions](https://github.com/budlion/bandroom-studio/actions/workflows/ci.y
 ## Licensing
 
 The original code, documentation and artwork are licensed under the [Apache License, Version 2.0](../LICENSE). Section 3 covers the patent grant. See [NOTICE](../NOTICE) for attribution. See [third-party notices](../THIRD_PARTY_NOTICES.md) for the FluidR3-derived bank, the recorded instruments, the Detmold impulse response, abcjs, sprintf and Acorn. Preserve their credits when redistributing the assets. The reference handbook and its extracted artwork are excluded.
+
+In a pedal blueprint, open the location menu and choose **Select cable**. Numbered endpoints distinguish identical pedals. Select a connection to adjust gain, mute it or cut it.

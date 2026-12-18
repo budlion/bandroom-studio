@@ -1,5 +1,24 @@
 # Bandroom Studio release notes
 
+## Version 3.0.0
+
+18 December 2026 · [Downloads](https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0) · [简体中文](#正式版-300)
+
+Record a guitar part on the performance desk. Return to Studio, choose **Insert take** and place it on a bar or at the cursor. Your other tracks stay put. Undo removes the added parts and any extension to the timeline in one edit. [Recording guide](docs/Take-Transfer.md)
+
+- The [Strudel editor](docs/Strudel.md) reads polymeters, ties, repeated notes and additional voices, including oboe, accordion, harmonica and guqin. Import is limited to finite patterns.
+- Use [agent capabilities](docs/Agent-Capabilities.md) to inspect permissions, classify short requests offline and export level-matched alternatives without applying them.
+- Switching to instruments queues the Studio save on the serial writer. Recovery checks changed bytes before rotating the backup.
+- [Verification](docs/Validation-3.0.0.md) includes device, accessibility and deployment limits. The universal Mac build needs macOS 14 or later. It has no Developer ID signature or notarization. The iOS build is for the arm64 Simulator only. Back up existing projects before upgrading.
+
+### 正式版 3.0.0
+
+在演奏台录好一段，回到制作台就能把它插到当前光标或指定小节，保留原编曲。一次撤销即可移除新增轨和延长的小节。请在录下一段或退出前完成插入。
+
+Strudel 新增复节拍、延音、重复拨弦和多种乐器。Agent 可查询权限、离线理解中英文短指令，导出等响度试听。切到演奏台时，工程保存改为后台排队。详见[中文指南](docs/Getting-Started.zh-CN.md)。
+
+Mac 通用版未使用 Developer ID 签名或公证。iOS 包只适用于 arm64 模拟器。升级前请备份工程。
+
 ## Preview 4
 
 **3.0.0-preview.4** · 18 December 2026 · [Downloads](https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0-preview.4) · [简体中文](#预览版-4) · [Compare with Preview 3](https://github.com/budlion/bandroom-studio/compare/v3.0.0-preview.3...v3.0.0-preview.4)

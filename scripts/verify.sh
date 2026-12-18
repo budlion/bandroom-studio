@@ -56,6 +56,8 @@ fi
 binary="$scratch/build/Build/Products/Release/Bandroom.app/Contents/MacOS/Bandroom"
 echo "Checking Strudel examples, CLI conversions and invalid input"
 python3 -I Tests/StrudelCheck.py "$binary"
+echo "Checking the capability map, rejected requests and matched-level comparisons"
+python3 -I Tests/CapabilityCheck.py "$binary"
 echo "Running CLI stress tests"
 python3 -I Tests/Stress3.py "$binary" "${report:-$scratch/stress.json}"
 

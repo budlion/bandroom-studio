@@ -28,7 +28,7 @@ To match [CI](.github/workflows/ci.yml), install the iOS Simulator platform in X
 ./scripts/verify.sh --with-ios
 ```
 
-This adds a Release build for a generic iOS Simulator. Both commands work without a signing identity, microphone or MIDI device. The simulator check compiles the app without launching it.
+This adds a Release build for a generic iOS Simulator. Both commands work without a signing identity, microphone or MIDI device. The generic simulator check compiles the app without launching it. To exercise an installed iPhone runtime, run `Tests/ios-smoke.sh /path/to/new/results` with XcodeGen or select the simulator option on a manual Actions run.
 
 For a faster feedback cycle, run an individual check.
 

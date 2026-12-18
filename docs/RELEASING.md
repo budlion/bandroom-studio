@@ -22,6 +22,10 @@ The test builds have no Developer ID signature, notarization or App Store provis
 
 Use [the verification cases](Verification.md) and run `./scripts/merge-gate.sh "$(git merge-base HEAD origin/main)"` before updating main. Inspect both language guides, review the saved UI frames and record hardware or accessibility checks that still need an operator. The kit checks the shipped documentation links and verifies the extracted launcher against the Canon pattern.
 
+## Extra device checks
+
+The **Run workflow** form can also launch the Stage lifecycle test on a temporary iPhone Simulator. Retain the result bundle for the rotation and background transitions. The normal generic SDK build cannot exercise these transitions. See [3.0.0 validation](Validation-3.0.0.md) for the separate physical device check. Recheck `draft`, `prerelease`, latest-tag resolution and the individual public asset URLs after publishing a stable release.
+
 ## Reproduce locally
 
 From a clean checkout on a Mac with Xcode selected, Python 3 and Git installed, run the commands below. Use an empty destination. Install qpdf for the full PDF checks.

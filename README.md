@@ -1,7 +1,7 @@
 ![Bandroom Studio](docs/images/Bandroom.svg)
 
 <p align="center">
-  <a href="https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0-preview.4"><strong>Download Preview 4</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0"><strong>Download 3.0.0</strong></a> &nbsp; · &nbsp;
   <a href="docs/Studio-Guide.md">User guide</a> &nbsp; · &nbsp;
   <a href="docs/Getting-Started.zh-CN.md">Simplified Chinese</a> &nbsp; · &nbsp;
   <a href="RELEASE_NOTES.md">Release notes</a>
@@ -32,11 +32,15 @@ In **Jade Steps**, open [AI Arrange](docs/Studio-Guide.md#audition-a-phrase-with
 
 [Audio interfaces and MIDI](docs/Studio-Guide.md#connect-an-audio-interface-or-midi-keyboard) · [Themes](docs/Studio-Guide.md#pick-a-theme) · [Scripting](docs/Studio-Guide.md#write-your-own-part) · [Agent skill](bandroom-studio/SKILL.md)
 
-**Strudel** · Open **Project → Script editor → Strudel** and try the piano and drums example. Change the last note, listen to two cycles, then add the new tracks in one edit. [Supported patterns](docs/Strudel.md) · [Preview 4 release notes](RELEASE_NOTES.md#preview-4)
+**Strudel** · Open **Project → Script editor → Strudel** and try the piano and drums example. Change the last note, listen to two cycles, then add the new tracks in one edit. [Supported patterns](docs/Strudel.md) · [3.0.0 release notes](RELEASE_NOTES.md#version-300)
+
+**Record a part** · Stop on the performance desk, switch to Studio and choose [Insert take](docs/Take-Transfer.md). Keep the arrangement, add a track for each instrument and undo the whole take in one step.
+
+**Compare two ideas** · Run `--cli capabilities` to see which actions an agent can use. [Export matched-level WAVs](docs/Agent-Capabilities.md) of the original and the alternatives before choosing an edit.
 
 ## Build and run
 
-The [Mac download](https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0-preview.4) is unsigned and requires macOS 14 or later. The mobile download is for the arm64 iOS Simulator. To run on an iPhone or iPad, choose your signing team in Xcode and a device running iOS 17 or later.
+The [Mac download](https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0) is unsigned and requires macOS 14 or later. The mobile download is for the arm64 iOS Simulator. To run on an iPhone or iPad, choose your signing team in Xcode and a device running iOS 17 or later.
 
 ```sh
 git clone https://github.com/budlion/bandroom-studio.git

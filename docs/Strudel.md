@@ -79,3 +79,5 @@ The last command previews a change without writing. Append `--expect SHA256 --on
 上表列出 31 个旋律音色名称。古筝、二胡、古琴和琵琶分别写作 `guzheng`、`erhu`、`guqin`、`pipa`，其他播放器可能需要另外指定音源。仅接受 UTF-8，最多 256 KiB、1–64 周期、导入 8,192 个音符，合计不超过 96 轨。暂不运行任意 JS、随机函数、外部采样及实时循环。音符越过选区末尾时请延长选区或缩短音符。导出当前音符要求恒速 4/4、1–64 小节、最多 2,048 个音符，每轨有支持的音色及普通音符，不能包含音频片段、滑音、延迟或特殊奏法。混音、效果器、自动化和采样请用工程 JSON 保留。
 
 命令示例见上节。`--only strudel-source` 返回导入时的原始字节，`--only strudel` 根据当前音符重新生成。脚本和 Agent 调用详见[制作台协议](../bandroom-studio/references/production.md)。官方引擎对照用例覆盖卡农和 18 轨复节拍样例，核对音高、力度、音色标识、起点与时值，音色采样由各播放器决定。完整实时执行还需解决授权、隔离、资源上限、时钟同步和紧急停止。
+
+The [live runtime assessment](Strudel-Live-Decision.md) explains why file import remains separate from program execution.
