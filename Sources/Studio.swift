@@ -20,6 +20,9 @@ final class Studio: ObservableObject {
   @Published var showBoard = true
   @Published var song = Song.rock() {
     didSet {
+      // Once an edit is made the borrowed instrument is part of the performance.
+      auditionBase = nil
+      stageRevision = UUID()
       if song.pan != oldValue.pan || song.reverb != oldValue.reverb || song.tones != oldValue.tones
       {
         if !running || previewHall || !song.reverbAutomation || song.halls.isEmpty {
@@ -93,33 +96,57 @@ final class Studio: ObservableObject {
     var dirty: Bool
   }
   private var workspaces = [Genre: Workspace]()
-  private func sessionURL(_ genre: Genre) -> URL {
-    URL.applicationSupportDirectory.appending(
-      path: "Bandroom-Rebuilt3/" + genre.rawValue + ".bandroom")
+  private var auditionBase: (song: Song, track: Int)?
+  private var stageRevision = UUID()
+  private let stageFolder: URL
+  private let preferences: UserDefaults
+  private let recoveryEnabled: Bool
+  private let stageIO = DispatchQueue(label: "studio.bandroom.performance", qos: .userInitiated)
+  private func sessionURL(_ genre: Genre, recovery: Bool = false) -> URL {
+    stageFolder.appendingPathComponent(genre.rawValue + (recovery ? ".draft.bandroom" : ".bandroom"))
   }
   var session: URL { sessionURL(song.genre) }
-  init(restore: Bool = true) {
+  init(restore: Bool = true, stageFolder: URL? = nil, preferences: UserDefaults = .standard) {
+    self.stageFolder = stageFolder ?? URL.applicationSupportDirectory.appending(path: "Bandroom-Rebuilt3")
+    self.preferences = preferences
+    recoveryEnabled = restore || stageFolder != nil
     audio.mix.setGuitar(song)
     audio.onOutputChanged = { [weak self] silent in self?.silent = silent }
     if restore {
-      let last =
-        Genre(rawValue: UserDefaults.standard.string(forKey: "Bandroom3.LastGenre") ?? "") ?? .rock
-      if let d = try? Data(contentsOf: sessionURL(last)) {
-        do { try install(Song.read(d)) } catch { alert = l("无法读取上次保存", "Session unreadable") }
+      let last = Genre(rawValue: preferences.string(forKey: "Bandroom3.LastGenre") ?? "") ?? .rock
+      do { _ = try restoreStage(last) }
+      catch { alert = l("无法读取上次保存", "Session unreadable") }
+    }
+  }
+  // A draft never replaces the last manually saved performance. If it cannot be
+  // read, keep it on disk and try that saved copy instead.
+  private func restoreStage(_ style: Genre) throws -> Bool {
+    for recovery in [true, false] {
+      let url = sessionURL(style, recovery: recovery)
+      guard FileManager.default.fileExists(atPath: url.path) else { continue }
+      do {
+        let saved = try Song.read(Data(contentsOf: url, options: .mappedIfSafe))
+        guard saved.genre == style else { throw Failure.invalid }
+        try install(saved)
+        dirty = recovery
+        return true
+      } catch {
+        if !recovery { throw error }
+        alert = l("演奏草稿无法读取，尝试打开上次保存。", "Unreadable draft. Trying the last saved performance.")
       }
     }
+    return false
   }
   func switchGenre(_ style: Genre) {
     guard style != song.genre else { return }
+    guard finishPerformance() else { return }
     do {
       if let cached = workspaces[style] {
         try install(cached.song)
         dirty = cached.dirty
         undoStack = cached.history
         select(cached.track, cached.bar)
-      } else if let d = try? Data(contentsOf: sessionURL(style)) {
-        try install(Song.read(d))
-      } else {
+      } else if try !restoreStage(style) {
         try install(style == .rock ? .rock() : .classical())
       }
     } catch { alert = error.localizedDescription }
@@ -180,19 +207,78 @@ final class Studio: ObservableObject {
     let s = song.sections[i]
     return enMode ? tr(s) : (["Intro": "前奏", "Verse": "主歌", "Chorus": "副歌", "Outro": "尾奏"][s] ?? s)
   }
+  // Only access this marker from stageIO, including during a synchronous flush.
+  private var persistedDraft: UUID?
+  private func writeStage(_ value: Song, revision: UUID, recovery: Bool) throws {
+    if recovery && persistedDraft == revision { return }
+    let fm = FileManager.default
+    try fm.createDirectory(at: stageFolder, withIntermediateDirectories: true)
+    let bytes = try JSONEncoder().encode(value)
+    guard bytes.count <= 140_000_000 else { throw OpusError("Performance exceeds the session size limit") }
+    try bytes.write(to: sessionURL(value.genre, recovery: recovery), options: .atomic)
+    let draft = sessionURL(value.genre, recovery: true)
+    if !recovery && fm.fileExists(atPath: draft.path) { try fm.removeItem(at: draft) }
+    persistedDraft = recovery ? revision : nil
+    preferences.set(value.genre.rawValue, forKey: "Bandroom3.LastGenre")
+  }
+  private func stageFailure(_ error: Error) {
+    alert = l("演奏保存失败 · ", "Could not save performance · ") + error.localizedDescription
+  }
   func save() {
+    guard !rec else {
+      alert = l("请先停止录制。", "Stop recording before saving.")
+      return
+    }
+    let value = song, revision = stageRevision
     do {
-      try FileManager.default.createDirectory(
-        at: session.deletingLastPathComponent(), withIntermediateDirectories: true)
-      try JSONEncoder().encode(song).write(to: session, options: .atomic)
-      UserDefaults.standard.set(song.genre.rawValue, forKey: "Bandroom3.LastGenre")
+      try stageIO.sync { try writeStage(value, revision: revision, recovery: false) }
+      auditionBase = nil
       dirty = false
       notice = l("已保存", "Saved")
       DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { self.notice = "" }
-    } catch { alert = error.localizedDescription }
+    } catch { stageFailure(error) }
+  }
+  // Do not encode audio on each key release. The recorder commits the final
+  // held notes and closes the microphone file before the draft is queued.
+  private func checkpointRecording() {
+    guard dirty, recoveryEnabled else { return }
+    let value = auditionBase?.song ?? song, revision = stageRevision
+    stageIO.async {
+      do { try self.writeStage(value, revision: revision, recovery: true) }
+      catch {
+        DispatchQueue.main.async {
+          if self.dirty && self.stageRevision == revision { self.stageFailure(error) }
+        }
+      }
+    }
+  }
+  @discardableResult func finishPerformance(leaving: Bool = true) -> Bool {
+    stop(checkpoint: false)
+    if dirty && recoveryEnabled {
+      let value = auditionBase?.song ?? song, revision = stageRevision
+      do {
+        try stageIO.sync { try writeStage(value, revision: revision, recovery: true) }
+      } catch {
+        stageFailure(error)
+        return false
+      }
+    }
+    guard alert.isEmpty else { return false }
+    if leaving, let base = auditionBase {
+      song = base.song
+      select(base.track, bar)
+    }
+    return true
+  }
+  func returnToStudio() {
+    guard finishPerformance() else { return }
+    if dirty && recoveryEnabled {
+      desk?.hint = l("演奏草稿已保存，制作台工程未变。", "Performance draft saved. Studio project unchanged.")
+    }
+    producing = true
   }
   func snapshot() {
-    undoStack.append(song)
+    undoStack.append(auditionBase?.song ?? song)
     if undoStack.count > 40 { undoStack.removeFirst() }
     dirty = true
   }
@@ -226,7 +312,14 @@ final class Studio: ObservableObject {
     select(song.tracks.contains(track) ? track : 0, min(bar, song.bars - 1))
   }
   func openInstruments(_ preferred: Int) {
-    let target = preferred != 4 && song.tracks.contains(preferred) ? preferred : (track == 4 ? 0 : track)
+    let target = preferred != 4 && cn.indices.contains(preferred) ? preferred : (track == 4 ? 0 : track)
+    if !song.tracks.contains(target) {
+      // Extend the live mixer arrays for this instrument without permanently
+      // adding an empty track when the user simply auditions a tone.
+      let base = (song, track)
+      song.toggle(target)
+      auditionBase = base
+    }
     select(target, bar)
     mode = 0
     full = true
@@ -364,6 +457,7 @@ final class Studio: ObservableObject {
     }
     AVCaptureDevice.requestAccess(for: .audio) { ok in
       DispatchQueue.main.async {
+        guard !self.producing else { return }
         if ok && self.track == 4 {
           self.micBar =
             (self.song.loop && !(self.song.lo...self.song.hi).contains(self.bar))
@@ -375,7 +469,8 @@ final class Studio: ObservableObject {
       }
     }
   }
-  func stop() {
+  func stop(checkpoint: Bool = true) {
+    let wasRecording = rec
     pausePractice(exit: true)
     timer?.invalidate()
     timer = nil
@@ -404,6 +499,7 @@ final class Studio: ObservableObject {
         song.events.append(Note(t: 4, n: 0, s: micBar * 16, d: d, v: 112))
       } catch { alert = l("未取得有效录音", "No recording captured") }
     }
+    if wasRecording && checkpoint { checkpointRecording() }
   }
   func hit(_ key: Int, _ n: Int, _ u: Double = 0.5, _ string: Int? = nil, _ fret: Int? = nil) {
     guard track != 4, (low[track]...high[track]).contains(n) else { return }

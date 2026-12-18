@@ -372,14 +372,17 @@ struct AccessiblePiano3: View {
         let n = zone.n
         let r = zone.rect
         let name = Self.label(n, key: mapping[n], english: s.enMode)
+        let canAnswer = s.practice?.next != nil || s.practice?.ending == .choosing
         let key = Button(name) { s.previewKey(n) }
           .frame(width: r.width, height: black(n) ? r.height : r.height * 0.39)
           .position(x: r.midX, y: black(n) ? r.midY : r.maxY - r.height * 0.195)
           .accessibilityLabel(name)
-          .accessibilityHint(s.l("短暂试音，不录入", "Preview briefly without recording"))
+          .accessibilityHint(canAnswer
+            ? s.l("双击试音，上下轻扫选择作为回答。", "Double-tap to preview. Swipe up or down to choose Play as my answer.")
+            : s.l("短暂试音，不录入", "Preview briefly without recording"))
           .accessibilitySortPriority(Double(108 - n))
           .disabled(s.practice?.playback != nil)
-        if s.practice?.next != nil || s.practice?.ending == .choosing {
+        if canAnswer {
           key.accessibilityAction(named: Text(s.l("作为回答", "Play as my answer"))) {
             s.previewKey(n, answer: true)
           }
