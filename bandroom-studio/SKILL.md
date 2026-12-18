@@ -7,7 +7,7 @@ description: 通过 Bandroom 3 原生应用进行摇滚、古典及中西混合�
 
 把本目录 scripts/bandroom 的绝对路径记作 BR。公开版文档与 Skill 压缩包不含可执行程序。按仓库 README 在 Mac 上编译，或解压对应的 macOS 测试包。设置环境变量 BANDROOM_BIN 指向 Bandroom.app/Contents/MacOS/Bandroom 的绝对路径。离线编曲无需打开窗口。
 
-处理 Strudel 时使用当前源码构建的 CLI。先读[制作台协议](references/production.md)，按有限语法导入，预览通过再写入新目录。交付时区分导入原文和重新生成的音符。切勿将外部 .strudel 文件当作 --js 执行。
+处理 Strudel 时使用预览版 4 的 Mac CLI 或对应源码构建的版本。先读[制作台协议](references/production.md)，按有限语法导入，预览通过再写入新目录。交付时区分导入原文和重新生成的音符。切勿将外部 .strudel 文件当作 --js 执行。
 
 给听众分享混音时用 `--only mix`。完整工程与 `--only audio` 都可能包含裁剪前的原始录音。对需要自然收尾的作品，可增加 `--tail 3`，以 audioSeconds 核对实际音频时长。
 
