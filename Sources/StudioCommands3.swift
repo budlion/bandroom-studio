@@ -102,6 +102,8 @@ extension StudioView3 {
         Text(tr(d.score.title))
         Divider()
       }
+      Button(s.l("学习中心", "Learning center"), systemImage: "book") { show(.learn) }
+      Divider()
       Button(s.l("新建空白工程", "New blank project")) {
         d.save(version: true)
         d.install(Opus())
@@ -218,13 +220,17 @@ extension StudioView3 {
   }
 
   func toolbar(width: CGFloat) -> some View {
-    let full = width >= (s.enMode ? 1260 : 1070)
+    let full = width >= (s.enMode ? 1360 : 1170)
     let short = width < 560
     return HStack(spacing: short ? 4 : 7) {
+      pad(width < 680 ? "" : s.l("学习", "Learn"), "book", false, 30) { show(.learn) }
+        .keyboardShortcut("l", modifiers: [.command, .shift])
+        .accessibilityLabel(s.l("学习中心", "Learning center"))
+        .accessibilityIdentifier("studio.learn")
       addTrack
-      pad(width < 380 ? "AI" : s.l("AI 编曲", "AI Arrange"), "sparkles", false, 30) { show(.assistant) }
+      pad(width < 430 ? "AI" : s.l("AI 编曲", "AI Arrange"), "sparkles", false, 30) { show(.assistant) }
         .accessibilityLabel(s.l("AI 编曲", "AI Arrange"))
-      if !short {
+      if width >= 620 {
         pad(s.l("循环", "Loop"), "repeat", d.loop != nil, 30) { show(.loop) }
       }
       if full {
@@ -253,7 +259,7 @@ extension StudioView3 {
         pad("", "arrow.uturn.forward", false, 30) { d.history(true) }.disabled(d.redo.isEmpty)
           .keyboardShortcut("z", modifiers: [.shift, .command]).accessibilityLabel(s.l("重做", "Redo"))
       }
-      if width >= 710 {
+      if width >= 820 {
         pad("", "minus.magnifyingglass", false, 30) { zoom = max(1, zoom / 2) }.disabled(zoom == 1)
           .accessibilityLabel(s.l("缩小", "Zoom out"))
         Text("×\(zoom)").font(.caption.monospacedDigit()).foregroundStyle(skin.accent)
@@ -262,9 +268,11 @@ extension StudioView3 {
       }
       if !full {
         Menu {
-          if short {
-            Button(s.l("重做", "Redo")) { d.history(true) }.disabled(d.redo.isEmpty)
+          if width < 620 {
+            if short {
+              Button(s.l("重做", "Redo")) { d.history(true) }.disabled(d.redo.isEmpty)
               .keyboardShortcut("z", modifiers: [.shift, .command])
+            }
             Button(d.loop == nil ? s.l("循环", "Loop") : s.l("编辑循环", "Edit loop")) { show(.loop) }
           }
           Button(s.l("脚本", "Script")) { show(.script) }
@@ -275,7 +283,7 @@ extension StudioView3 {
           Button(s.l("复制音轨", "Duplicate track")) { d.append(d.part.duplicate()) }
           trackActions
         } label: {
-          face(width < 375 ? "" : s.l("更多", "More"), "ellipsis.circle", false, 30)
+          face(width < 420 ? "" : s.l("更多", "More"), "ellipsis.circle", false, 30)
         }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
           .accessibilityLabel(s.l("更多操作", "More actions"))
       }

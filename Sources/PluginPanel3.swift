@@ -21,6 +21,9 @@ struct PluginPanel3: View {
           Button(tr("安装 JSON 插件", "Install JSON plug-in")) { importing = true }
           Button(tr("刷新", "Refresh")) { update() }
         }
+        Button(tr("试听内置示例 · Chamber Pulse", "Preview example · Chamber Pulse")) {
+          do { preview(try ArrangementPlugin3.example()) } catch { problem = error.localizedDescription }
+        }.disabled(!ready)
         if !problem.isEmpty { Text(problem).foregroundStyle(.red).textSelection(.enabled) }
         ForEach(inventory.rejected, id: \.self) { file in
           Text(tr("已忽略无效或冲突的文件 ", "Skipped invalid or conflicting file ") + file)

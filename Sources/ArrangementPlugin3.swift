@@ -12,7 +12,7 @@ enum ArrangementHost3 {
     var edits = [NoteProposal3.Edit]()
     for part in source.parts where scope.tracks.contains(part.id) {
       let selected = part.notes.filter(scope.contains)
-      let onsets = Set(selected.map(.start)).sorted()
+      let onsets = Set(selected.map { $0.start }).sorted()
       let positions = Dictionary(uniqueKeysWithValues: onsets.enumerated().map { ($0.element, $0.offset) })
       for note in selected {
         try Task.checkCancellation()
@@ -73,6 +73,22 @@ struct ArrangementPlugin3: Decodable, Identifiable, NoteTransform3 {
     return data
   }
 
+  private static func validID(_ id: String) -> Bool {
+    let segments = id.split(separator: ".", omittingEmptySubsequences: false)
+    let lower = UInt8(ascii: "a")...UInt8(ascii: "z")
+    let number = UInt8(ascii: "0")...UInt8(ascii: "9")
+    return segments.count >= 2 && segments.allSatisfy { segment in
+      guard let first = segment.utf8.first, lower.contains(first) else { return false }
+      return segment.utf8.allSatisfy { lower.contains($0) || number.contains($0) || $0 == 45 }
+    }
+  }
+
+  static func example() throws -> Self {
+    guard let file = Bundle.main.url(forResource: "Chamber-Pulse.plugin", withExtension: "json")
+    else { throw invalid }
+    return try parse(read(file))
+  }
+
   static func parse(_ data: Data) throws -> Self {
     guard data.count <= byteLimit,
       let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
@@ -81,7 +97,7 @@ struct ArrangementPlugin3: Decodable, Identifiable, NoteTransform3 {
       raw.allSatisfy({ Set($0.keys) == ["op", "value", "every", "offset"] }),
       let item = try? JSONDecoder().decode(Self.self, from: data),
       item.api == 1, (1...999_999).contains(item.version), item.id.utf8.count <= 80,
-      item.id.range(of: #"^[a-z][a-z0-9-]*(.[a-z][a-z0-9-]*)+z"#, options: .regularExpression) != nil,
+      validID(item.id),
       (1...56).contains(item.name.count),
       item.name.trimmingCharacters(in: .whitespacesAndNewlines) == item.name,
       item.name.rangeOfCharacter(from: .controlCharacters) == nil,

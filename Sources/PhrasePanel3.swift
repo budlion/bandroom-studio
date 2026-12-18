@@ -12,6 +12,11 @@ struct PhrasePanel3: View {
   @State private var port = UInt32(0)
   @State private var instrument = 0
   @State private var root = 60
+  @State private var contacts = SurfaceContacts3()
+
+  private func releaseKeys() {
+    for id in contacts.cancel() { session.touch(id, nil) }
+  }
 
   var body: some View {
     VStack(spacing: 8) {
@@ -140,10 +145,15 @@ struct PhrasePanel3: View {
           }
         }
         .overlay {
-          Surface { finger, point in
-            let key = point.flatMap { p in zones.last { $0.rect.contains(p) } }
-            session.touch(finger, key?.n)
-          }
+          Surface { finger, point, began in
+            guard let point else {
+              if contacts.end(finger) { session.touch(finger, nil) }
+              return
+            }
+            guard contacts.move(finger, to: point, began: began) != nil else { return }
+            session.touch(finger, zones.last { $0.rect.contains(point) }?.n)
+          }.onChange(of: zones) { _, _ in releaseKeys() }
+            .onDisappear(perform: releaseKeys)
         }
       }.frame(minHeight: 76)
     }

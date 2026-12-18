@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum Sheet3: String, Identifiable {
-  case capture, take, insert, rig, script, versions, assistant, loop
+  case capture, take, insert, rig, script, versions, assistant, loop, learn
   var id: String { rawValue }
 }
 final class Desk3: ObservableObject {
@@ -45,6 +45,11 @@ final class Desk3: ObservableObject {
   var index: Int { score.parts.firstIndex { $0.id == focus } ?? 0 }
   var bar: Int { score.clock.bar(at) }
   var modal: Bool { sheet != nil || importing || saving }
+  /// A lesson gets an in-memory score with no access to a project vault.
+  init(exercise: Opus) {
+    score = exercise
+    focus = exercise.parts[0].id
+  }
   init(
     vault: Vault3? = Vault3(URL.applicationSupportDirectory.appending(path: "Bandroom-Studio-3"))
   ) {
