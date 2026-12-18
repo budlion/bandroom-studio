@@ -101,7 +101,7 @@ cp docs/pdf/Bandroom-Studio-{Architecture-zh-CN,Guide-en,Guide-zh-CN}.pdf "$docs
 cp docs/images/{Automation,BlueprintEN,Mixer,Stage,PianoHints,CandyPurple,CandyPink,CandyBlue,CandyGreen,Celadon,Mint,Rose,Sky}.png "$docs/docs/images/"
 cp docs/images/{Arrange,LargeKeys,GraphWorkspace}.png "$docs/docs/images/"
 cp docs/audio/{Jiangyue,Twin}.mp3 "$docs/docs/audio/"
-cp Examples/*.js Examples/*.strudel "$docs/Examples/"
+cp Examples/*.js Examples/*.strudel Art/*.plugin.json "$docs/Examples/"
 cp bandroom-studio/SKILL.md "$docs/bandroom-studio/"
 cp bandroom-studio/agents/openai.yaml "$docs/bandroom-studio/agents/"
 cp bandroom-studio/references/*.{md,js} "$docs/bandroom-studio/references/"

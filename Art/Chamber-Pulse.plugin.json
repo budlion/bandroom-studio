@@ -1,0 +1,11 @@
+{
+  "api": 1,
+  "id": "studio.bandroom.chamber-pulse",
+  "name": "Chamber Pulse",
+  "version": 1,
+  "steps": [
+    {"op": "velocity", "value": 9, "every": 4, "offset": 0},
+    {"op": "velocity", "value": -7, "every": 2, "offset": 1},
+    {"op": "gate", "value": 88, "every": 2, "offset": 1}
+  ]
+}

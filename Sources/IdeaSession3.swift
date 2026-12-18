@@ -224,6 +224,30 @@ enum PhrasePlanner3 {
     }
   }
 
+  func generate(_ source: Opus, scope: Selection3, plugin: ArrangementPlugin3) {
+    reset()
+    let generation = token
+    busy = true
+    status = tr("正在生成插件提案…", "Preparing the plug-in proposal…")
+    let worker = Task.detached(priority: .userInitiated) {
+      try Audition3.preflight(source, scope)
+      return try ArrangementHost3.plan(plugin, source: source, scope: scope)
+    }
+    task = Task { [weak self] in
+      let result = await withTaskCancellationHandler {
+        await worker.result
+      } onCancel: { worker.cancel() }
+      guard let self, self.token == generation, !Task.isCancelled else { return }
+      self.task = nil
+      switch result {
+      case .success(let candidate): self.prepare(source, [candidate], origin: plugin.name)
+      case .failure(let error):
+        self.busy = false
+        self.status = error.localizedDescription
+      }
+    }
+  }
+
   func prepare(_ source: Opus, _ choices: [Candidate3], origin: String) {
     reset()
     self.origin = origin
