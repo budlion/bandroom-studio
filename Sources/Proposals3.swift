@@ -26,6 +26,15 @@ struct Selection3: Equatable {
     end = clock.start(of: first + count)
   }
 
+  var auditionStart: Int { sampleFrame(max(0, clock.seconds(start) - 2)) }
+  var auditionEnd: Double { min(900, clock.seconds(end) + 3) }
+
+  // The same source-frame marker is used for every take, even across a tempo ramp.
+  func offset(at bar: Int) -> Double? {
+    guard (first..<(first + count)).contains(bar) else { return nil }
+    return Double(sampleFrame(clock.seconds(clock.start(of: bar))) - auditionStart) / 44100
+  }
+
   func contains(_ n: Tone3) -> Bool {
     n.start >= start && n.start < end && n.duration > 0 && n.start + n.duration <= end
       && clock.seconds(n.start + n.duration) + n.lag <= clock.seconds(end) + 1e-9
@@ -279,6 +288,32 @@ struct Audition3 {
     let gain: Float
     let lufs, peak: Double
     let seconds: Double
+    let blocked: String?
+  }
+
+  static func preflight(_ s: Opus, _ scope: Selection3) throws {
+    guard s.parts.allSatisfy({ $0.au == nil && $0.auInstrument == nil }) else {
+      throw OpusError(
+        tr(
+          "工程含 Audio Units。请在副本中移除插件再试听。",
+          "This project uses Audio Units. Remove the plug-ins in a copy before auditioning."))
+    }
+    guard scope.auditionEnd - Double(scope.auditionStart) / 44100 <= 90 else {
+      throw OpusError(
+        tr(
+          "含前后文的试听超过 90 秒，请缩短选区至 85 秒以内。",
+          "The preview exceeds 90 seconds with context. Shorten the phrase to under 85 seconds."))
+    }
+    let solo = s.parts.contains(where: \.solo)
+    for p in s.parts where scope.tracks.contains(p.id) {
+      if p.mute || (solo && !p.solo) || (p.volume == 0 && (p.curves["volume"] ?? []).isEmpty) {
+        let name = tr(p.name)
+        throw OpusError(
+          tr(
+            "「\(name)」听不到。请取消勾选，或检查静音、独奏和音量。",
+            "“\(name)” is inaudible. Deselect it or check mute, solo and volume."))
+      }
+    }
   }
 
   // Render all upstream history, then retain only a short context around the selected bars.
@@ -286,19 +321,13 @@ struct Audition3 {
     guard let scope = ideas.first?.selection, ideas.count <= 3,
       ideas.allSatisfy({ $0.selection == scope })
     else { throw Failure.invalid }
-    guard source.parts.allSatisfy({ $0.au == nil && $0.auInstrument == nil }) else {
-      throw OpusError(
-        tr("此工程含外部插件，只显示改动。", "External plug-ins detected. Only the changes are shown."))
-    }
+    try preflight(source, scope)
     var clips = [Clip]()
     for s in [source] + ideas.map(\.score) {
       try Task.checkCancellation()
       let clock = s.clock
-      let from = sampleFrame(max(0, clock.seconds(scope.start) - 2))
-      let end = min(900, clock.seconds(scope.end) + 3)
-      guard end - Double(from) / 44100 <= 90 else {
-        throw OpusError(tr("请选择短于 85 秒的乐句。", "Choose a phrase shorter than 85 seconds."))
-      }
+      let from = scope.auditionStart
+      let end = scope.auditionEnd
       let tail = min(3, max(0, end - clock.duration))
       let mix = try Render3.render(s, tail: tail)
       let range = from..<min(mix.left.count, sampleFrame(end))
@@ -307,15 +336,30 @@ struct Audition3 {
       let lufs = try Meter3.integrated(l, r)
       let peak = 20 * log10(max(1e-8, Double(try max(Meter3.truePeak(l), Meter3.truePeak(r)))))
       let window = Bounce3(left: l, right: r, lufs: lufs, peakDB: peak)
+      let wav = try window.wav(rate: 44100, bits: 24)
+      // Compare the actual PCM delivered to the user. The encoder uses deterministic dither.
+      let blocked: String?
+      if peak <= -100 {
+        blocked = tr(
+          "此版近乎无声，请检查音量和自动化。", "This take is silent or nearly silent. Check levels and automation.")
+      } else if clips.first?.wav == wav {
+        blocked = tr(
+          "此版声音与原稿完全相同，请换一段或一个方向。",
+          "This take sounds identical to the original. Try another phrase or direction.")
+      } else {
+        blocked = nil
+      }
       clips.append(
         Clip(
-          wav: try window.wav(rate: 44100, bits: 24), gain: 1, lufs: lufs,
-          peak: peak, seconds: Double(range.count) / 44100))
+          wav: wav, gain: 1, lufs: lufs, peak: peak,
+          seconds: Double(range.count) / 44100, blocked: blocked))
     }
     let quietest = clips.map(\.lufs).filter { $0 > -70 }.min() ?? -160
     return clips.map {
       let gain = $0.lufs <= -70 ? 1 : pow(10.0, (quietest - $0.lufs) / 20)
-      return Clip(wav: $0.wav, gain: Float(gain), lufs: $0.lufs, peak: $0.peak, seconds: $0.seconds)
+      return Clip(
+        wav: $0.wav, gain: Float(gain), lufs: $0.lufs, peak: $0.peak, seconds: $0.seconds,
+        blocked: $0.blocked)
     }
   }
 }

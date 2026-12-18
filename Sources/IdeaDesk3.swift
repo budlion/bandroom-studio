@@ -65,7 +65,7 @@ struct IdeaDesk3: View {
   @State private var offered = false
   @State private var timer: Task<Void, Never>?
   @State private var saving = false
-  @State private var exporting: String?
+  @State private var exporting: IdeaSession3.ExportStamp?
   @State private var output = Document(Data())
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -75,6 +75,7 @@ struct IdeaDesk3: View {
         Spacer()
         Button(tr("关闭", "Close")) { dismiss() }
       }
+      scopeLabel
       Divider()
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {
@@ -91,16 +92,17 @@ struct IdeaDesk3: View {
     }
     .padding(18).frame(idealWidth: 640, idealHeight: 630)
     .background(skin.panel).tint(skin.accent)
-    .onAppear {
-      first = d.bar
-      count = min(4, d.score.bars.count - first)
-      if d.part.instrument != 4 { tracks = [d.focus] }
+    .onAppear { loadSelection() }
+    .onChange(of: d.revision) { _, _ in
+      revoke()
+      session.reset()
+      loadSelection()
+      session.status = tr("工程有变动，请重新选择并试听。", "The project changed. Select the phrase again.")
     }
     .onChange(of: d.incomingIdea?.id) { _, _ in
       if offered, let idea = d.incomingIdea {
         revoke()
-        session.origin = tr("本机 Agent", "Local agent")
-        session.prepare(d.score, [idea])
+        session.prepare(d.score, [idea], origin: tr("本机 Agent", "Local agent"))
       }
     }
     .onDisappear {
@@ -111,11 +113,30 @@ struct IdeaDesk3: View {
       isPresented: $saving, document: output, contentType: .wav,
       defaultFilename: "Bandroom-\(session.selected)"
     ) { result in
-      if case .success = result, let exporting { session.exported.insert(exporting) }
+      if case .success = result, let exporting { session.recordExport(exporting) }
       output = Document(Data())
       exporting = nil
     }
   }
+  private func loadSelection() {
+    first = d.bar
+    count = min(4, d.score.bars.count - first)
+    tracks = d.part.instrument == 4 ? [] : [d.focus]
+  }
+
+  private var scopeLabel: some View {
+    let names = d.score.parts.filter { tracks.contains($0.id) }.map { tr($0.name) }.joined(
+      separator: ", ")
+    return VStack(alignment: .leading, spacing: 4) {
+      Text(tr(d.score.title)).font(.headline).lineLimit(1)
+      Text(
+        tr("第", "Bars ") + "\(first + 1)–\(first + count)" + tr(" 小节", "")
+          + "  ·  " + (names.isEmpty ? tr("请选择乐器轨", "Choose instrument tracks") : names)
+      )
+      .font(.callout).lineLimit(2)
+    }.frame(maxWidth: .infinity, alignment: .leading)
+  }
+
   private var setup: some View {
     Group {
       if offered {
@@ -156,9 +177,17 @@ struct IdeaDesk3: View {
             Button {
               if writable { tracks.remove(p.id) } else { tracks.insert(p.id) }
             } label: {
-              Label(tr(p.name), systemImage: writable ? "checkmark.circle.fill" : "lock.fill")
-                .lineLimit(1).foregroundStyle(writable ? skin.accent : skin.muted)
+              Label(
+                tr(p.name),
+                systemImage: p.instrument == 4
+                  ? "lock.fill" : writable ? "checkmark.circle.fill" : "circle"
+              )
+              .lineLimit(2).foregroundStyle(writable ? skin.accent : skin.muted)
             }.buttonStyle(.plain).disabled(p.instrument == 4)
+              .accessibilityValue(
+                p.instrument == 4
+                  ? tr("音频轨已锁定", "Audio track locked")
+                  : writable ? tr("已选中", "Selected") : tr("未选中", "Not selected"))
           }
         }
         Divider()
@@ -168,21 +197,13 @@ struct IdeaDesk3: View {
         TextField(
           tr("可选指令，例如让古筝留白", "Optional request, e.g. give the zheng more space"), text: $prompt
         )
-        .textFieldStyle(.roundedBorder).onChange(of: prompt) { _, v in
-          prompt = String(v.prefix(256))
-        }
+        .textFieldStyle(.roundedBorder).onChange(of: prompt) { _, _ in session.status = "" }
         if PhrasePlanner3.available {
           Toggle(
             tr("用设备端模型识别指令，仅处理输入的文字", "Use the on-device model for the request text only"),
             isOn: $model)
         }
-        Text(
-          tr(
-            "识别到指令时优先使用，否则用所选方向。本地规则负责音符改动，所有候选先试听再采纳。",
-            "A recognized request overrides the first idea. Local rules edit the notes. Listen before keeping a take."
-          )
-        )
-        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        guidance
         #if os(macOS)
           DisclosureGroup(tr("仅允许本机 Agent 提案", "Invite a local agent to propose edits")) {
             VStack(alignment: .leading, spacing: 6) {
@@ -196,32 +217,64 @@ struct IdeaDesk3: View {
               )
               .font(.callout).fixedSize(horizontal: false, vertical: true)
               Button(tr("允许 5 分钟", "Allow for 5 minutes")) { invite() }.disabled(
-                s.agentEnabled || tracks.isEmpty)
+                s.agentEnabled || scopeIssue != nil)
             }
           }
         #endif
       }.disabled(offered || session.busy)
+        .onChange(of: first) { _, _ in session.status = "" }
+        .onChange(of: count) { _, _ in session.status = "" }
+        .onChange(of: tracks) { _, _ in session.status = "" }
+        .onChange(of: method) { _, _ in session.status = "" }
+        .onChange(of: model) { _, _ in session.status = "" }
     }
+  }
+  private var scopeIssue: String? {
+    do {
+      try Audition3.preflight(d.score, selection())
+      return nil
+    } catch { return tr(error.localizedDescription) }
+  }
+  private var requestIssue: String? {
+    switch PhrasePlanner3.inspect(prompt) {
+    case .clarify: return PhrasePlanner3.clarify
+    case .unknown where !model || !PhrasePlanner3.available: return PhrasePlanner3.unknown
+    default: return nil
+    }
+  }
+  private var guidance: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      if let issue = requestIssue {
+        Label(issue, systemImage: "questionmark.circle").foregroundStyle(skin.accent)
+        Button(tr("清空指令，使用所选方向", "Clear text and use the picker")) { prompt = "" }
+          .buttonStyle(.bordered)
+      } else if let request = PhrasePlanner3.local(prompt) {
+        Text(tr("已识别指令，优先采用", "Request takes priority") + " · " + request.title)
+      } else {
+        Text(
+          tr(
+            "文字可留空。仅调整音符，完整试听后再采纳。",
+            "Leave blank to use the picker. Listen in full before keeping any note edits."))
+      }
+    }.font(.callout).fixedSize(horizontal: false, vertical: true)
   }
   private func note(_ n: Tone3?) -> String {
     guard let n else { return "—" }
     return
-      "\(n.pitch)  @\(n.start)  ×\(n.duration)  v\(n.velocity)  \(n.style)  +\(n.lag)s  ↗\(n.bend)"
+      "\(pitch(n.pitch)) (\(n.pitch))  @\(n.start)  ×\(n.duration)  v\(n.velocity)  \(n.style)  +\(n.lag)s  ↗\(n.bend)"
   }
   private var review: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text("\(session.origin)   ·   \(first + 1)–\(first + count)").font(.headline)
+      Text(session.origin).font(.caption).foregroundStyle(.secondary)
       HStack {
         ForEach(0...session.ideas.count, id: \.self) { i in
           let label = [tr("原稿", "Original"), "A", "B", "A + B"][i]
           pad(label, "", i == session.selected, 31) {
-            if session.selected != i {
-              session.stop()
-              session.selected = i
-            }
+            session.select(i)
           }
         }
       }
+      .disabled(session.busy)
       if let current = session.current {
         Text(
           String(
@@ -235,15 +288,18 @@ struct IdeaDesk3: View {
             if session.listening { session.stop() } else { session.play(device: d.device) }
           }.buttonStyle(.borderedProminent)
           Button(tr("导出试听 WAV", "Export WAV")) {
-            exporting = session.candidate?.id
+            exporting = session.exportStamp
             output = Document(current.wav)
             saving = true
           }
+        }.disabled(current.blocked != nil)
+        if current.blocked == nil {
+          comparison
         }
         if let c = session.candidate, session.exported.contains(c.id), !session.heard.contains(c.id)
         {
           Button(tr("我已在外部听完这份 WAV", "I listened to this WAV externally")) {
-            session.heard.insert(c.id)
+            session.confirmExternal()
           }
         }
       }
@@ -280,6 +336,23 @@ struct IdeaDesk3: View {
       }
     }
   }
+  private var comparison: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Stepper(
+        tr("对比小节", "Compare at bar") + "  \(session.compareBar + 1)",
+        value: $session.compareBar, in: first...max(first, first + count - 1))
+      Button(tr("从此小节试听", "Listen from this bar")) {
+        session.play(device: d.device, compare: true)
+      }.buttonStyle(.bordered)
+      Text(
+        tr(
+          "切换版本会保留对比小节。对比不计完整试听。试听匹配响度，导出保留原电平。",
+          "The marker stays when you switch takes. Comparisons do not count as a full listen. Monitoring is level matched. WAVs keep original levels."
+        )
+      )
+      .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }.disabled(session.listening)
+  }
   @ViewBuilder private var controls: some View {
     HStack {
       if offered {
@@ -294,20 +367,24 @@ struct IdeaDesk3: View {
         if let c = session.candidate {
           Button(tr("采纳此版", "Keep this take")) {
             do {
-              guard session.heard.contains(c.id) else { return }
+              guard session.canKeep else { return }
               try d.adopt(c, auditioned: c.id)
               dismiss()
             } catch { session.status = tr(error.localizedDescription) }
-          }.buttonStyle(.borderedProminent).disabled(!session.heard.contains(c.id))
+          }.buttonStyle(.borderedProminent).disabled(!session.canKeep)
         }
       } else {
-        Spacer()
-        Button(tr("生成试听方案", "Prepare alternatives")) {
-          do {
-            session.generate(
-              d.score, scope: try selection(), prompt: prompt, model: model, method: method)
-          } catch { session.status = tr(error.localizedDescription) }
-        }.buttonStyle(.borderedProminent).disabled(tracks.isEmpty)
+        if let issue = scopeIssue {
+          Text(issue).font(.callout).fixedSize(horizontal: false, vertical: true)
+        } else {
+          Spacer()
+          Button(tr("生成试听方案", "Prepare alternatives")) {
+            do {
+              session.generate(
+                d.score, scope: try selection(), prompt: prompt, model: model, method: method)
+            } catch { session.status = tr(error.localizedDescription) }
+          }.buttonStyle(.borderedProminent).disabled(requestIssue != nil)
+        }
       }
     }
   }
@@ -318,6 +395,7 @@ struct IdeaDesk3: View {
     private func invite() {
       do {
         let scope = try selection()
+        try Audition3.preflight(d.score, scope)
         try LiveControl.shared.start(s, proposalsOnly: true)
         d.inviteDeadline = Date().addingTimeInterval(300)
         d.invitation = scope
