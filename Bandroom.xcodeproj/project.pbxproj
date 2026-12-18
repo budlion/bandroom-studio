@@ -74,6 +74,7 @@
 		35A58D6411D2276CBA877563 /* Badge.png in Resources */ = {isa = PBXBuildFile; fileRef = 51EA798D2011DCCC8C2E9E22 /* Badge.png */; };
 		35C1D58B65C1157158D308E7 /* Library3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57C26E717937AACFD983C32B /* Library3.swift */; };
 		35F6EE448D749E8267A276D2 /* Exchange3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 328262AAFD996F1ECE7C0191 /* Exchange3.swift */; };
+		36AB49590958284B2637C117 /* PhraseRecording3.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF4663E897E02AAF84D33D2 /* PhraseRecording3.swift */; };
 		38470B50DFC5A786EC1702DD /* Devices3.swift in Sources */ = {isa = PBXBuildFile; fileRef = F63B65E3FA85DCD4E205FB3C /* Devices3.swift */; };
 		389A94F1AB79718D487D378B /* Master3.swift in Sources */ = {isa = PBXBuildFile; fileRef = B324555DF97467D3F0493FB4 /* Master3.swift */; };
 		3C8EFC5253BF3419DFCD8289 /* Arrangements.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0CAF9477B56B77FFC9C97D2 /* Arrangements.swift */; };
@@ -95,6 +96,7 @@
 		4DF0AFC1A5A41A3510BEE208 /* Preview3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99FACF044838BA680FAC90F5 /* Preview3.swift */; };
 		5294C0DE888E17CE16710812 /* abcjs-License.txt in Resources */ = {isa = PBXBuildFile; fileRef = 9426DF0B1B4E2FFC8B2E7D06 /* abcjs-License.txt */; };
 		52962933354B24C37944701E /* ReverbPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E634CA1560BBCDC5E596AC9 /* ReverbPanel.swift */; };
+		53E9A6572D943481E1420155 /* PhrasePlayer3.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6CD18522996267451667A73 /* PhrasePlayer3.swift */; };
 		54856FC097DDE3009628C016 /* Zheng74.wav in Resources */ = {isa = PBXBuildFile; fileRef = 62AABD0B5CF04DF8F3E66FD5 /* Zheng74.wav */; };
 		552166C6A54C4A7190C89D71 /* Timeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA3A1BBF177FC4771BA5165E /* Timeline.swift */; };
 		55A1E149B4C9AF8478F84A6F /* production.js in Resources */ = {isa = PBXBuildFile; fileRef = A10DAB40546757E68AAAC00F /* production.js */; };
@@ -146,6 +148,7 @@
 		8095B5F960D3D9343E8FB384 /* Zheng48.wav in Resources */ = {isa = PBXBuildFile; fileRef = 3EB727F43B82D4C394DC70CC /* Zheng48.wav */; };
 		809775EB6743155DD4A57A28 /* Zheng38.wav in Resources */ = {isa = PBXBuildFile; fileRef = 1EF5FB86208A6B7FA8C49E22 /* Zheng38.wav */; };
 		813220F792C2BDD76B9739C8 /* Opus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06AA423874BA8DA3A12CA317 /* Opus.swift */; };
+		81B40A991B96943261AC08C4 /* PhrasePanel3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E29B59578B4D14CDE03D080 /* PhrasePanel3.swift */; };
 		831C7F3BA025BF275B38C865 /* 6.png in Resources */ = {isa = PBXBuildFile; fileRef = 6B7EE18FEF4865B0C7AD76E7 /* 6.png */; };
 		8390ECAA07417198388497D8 /* 9.png in Resources */ = {isa = PBXBuildFile; fileRef = 7FF432EB91300917727439A3 /* 9.png */; };
 		8482976C84949AB04DE6FC68 /* NoteEdit3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D965F19C4F36EE7CA9DD92E /* NoteEdit3.swift */; };
@@ -172,6 +175,7 @@
 		A0A7FAA212A631015E06C2FC /* ScoreScript.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5F94264A7169AEA3E6788E9 /* ScoreScript.swift */; };
 		A0D87E9263C4EF088C5FA2DD /* Jade.json in Resources */ = {isa = PBXBuildFile; fileRef = D861E44E6ADF2D723680DCF7 /* Jade.json */; };
 		A0FA43FFF7C13513F4D4BDEF /* LaneBook3.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA1CBD370A530C8EF473C38F /* LaneBook3.swift */; };
+		A2A61823E6882CC226EB290E /* PhraseSession3.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3529CF13853188303667214 /* PhraseSession3.swift */; };
 		A4FE567F1062C0798C2A7642 /* Zheng55.wav in Resources */ = {isa = PBXBuildFile; fileRef = 489D4CA8CFF8228B030FEE6C /* Zheng55.wav */; };
 		A812102E9B70045F73AE6961 /* Automation3.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF538D34B06D8F618BEAC1A2 /* Automation3.swift */; };
 		A87C0C1DB3A61F5DEE9AD14B /* Erhu62.wav in Resources */ = {isa = PBXBuildFile; fileRef = 5CAC3B520EB4B1E654A825BA /* Erhu62.wav */; };
@@ -200,6 +204,7 @@
 		BEBF3D5F19F9B3F0818CFD7F /* Roll.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9B180452BFB8840CDA86690 /* Roll.swift */; };
 		C07EECE2D172FE741558CBB9 /* Erhu64.wav in Resources */ = {isa = PBXBuildFile; fileRef = AE004E5EB15D692703763CE5 /* Erhu64.wav */; };
 		C297542FE92FF613597B4DDC /* Playback3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49739E173DEDF5306DD54151 /* Playback3.swift */; };
+		C70C3F193E6B6EF51BF6362A /* PhrasePlayer3.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6CD18522996267451667A73 /* PhrasePlayer3.swift */; };
 		C7292DF804C549A6EED0985F /* Timeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA3A1BBF177FC4771BA5165E /* Timeline.swift */; };
 		C776E45623EC4294DA24E609 /* Zheng67.wav in Resources */ = {isa = PBXBuildFile; fileRef = F624EF446CD07FB0F30826C8 /* Zheng67.wav */; };
 		C959DA203178410A0B943E64 /* Erhu69.wav in Resources */ = {isa = PBXBuildFile; fileRef = B7E3EC5C8D4E48016AD175DA /* Erhu69.wav */; };
@@ -215,12 +220,14 @@
 		D06D3AAA59049EEF050C5C9D /* 2.png in Resources */ = {isa = PBXBuildFile; fileRef = 97195B0B1C9E20B974FC9775 /* 2.png */; };
 		D1510EE9511F04D86ECA68BE /* Zheng57.wav in Resources */ = {isa = PBXBuildFile; fileRef = B20EEE8FDEFBF0BD1ABDD365 /* Zheng57.wav */; };
 		D31E9C1ABF94A0D0B6EA0785 /* ScriptPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 061E18093BC4888122603AA3 /* ScriptPanel.swift */; };
+		D4036A8473DDB361F6CAF125 /* PhraseRecording3.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF4663E897E02AAF84D33D2 /* PhraseRecording3.swift */; };
 		D700447BE9DEE9D7AE844361 /* Production3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6937383207ADE97EE7B1E18C /* Production3.swift */; };
 		D758F45AA62ACBEABAB8443E /* 5.png in Resources */ = {isa = PBXBuildFile; fileRef = C46C9031FA8FB9C68EAB2414 /* 5.png */; };
 		D75AB62625472E63D7946296 /* sprintf-License.txt in Resources */ = {isa = PBXBuildFile; fileRef = 05CBC1C8778ACD20AB2135D3 /* sprintf-License.txt */; };
 		D8F123FD853E8284DCB5B573 /* Bridge3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DA6C7D89610DA86E583F3A1 /* Bridge3.swift */; };
 		D9135A4D02E4140D9E0BCE2A /* ProjectData3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B78EFCA5FE9F95D8A3C2307 /* ProjectData3.swift */; };
 		D97222B3A0A8C72815C6A79B /* strudel.js in Resources */ = {isa = PBXBuildFile; fileRef = A4D9367828B4F9FCA4C508F8 /* strudel.js */; };
+		DABA0BEB9319AAC7E3FB29E0 /* PhrasePanel3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E29B59578B4D14CDE03D080 /* PhrasePanel3.swift */; };
 		DC624CCFD63C7C7D523488B1 /* Jade.json in Resources */ = {isa = PBXBuildFile; fileRef = D861E44E6ADF2D723680DCF7 /* Jade.json */; };
 		DC909208F0CF630651FC7E6C /* Zheng50.wav in Resources */ = {isa = PBXBuildFile; fileRef = AD548E74DDB143B57B71E4AD /* Zheng50.wav */; };
 		DCF2F90B860D9EB559FC5DC3 /* ArrangementPlugin3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7892D17979B6C887518EE4BA /* ArrangementPlugin3.swift */; };
@@ -230,6 +237,7 @@
 		E06727D12F85365BD39440AD /* Playback3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49739E173DEDF5306DD54151 /* Playback3.swift */; };
 		E1DCC4ED37339BAB53E47182 /* guard.js in Resources */ = {isa = PBXBuildFile; fileRef = D642F4EE4546873B629FF61B /* guard.js */; };
 		E29E7F9B057C0D6A56AD625C /* Preview3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99FACF044838BA680FAC90F5 /* Preview3.swift */; };
+		E2D64200EAE805066204D877 /* PhraseSession3.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3529CF13853188303667214 /* PhraseSession3.swift */; };
 		E3A5EC25EEC6EE8BA7776AE0 /* Render3.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDD2DEAEFDDBA4BE761EABAF /* Render3.swift */; };
 		E3E72BA8939ED7BFED7C7604 /* SpaceIR.wav in Resources */ = {isa = PBXBuildFile; fileRef = 3F35A8E25D81E2A5F6C389C1 /* SpaceIR.wav */; };
 		E4C4180BFC59A3CA084A3703 /* Song.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CEF09A561C2AB03420E3A06 /* Song.swift */; };
@@ -336,6 +344,7 @@
 		97195B0B1C9E20B974FC9775 /* 2.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = 2.png; sourceTree = "<group>"; };
 		99FACF044838BA680FAC90F5 /* Preview3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preview3.swift; sourceTree = "<group>"; };
 		9D965F19C4F36EE7CA9DD92E /* NoteEdit3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteEdit3.swift; sourceTree = "<group>"; };
+		9E29B59578B4D14CDE03D080 /* PhrasePanel3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhrasePanel3.swift; sourceTree = "<group>"; };
 		9E5F00FC0201A747A1977BB3 /* Runner3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Runner3.swift; sourceTree = "<group>"; };
 		A10DAB40546757E68AAAC00F /* production.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = production.js; sourceTree = "<group>"; };
 		A4D9367828B4F9FCA4C508F8 /* strudel.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = strudel.js; sourceTree = "<group>"; };
@@ -359,9 +368,11 @@
 		C46C9031FA8FB9C68EAB2414 /* 5.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = 5.png; sourceTree = "<group>"; };
 		C483E5C1CAC0653DB0CFBDF1 /* Chamber-Pulse.plugin.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Chamber-Pulse.plugin.json"; sourceTree = "<group>"; };
 		C5F94264A7169AEA3E6788E9 /* ScoreScript.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreScript.swift; sourceTree = "<group>"; };
+		C6CD18522996267451667A73 /* PhrasePlayer3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhrasePlayer3.swift; sourceTree = "<group>"; };
 		C716C655CC598D0F62A6720D /* Plugins3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Plugins3.swift; sourceTree = "<group>"; };
 		CD2765676E19A2A0AEF5B550 /* 7.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = 7.png; sourceTree = "<group>"; };
 		CE9795067B19AC1651480B8B /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
+		CEF4663E897E02AAF84D33D2 /* PhraseRecording3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhraseRecording3.swift; sourceTree = "<group>"; };
 		D222EE5B8C0CD6E53EF3C35B /* Zheng53.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Zheng53.wav; sourceTree = "<group>"; };
 		D642F4EE4546873B629FF61B /* guard.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = guard.js; sourceTree = "<group>"; };
 		D861E44E6ADF2D723680DCF7 /* Jade.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Jade.json; sourceTree = "<group>"; };
@@ -370,6 +381,7 @@
 		D9EF395C974ECFCB65022ADE /* TakeInsert3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TakeInsert3.swift; sourceTree = "<group>"; };
 		DF1037CABC4A98B2C5B03449 /* Bandroom.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Bandroom.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DFB2E65512C4D105571360C4 /* BandroomMobile.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = BandroomMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E3529CF13853188303667214 /* PhraseSession3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhraseSession3.swift; sourceTree = "<group>"; };
 		E737515EDB226CC0EB5DF972 /* WaveEdit3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaveEdit3.swift; sourceTree = "<group>"; };
 		E834F19718952EE00E08A854 /* IdeaDesk3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdeaDesk3.swift; sourceTree = "<group>"; };
 		E8D7FFACC05D17994C0CC1AF /* Zheng62.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Zheng62.wav; sourceTree = "<group>"; };
@@ -445,6 +457,10 @@
 				6C231B28045924B944F4A4CD /* Panels3.swift */,
 				61C1B9F3F8BCBEE97E25F385 /* Peaks3.swift */,
 				AF19FD592ADACD787CD446B3 /* Pedalboard.swift */,
+				9E29B59578B4D14CDE03D080 /* PhrasePanel3.swift */,
+				C6CD18522996267451667A73 /* PhrasePlayer3.swift */,
+				CEF4663E897E02AAF84D33D2 /* PhraseRecording3.swift */,
+				E3529CF13853188303667214 /* PhraseSession3.swift */,
 				49739E173DEDF5306DD54151 /* Playback3.swift */,
 				78FC977F10ED519A580719ED /* PluginLibrary3.swift */,
 				0EB13ED7DCA4F3B048E4BCF4 /* PluginPanel3.swift */,
@@ -779,6 +795,10 @@
 				A0A0C9A447505735FFB88BA9 /* Panels3.swift in Sources */,
 				CCF8BF93F66492F6C01F4B39 /* Peaks3.swift in Sources */,
 				2E0028AF361CFC70B6909CFD /* Pedalboard.swift in Sources */,
+				DABA0BEB9319AAC7E3FB29E0 /* PhrasePanel3.swift in Sources */,
+				53E9A6572D943481E1420155 /* PhrasePlayer3.swift in Sources */,
+				36AB49590958284B2637C117 /* PhraseRecording3.swift in Sources */,
+				E2D64200EAE805066204D877 /* PhraseSession3.swift in Sources */,
 				E06727D12F85365BD39440AD /* Playback3.swift in Sources */,
 				99E63AB872541BB679076844 /* PluginLibrary3.swift in Sources */,
 				4315D7469DA243E8F56BA3C2 /* PluginPanel3.swift in Sources */,
@@ -856,6 +876,10 @@
 				1DCD1C212B822D2E55AD8A80 /* Panels3.swift in Sources */,
 				68C17324CB6B6468872958B8 /* Peaks3.swift in Sources */,
 				8C43EFD3061B128A9F05DE92 /* Pedalboard.swift in Sources */,
+				81B40A991B96943261AC08C4 /* PhrasePanel3.swift in Sources */,
+				C70C3F193E6B6EF51BF6362A /* PhrasePlayer3.swift in Sources */,
+				D4036A8473DDB361F6CAF125 /* PhraseRecording3.swift in Sources */,
+				A2A61823E6882CC226EB290E /* PhraseSession3.swift in Sources */,
 				C297542FE92FF613597B4DDC /* Playback3.swift in Sources */,
 				B8BD94BA630EE06E1EE431FA /* PluginLibrary3.swift in Sources */,
 				FA95532F55F88730F71209B8 /* PluginPanel3.swift in Sources */,

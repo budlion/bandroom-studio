@@ -252,7 +252,7 @@ struct StudioView3: View {
     let toggle = folded ? s.l("展开编辑器", "Show editor") : s.l("收起编辑器", "Hide editor")
     return HStack(spacing: 5) {
       tabs(width: tabsRoom, paired: split, selected: selected)
-        .frame(maxWidth: statusBelow ? .infinity : max(300, tabsRoom))
+        .frame(width: statusBelow ? nil : max(300, tabsRoom))
       if !statusBelow { footer.frame(maxWidth: .infinity) }
       if layout.panoramic && !folded {
         pad(split ? s.l("单栏", "Single pane") : s.l("并排混音", "Split mixer"),
@@ -398,7 +398,7 @@ struct StudioView3: View {
     case .rig: EmptyView()  // The graph occupies the entire resizable workspace.
     case .insert: InsertPanel3(part: d.part, apply: d.apply)
     case .capture:
-      CapturePanel3(score: d.score, selected: d.focus, at: d.at, output: d.device) { d.install($0) }
+      CapturePanel3(desk: d)
     case .take:
       if let take = s.lastTake {
         TakeInsert3(s: s, d: d, take: take)
@@ -423,7 +423,7 @@ struct StudioView3: View {
       ForEach(visible, id: \.self) { i in
         pad(tools[i], width < 360 ? "" : symbols[i], !folded && selected == i, 32) {
           if i == selected { folded.toggle() } else { d.tab = i; folded = false }
-        }
+        }.fixedSize()
       }
       if visible.count < available.count {
         let additional = !visible.contains(selected)

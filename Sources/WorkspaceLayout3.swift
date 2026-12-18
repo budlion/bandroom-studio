@@ -26,7 +26,7 @@ struct StudioLayout3 {
   func editorHeight(preferred: Double, tracks: Int, minimum: CGFloat, small: Bool) -> CGFloat {
     let reserved: CGFloat = small ? 286 : (combinedToolbar ? 152 : 188)
     let spare = size.height - reserved - CGFloat(tracks * 40)
-    let automatic = max(defaultEditor, min(size.height * 0.45, spare))
+    let automatic = tracks <= 6 ? max(defaultEditor, min(size.height * 0.45, spare)) : defaultEditor
     let maximum = max(minimum, size.height - reserved - (small ? 88 : 120))
     let desired = preferred.isFinite && preferred > 0 ? preferred : automatic
     return min(maximum, max(minimum, desired.rounded()))
