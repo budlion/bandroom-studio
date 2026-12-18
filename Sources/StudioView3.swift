@@ -340,7 +340,7 @@ struct StudioView3: View {
       Button(s.l("保存当前版本", "Save current version")) { d.save(version: true) }.keyboardShortcut("s")
       Button(s.l("版本库和比较", "Versions and comparison")) { show(.versions) }
       Button(s.l("工程改名", "Rename project")) { editName(1) }
-      Button(s.l("脚本编曲 · JS", "Script editor · JS")) { show(.script) }
+      Button(s.l("脚本编曲 · JS / Strudel", "Script editor · JS / Strudel")) { show(.script) }
       #if os(macOS)
         Button(
           s.agentEnabled

@@ -1,0 +1,64 @@
+# Strudel in Bandroom Studio
+
+[简体中文](#简体中文) · [English guide](Studio-Guide.md) · [Canon example](../Examples/Canon.strudel)
+
+## Play a pattern
+
+Build the current source. In **Studio → Project → Script editor → Strudel**, type `no`, tap the **note** suggestion and edit the quoted notes. The keyboard, pointer and suggestion strip all use the same selection. This example plays a melody over drums.
+
+```js
+stack(
+  note("d4 ~ [f#4 a4] <e4 g4>").s("piano"),
+  s("bd [hh hh] sd hh")
+)
+```
+
+Choose two cycles and a starting bar with enough room. **Preview** validates the source and renders just the new tracks, for up to 90 seconds. **Listen** plays the temporary audio. **Add tracks** keeps existing parts and adds a single undo point. A change to the project, text, starting bar or length invalidates the preview. A soloed existing part can hide the new tracks after insertion.
+
+**Open file** in the editor replaces the draft. **Export** saves the draft, the last imported source, a new pattern for the current project notes, or the new tracks as a WAV. Save a draft before closing the editor. Syntax colors distinguish comments, strings, notes, functions and parameters. Suggestions follow the caret, skip comments and wait for marked text to commit. Above 32,768 UTF-16 units the editor pauses full highlighting and limits completion to the initial range. Validation still reads the whole input.
+
+## File contract
+
+The reader accepts one finite pattern, optionally preceded by `setcpm(24);` and line comments. One cycle always spans four quarter notes. A new project uses 4/4 and 120 BPM unless `setcpm` supplies cycles per minute. An insertion follows the existing tempo map. Remove a conflicting `setcpm` line or open the file as a new project. The standalone reader defaults to four cycles. A `// Bandroom cycles 8` line sets the file length. An explicit cycle count takes precedence.
+
+| Input | Supported here |
+| --- | --- |
+| Pitch and duration | `note(62)`, `note("d4 eb4 f#4")`, spaces, rests `~`, subdivisions `[]`, alternation `<>`, layers separated by commas, integer repetition `*2` and weight `@2`. Pitches must fit the assigned instrument. |
+| Instruments | `piano`, `guitar`, `bass`, `gm_piano`, `gm_acoustic_guitar_nylon`, `gm_acoustic_bass`, `gm_church_organ`, `gm_orchestral_harp`, `gm_violin`, `gm_viola`, `gm_cello`, `gm_contrabass`, `gm_flute`. Names map to local voices. |
+| Drums | `s("bd sd hh")` or `sound(...)` with bd, sd, hh, mt, cr, oh, ht, lt, ride, rim or phh. |
+| Layers and transforms | `stack(...)` with one voice per nested track. Use `.s(...)`, `.sound(...)`, `.velocity(0.8)`, one integer `.fast(2)` or `.slow(2)`, then `.late(0.25)` within the period and `.clip(0.5)` on individual patterns. |
+| Bounds | UTF-8 up to 256 KiB, 1–64 cycles, 96 tracks total, 8,192 imported notes. Nesting and expansion are bounded. A note cannot cross the chosen end. No imports, variables, callbacks, random functions, network samples or live JavaScript evaluation. |
+
+Generated notes require 1–64 bars of constant-tempo 4/4, mapped nonempty tracks, normal articulation, no lag, bends or audio clips and up to 2,048 notes. The writer reparses the result and checks event timing. This export omits mix, effects, automation, sample data and instrument settings. Keep project JSON as the master. The *last imported source* preserves bytes before score edits and may include private comments. It is stored with the project. Reviewed JS calls operate on notes only and do not update the saved original.
+
+## Mac CLI and agent
+
+Set `BR` to the launcher described in the [Skill](../bandroom-studio/SKILL.md). Use new output directories. The UI numbers bars from one and the CLI starts at zero.
+
+```sh
+"$BR" studio --from Examples/Canon.strudel --only project --out take
+"$BR" studio --from take/project.json --only strudel-source --out original
+"$BR" studio --from take/project.json --only strudel --out edited
+"$BR" studio --from edited/notes.strudel --only mix --out listen
+"$BR" studio --from take/project.json --strudel Examples/Canon.strudel --cycles 2 --start-bar 4
+```
+
+The last command previews a change without writing. Append `--expect SHA256 --only project --out next` using the source project's reported digest and an unchanged pattern. In a reviewed Bandroom JS script use `studio.importStrudel(source, cycles, bar)` to append or `studio.exportStrudel()` to obtain a string. The restricted proposal channel does not accept scripts.
+
+## Verification and next decisions
+
+1. The native reader, editor, CLI and Skill share a bounded grammar. [CLI cases](../Tests/StrudelCheck.py) and [editor cases](../Tests/EditorCheck.swift) exercise the offline build. The [optional reference comparison](../Tests/strudel-reference.mjs) compares both Canon scripts with an independent engine at event level. It does not test waveform identity.
+2. Before widening the grammar, add reference fixtures for polyrhythms, tuplets and controls. Capture unmapped sounds explicitly. Use existing MIDI import for printed notes from an external live session. A transport-synced live bridge still needs clock drift, loop, stop and reconnect tests.
+3. A full REPL would need a separately reviewed runtime, licensing, sample provenance, isolation, CPU limits and an emergency stop. See the upstream [project guide](https://strudel.cc/technical-manual/project-start/), [mini-notation](https://strudel.cc/learn/mini-notation/) and [input/output guide](https://strudel.cc/learn/input-output/). The app ships its own reader and no upstream runtime.
+
+## 简体中文
+
+从源码构建，进入**制作台 → 工程 → 脚本编曲 → Strudel**。输入 `no` 选择 `note` 补全，或粘贴上面的钢琴和鼓示例。选两个周期和留有足够空间的起始小节，依次点**预览、试听、写入新轨**。试听只渲染新增轨，最长 90 秒。工程、脚本、起点或周期数改变后要重新预览。一次撤销可移除本次导入。工程里已有独奏轨时，写入后可能听不到新轨。
+
+编辑器按上下文提示函数、音色、鼓件和参数，输入法组词期间暂停补全。超过 32,768 个 UTF-16 单元时暂停全文着色，超出的区域也暂停实时提示。**打开文件**会替换草稿。关闭前请用**导出**保存。可以导出草稿、上次导入原文、当前工程的音符或新增轨试听 WAV。原文可能含私密注释，工程会保存这份原文，修改音符不会改写它。
+
+独立导入默认四个周期、4/4 拍、120 BPM。`setcpm(24)` 对应 96 BPM。一个周期固定为四个四分拍，在其他拍号下可能跨小节。插入现有工程时沿用工程速度。如果遇到速度冲突，请移除 `setcpm` 或单独打开。界面小节从 1 开始，命令行 `--start-bar` 从 0 开始。`--cycles` 优先于文件中的周期标记。
+
+上表是实际支持的语法与音色。仅接受 UTF-8，最多 256 KiB、1–64 周期、导入 8,192 个音符，合计不超过 96 轨。暂不运行任意 JS、随机函数、外部采样及实时循环。音符越过选区末尾时请延长选区或缩短音符。导出当前音符要求恒速 4/4、1–64 小节、最多 2,048 个音符，每轨有支持的音色及普通音符，不能包含音频片段、滑音、延迟或特殊奏法。混音、效果器、自动化和采样请用工程 JSON 保留。
+
+命令示例见上节。`--only strudel-source` 返回导入时的原始字节，`--only strudel` 根据当前音符重新生成。脚本和 Agent 调用详见[制作台协议](../bandroom-studio/references/production.md)。下一阶段先扩充官方引擎对照样例和外部 MIDI 交换测试。完整实时执行还需解决授权、隔离、资源上限、时钟同步和紧急停止。

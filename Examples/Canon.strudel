@@ -1,0 +1,7 @@
+// Bandroom cycles 8
+setcpm(24);
+stack(
+  note("<[d4 f#4 a4 f#4] [a3 c#4 e4 c#4] [b3 d4 f#4 d4] [f#3 a3 c#4 a3] [g3 b3 d4 b3] [d4 f#4 a4 f#4] [g3 b3 d4 b3] [a3 c#4 e4 c#4]>").s("piano").velocity(0.62),
+  note("<d3 a2 b2 f#2 g2 d3 g2 a2>").s("gm_cello").velocity(0.54),
+  note("<[f#5 ~ e5] [e5 d5] [d5 ~ c#5] [c#5 b4] [b4 ~ a4] [a4 g4] [g4 a4 b4] [a4 ~]>").s("gm_violin").velocity(0.72)
+)

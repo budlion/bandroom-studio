@@ -1,11 +1,13 @@
 ---
 name: bandroom-studio
-description: 通过 Bandroom 3 原生应用进行摇滚、古典及中西混合编配，编写 ABC 或 JS，调整吉他效果器蓝图、实录采样、AU 音源、卷积混响、速度与自动化，生成可播放的 WAV、分轨、谱面、MIDI、MusicXML、工程，或用可预览和撤销的事务控制本机制作台。用户请求写曲、改编、试听或操作 Bandroom 时使用。
+description: 通过 Bandroom 3 原生应用进行摇滚、古典及中西混合编配，编写 ABC、JS 或有限周期的 Strudel，调整吉他效果器蓝图、实录采样、AU 音源、卷积混响、速度与自动化，生成可播放的 WAV、分轨、谱面、MIDI、MusicXML、工程，或用可预览和撤销的事务控制本机制作台。用户请求写曲、改编、试听或操作 Bandroom 时使用。
 ---
 
 # Bandroom Studio 3
 
 把本目录 scripts/bandroom 的绝对路径记作 BR。公开版文档与 Skill 压缩包不含可执行程序。按仓库 README 在 Mac 上编译，或解压对应的 macOS 测试包。设置环境变量 BANDROOM_BIN 指向 Bandroom.app/Contents/MacOS/Bandroom 的绝对路径。离线编曲无需打开窗口。
+
+处理 Strudel 时使用当前源码构建的 CLI。先读[制作台协议](references/production.md)，按有限语法导入，预览通过再写入新目录。交付时区分导入原文和重新生成的音符。切勿将外部 .strudel 文件当作 --js 执行。
 
 给听众分享混音时用 `--only mix`。完整工程与 `--only audio` 都可能包含裁剪前的原始录音。对需要自然收尾的作品，可增加 `--tail 3`，以 audioSeconds 核对实际音频时长。
 
