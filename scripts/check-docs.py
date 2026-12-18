@@ -11,7 +11,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = {"docs/Studio-Guide.md", "docs/Getting-Started.zh-CN.md"}
 PROTOCOL = {"Sources/" + name + ".swift" for name in (
-    "Bridge3", "Commands", "Live", "Runner3", "Strudel3", "ScoreScript", "Production3", "Proposals3", "IdeaSession3"
+    "Bridge3", "Commands", "Live", "Runner3", "Strudel3", "ScoreScript", "Production3", "Proposals3", "IdeaSession3", "ArrangementPlugin3"
 )}
 AGENT = "bandroom-studio/SKILL.md"
 RELEASE = "RELEASE_NOTES.md"
@@ -23,7 +23,7 @@ def missing(changed, updated):
     """Deletions trigger checks but cannot count as documentation or tests."""
     result = {}
     protocol = bool(changed & PROTOCOL) or any(
-        (name.startswith("Art/") and name.endswith(".js"))
+        (name.startswith("Art/") and name.endswith((".js", ".plugin.json")))
         or name == "bandroom-studio/scripts/bandroom" for name in changed)
     app = protocol or any(name.startswith("Sources/") and name.endswith(".swift")
                           for name in changed)
@@ -106,6 +106,7 @@ def self_test():
     assert not missing(swift, complete)
     assert set(missing(protocol, complete)) == {"agent", "reference"}
     assert set(missing({"Sources/IdeaSession3.swift"}, complete)) == {"agent", "reference"}
+    assert set(missing({"Art/example.plugin.json"}, complete)) == {"agent", "reference"}
     assert not missing(protocol, complete | {AGENT, "bandroom-studio/references/live.md"})
     assert "tests" in missing(swift | complete, complete - {"Tests/RecoveryCheck.swift"})
     assert "delivery" in missing(DELIVERY, set())

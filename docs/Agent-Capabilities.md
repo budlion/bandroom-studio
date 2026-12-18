@@ -1,4 +1,4 @@
-# Agent capabilities in Bandroom Studio 3.0.0
+# Agent capabilities in Bandroom Studio
 
 The Mac executable describes the interfaces it ships. The [Skill launcher](../bandroom-studio/scripts/bandroom) forwards its arguments to the same CLI. Set `BANDROOM_BIN` to the absolute path of the matching executable.
 
@@ -34,7 +34,7 @@ The last request has two directions, so the result is `clarify`. Discovery never
 | `mix` | Rooms, sends, panning and master settings |
 | `media` | File imports on the host. JavaScript can reuse existing media references. |
 | `selection` | Read a frozen selection. Ordinary JavaScript sees more of the project than a proposal does. |
-| `planning` | Four offline directions. Invited agents supply their own note edits. |
+| `planning` | Four offline directions and bounded arrangement recipes in newer builds. Invited agents supply their own note edits. |
 | `intent` | English and Chinese rules on the CLI. The optional system model stays in the app. |
 | `preview` | Candidate diff, offline mix and live edit preview. An invitation returns a summary only. |
 | `comparison` | Level-matched listening copies of the original and two proposals |
@@ -47,6 +47,18 @@ The last request has two directions, so the result is `clarify`. Discovery never
 | `practice` | Lessons and scoring stay in the app. |
 | `appearance` | No scripted preferences for language, themes or keyboard size. Stage has local view toggles. |
 | `projects` | Local save and undo. Recovery decisions stay in the app. |
+
+## Arrangement plug-ins
+
+Check `capabilities planning` for `studio --plugin`. This development feature accepts a frozen JSON project, a zero-based bar and track selection and one API 1 recipe. The CLI returns a note proposal on stdout. It has no installation or acceptance side effect. There is no live plug-in loader, JavaScript file API or remote way to complete lessons.
+
+```sh
+"$BR" studio --from blank --js bandroom-studio/references/duet.js --only project --out frozen
+"$BR" studio --from frozen/project.json --scope 0 4 0 --plugin Art/Chamber-Pulse.plugin.json > pulse.json
+"$BR" studio --from frozen/project.json --scope 0 4 0 --proposal pulse.json
+```
+
+In the documentation kit use `Examples/Chamber-Pulse.plugin.json`. Use fresh names. Each of 1–16 steps supplies `op`, `value`, `every` (1–64) and zero-based `offset` below `every`. Operations adjust velocity (−63…63), transpose (−24…24 semitones), scale duration (gate, 10…100 percent) or add delay (0…300 ms). Chords count as one onset per track. Limit the file to 16 KiB and edits to 512 notes. Invalid keys, out-of-range results, an empty change and `--plugin` combined with `--out` fail. Re-freeze a changed source before planning again.
 
 ## Compare two takes
 

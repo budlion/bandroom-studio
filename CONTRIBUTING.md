@@ -82,3 +82,9 @@ The check compares committed paths through HEAD. A removed test or guide never c
 For an internal change where a rule is inapplicable, explain the reason in the pull request. A reviewer can reproduce a scoped exception with `--waive 'guides=Internal type rename with identical controls'`. Use one named rule per exception and record the result. An exception on a local run does not disable CI. Use `--help` for rule names. The script checks paths. Reviewers still verify the meaning, translation and test result.
 
 After staging the documentation, examples, licenses and audio excerpts in a private folder outside the checkout, run `python3 -I scripts/check-bundle.py "$kit" --commit "$(git rev-parse HEAD)"` before zipping it. The check keeps local guide and image paths, converts source links to GitHub links at that commit and rejects missing local assets. It edits only the staged copy. See [release checks](docs/RELEASING.md) for the full packaging run.
+
+## Extending lessons and arrangement tools
+
+Keep lesson IDs stable. Add both languages, a musical goal, a hint, the listening cue and the route back to Studio in `LessonCatalog3`. Wire the actual control to the scratch desk in `LessonExercise3`. Add a failing example, a valid action and a fresh retry in `Tests/LearningCheck.swift`. Run `DEST="$work/learn" bash Tests/ideas3.sh --lessons` and inspect the images. Never require a real project or a live device to run a test.
+
+An arrangement recipe is data. The host bounds note selection and turns the result into a proposal. When changing the format, update the [protocol](bandroom-studio/references/production.md), capability tests and the bundled example. Both targets must include the same resource. Run XcodeGen after adding files. Packaging copies the example from Art to Examples in the kit and exercises it with the extracted launcher. The [architecture review](docs/Architecture-Review-2026-12-19.md) records the boundaries and open work.

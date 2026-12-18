@@ -115,3 +115,24 @@ src=frozen/project.json
 原文 original.strudel 是最近一次文件导入前的字节，可能含注释。notes.strudel 是当前工程的音符与力度，最多 2,048 个音符，要求恒速 4/4、普通奏法且无空轨和音频片段。它不含混音、自动化、效果器或采样。保留 JSON 工程，分享音频时用 --only mix。缺少原文、音色不支持、速度冲突或超界时会拒绝，不能宣称完整兼容。可征得用户同意后改用 MIDI。
 
 每周期四个四分拍。允许 1–64 周期，导入最多 8,192 音符。例子为 `note("d4 ~ [f#4 a4] <e4 g4>").s("piano")`。经审阅的制作台 JS 可调用 `studio.importStrudel(source, cycles, bar)` 追加新轨，或 `studio.exportStrudel()` 取当前音符文本。JS 路径不改写保存的原文。不要通过只允许选区提案的通道执行代码。
+
+## 编曲插件 API 1
+
+先查 `"$BR" capabilities planning`。含 `studio --plugin` 的开发版可运行下例。从仓库根目录执行，使用全新的文件与目录名。文档包中的插件文件位于 `Examples/Chamber-Pulse.plugin.json`。
+
+```bash
+"$BR" studio --from blank --js bandroom-studio/references/duet.js --only project --out frozen
+"$BR" studio --from frozen/project.json --scope 0 4 0 --plugin Art/Chamber-Pulse.plugin.json > pulse.json
+"$BR" studio --from frozen/project.json --scope 0 4 0 --proposal pulse.json
+"$BR" studio --from frozen/project.json --scope 0 4 0 --proposal pulse.json --only mix --out listen
+```
+
+```json
+{"api":1,"id":"org.example.pulse","name":"Pulse","version":1,"steps":[{"op":"velocity","value":-7,"every":2,"offset":1}]}
+```
+
+清单最多 16 KiB，五个顶层字段和每步四个字段都必填。标识符最多 80 字节，至少两段，以点分隔。每段以小写英文字母开头，后续允许小写英文字母、数字和连字符。名称 1 到 56 字符，不能含控制字符或首尾空白。版本是 1 到 999999 的整数。按数组顺序执行 1 到 16 步。
+
+每轨按选区内完整音符的起拍分组，从 0 计数。同拍和弦一起处理。每步的 `every` 为 1 到 64 的整数，`offset` 从 0 到 `every - 1`，组序号对 every 取余等于 offset 才生效。`velocity` 加减力度（−63 到 63，结果限于 1 到 127），`transpose` 移调（−24 到 24 半音），`gate` 按百分比缩放时值（10 到 100），`delay` 增加延迟（0 到 300 毫秒）。至多改变 512 个音符。
+
+无选区、同时传 `--out`、带未知字段如 `script`、没有变化或结果越界都会失败。提案绑定冻结源哈希。只输出差异和试听，未获用户确认不要采纳。应用中的安装、启停和移除不属于邀请接口。学习进度只供使用者本人操作。

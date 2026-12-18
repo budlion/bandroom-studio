@@ -11,6 +11,10 @@ Bandroom Studio is a music workstation for Mac, iPad and iPhone. Play a part on 
 
 [![Jiangyue at bar 24. The guzheng, erhu and pipa parts sit above the mixer in the default Candy Purple theme.](docs/images/Session.png)](docs/Studio-Guide.md#play-and-arrange)
 
+## Learn on a four-bar score
+
+In a build from this branch, open **Learn** or press **⇧⌘L**. Count the first four beats, solo the guitar, then fill the gap in the piano part. Use **Original** to hear what changed. [Sixteen short lessons](docs/Studio-Guide.md#practice-without-changing-a-project) take you from that first bar to recording, effects and arrangement plug-ins. Your own project stays open underneath. The 3.0.0 download predates these lessons.
+
 ## One canon, two arrangements
 
 Both pieces start with the same eight chords from Pachelbel’s Canon in D. Each recording below is a 30-second excerpt rendered in Bandroom.

@@ -1,5 +1,15 @@
 # Bandroom Studio release notes
 
+## Unreleased
+
+- **Learn** opens sixteen bilingual exercises with hints, beat counting, original playback, local progress and a path back to each Studio tool. Practice uses a separate in-memory score.
+- **Record → 4-bar take** counts in, follows the arrangement and lets you play on screen or via MIDI. Listen in full before inserting a new track.
+- **Compare rigs** auditions the original and two pedal chains. **Strudel** can now audition the original, new tracks alone or the full ensemble.
+- **AI Arrange → Arrangement plug-ins** loads versioned JSON recipes. The offline CLI can produce the same proposed edits with `--plugin`.
+- Resize or focus editors, keep a compact mixer beside the workspace on panoramic displays, and give instrument keys and blueprint controls more room.
+
+See the [English guide](docs/Studio-Guide.md), [Chinese guide](docs/Getting-Started.zh-CN.md) and [architecture review](docs/Architecture-Review-2026-12-19.md).
+
 ## Version 3.0.0
 
 18 December 2026 · [Downloads](https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0) · [简体中文](#正式版-300)
