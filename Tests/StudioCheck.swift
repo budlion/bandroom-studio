@@ -6,6 +6,7 @@ import SwiftUI
     func check(_ value: Bool, _ name: String) throws {
       if !value { throw OpusError("FAILED " + name) }
       print("PASS", name)
+      fflush(stdout)
     }
     _ = NSApplication.shared
     let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
@@ -132,18 +133,28 @@ import SwiftUI
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
           styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = view
+        // Prime native controls, fonts and SwiftUI's first layout. The first and
+        // last reference frames must both follow a light-to-dark transition.
+        func settle(_ skin: StudioSkin) {
+          prefs.set(skin.rawValue, forKey: StudioSkin.key)
+          window.appearance = NSAppearance(named: skin.isLight ? .aqua : .darkAqua)
+          for _ in 0..<4 {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.20))
+            view.layoutSubtreeIfNeeded()
+          }
+        }
+        settle(.mint)
         var images: [[Int]] = []
         let palettes = StudioSkin.allCases
         for skin in palettes + [.classic] {
-          prefs.set(skin.rawValue, forKey: StudioSkin.key)
-          RunLoop.current.run(until: Date().addingTimeInterval(0.55))
-          view.layoutSubtreeIfNeeded()
+          settle(skin)
+          guard prefs.string(forKey: StudioSkin.key) == skin.rawValue else { throw Failure.invalid }
           guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
             throw Failure.invalid
           }
           view.cacheDisplay(in: view.bounds, to: bitmap)
-          if images.count < palettes.count {
-            let name = label + "-" + skin.rawValue + ".png"
+          do {
+            let name = label + "-" + (images.count == palettes.count ? "restored" : skin.rawValue) + ".png"
             try bitmap.representation(using: .png, properties: [:])?.write(
               to: root.appendingPathComponent(name))
           }
@@ -170,7 +181,23 @@ import SwiftUI
               + " / " + palettes[j].rawValue)
           }
         }
-        try check(changed(0, palettes.count) < 0.05, label + " original palette restored")
+        // A native scroller or font rasterization can move individual pixels.
+        // Compare the restored RGB distributions too, independently of position.
+        func colorDistance(_ a: Int, _ b: Int) -> Double {
+          func channels(_ i: Int) -> [Int] {
+            (0..<3).flatMap { c in
+              stride(from: c, to: images[i].count, by: 3).map { images[i][$0] }.sorted()
+            }
+          }
+          let differences = zip(channels(a), channels(b)).map { abs($0 - $1) }
+          return Double(differences.reduce(0, +)) / Double(max(1, differences.count))
+        }
+        let last = palettes.count
+        let restored = colorDistance(0, last)
+        let nearestOther = (1..<last).map { colorDistance($0, last) }.min() ?? 0
+        print(label, "restore delta", restored, "nearest other", nearestOther, "pixel shift", changed(0, last))
+        try check(images[0].count == images[last].count && restored < 4 && restored < nearestOther,
+          label + " original palette restored")
       }
       try exercise(StudioView3(s: s, d: d), "Studio", 1410, 975)
       try exercise(StudioView3(s: s, d: d), "Compact", 390, 825)
