@@ -368,6 +368,9 @@ struct CapturePanel3: View {
   @State private var channels: Set<Int> = [0]
   @State private var stereo = false
   @State private var page = 0
+  @State private var selection: PhraseSelection3?
+  @State private var phraseBusy = false
+  private var desk: Desk3?
   @State private var monitor = false
   @State private var through = false
   @State private var takes = [[UUID]]()
@@ -375,6 +378,11 @@ struct CapturePanel3: View {
   @State private var changed = false
   @State private var problem = ""
   @State private var leave = false
+  init(desk: Desk3) {
+    self.init(score: desk.score, selected: desk.focus, at: desk.at, output: desk.device, commit: { desk.install($0) })
+    self.desk = desk
+    _selection = State(initialValue: PhraseSelection3(desk))
+  }
   init(score: Opus, selected: UUID, at: Double, output: String = "", commit: @escaping (Opus) -> Void) {
     self.output = output
     _draft = State(initialValue: score)
@@ -410,48 +418,22 @@ struct CapturePanel3: View {
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 13) {
-      PanelHeader3(
-        icon: "record.circle", title: tr("录音室", "Recording"),
-        detail: String(
-          format: tr(
-            "从第 %d 小节  ·  第 %.2f 拍开始  ·  可录 %.1f 秒", "Bar %d  ·  Beat %.2f  ·  %.1f s available"),
-          draft.clock.bar(at) + 1,
-          at - draft.clock.start(of: draft.clock.bar(at)) + 1, remaining))
       Picker(tr("录制类型", "Source"), selection: $page) {
-        Text(tr("MIDI 键盘", "MIDI keyboard")).tag(0)
-        Text(tr("麦克风与声卡", "Mic / interface")).tag(1)
-      }.pickerStyle(.segmented).disabled(engaged)
-      ScrollView {
-        VStack(alignment: .leading, spacing: 14) {
-          Picker(
-            page == 0 ? tr("录入轨道", "Record to") : tr("参考轨道", "Reference track"),
-            selection: $selected
-          ) {
-            ForEach(draft.parts) { p in Text(tr(p.name)).tag(p.id) }
-          }.disabled(engaged || midiActive)
-          if page == 0 { keyboard } else { microphone }
-          if !takes.isEmpty { takeList }
-        }.padding(.horizontal, 3).padding(.vertical, 8)
-          .settle3(page)
-      }
-      if !problem.isEmpty { Text(problem).font(.caption).foregroundStyle(skin.accent) }
-      Divider()
-      HStack {
-        pad(tr("取消", "Cancel")) { if changed { leave = true } else { dismiss() } }.disabled(engaged)
-        Spacer()
-        pad(tr("写入工程", "Add to project"), "checkmark", true) {
-          do {
-            commit(try draft.checked())
-            dismiss()
-          } catch { problem = displayStatus(error.localizedDescription) }
-        }.disabled(engaged || !changed)
+        Text("MIDI").tag(0)
+        Text(tr("音频", "Audio")).tag(1)
+        if desk != nil && !changed { Text(tr("四小节跟录", "4-bar take")).tag(2) }
+      }.pickerStyle(.segmented).disabled(engaged || phraseBusy)
+      if page == 2, let desk, let selection {
+        PhrasePanel3(desk: desk, selection: selection, busy: $phraseBusy)
+      } else {
+        regularInputs
       }
     }.padding(18).frame(
       idealWidth: 550, maxWidth: 660, minHeight: 290, idealHeight: 575, maxHeight: 720
     )
     .background(skin == .classic ? rgb(0x171717) : skin.panel).preferredColorScheme(skin.scheme)
     .tint(skin.accent)
-    .interactiveDismissDisabled(engaged || changed)
+    .interactiveDismissDisabled(engaged || changed || phraseBusy)
     .onAppear {
       midi.outputUID = output
       midi.scan()
@@ -487,6 +469,42 @@ struct CapturePanel3: View {
     ) {
       Button(tr("放弃录音", "Discard recording"), role: .destructive) { dismiss() }
       Button(tr("继续编辑", "Keep editing"), role: .cancel) {}
+    }
+  }
+
+  @ViewBuilder private var regularInputs: some View {
+    PanelHeader3(
+      icon: "record.circle", title: tr("录音室", "Recording"),
+      detail: String(
+        format: tr(
+          "从第 %d 小节  ·  第 %.2f 拍开始  ·  可录 %.1f 秒", "Bar %d  ·  Beat %.2f  ·  %.1f s available"),
+        draft.clock.bar(at) + 1,
+        at - draft.clock.start(of: draft.clock.bar(at)) + 1, remaining))
+    ScrollView {
+      VStack(alignment: .leading, spacing: 14) {
+        Picker(
+          page == 0 ? tr("录入轨道", "Record to") : tr("参考轨道", "Reference track"),
+          selection: $selected
+        ) {
+          ForEach(draft.parts) { p in Text(tr(p.name)).tag(p.id) }
+        }.disabled(engaged || midiActive)
+        if page == 0 { keyboard } else { microphone }
+        if !takes.isEmpty { takeList }
+      }.padding(.horizontal, 3).padding(.vertical, 8)
+        .settle3(page)
+    }
+    if !problem.isEmpty { Text(problem).font(.caption).foregroundStyle(skin.accent) }
+    Divider()
+    HStack {
+      pad(tr("取消", "Cancel")) { if changed { leave = true } else { dismiss() } }.disabled(engaged)
+      Spacer()
+      pad(tr("写入工程", "Add to project"), "checkmark", true) {
+        do {
+          if let selection, let desk { try selection.validate(desk) }
+          commit(try draft.checked())
+          dismiss()
+        } catch { problem = displayStatus(error.localizedDescription) }
+      }.disabled(engaged || !changed)
     }
   }
 

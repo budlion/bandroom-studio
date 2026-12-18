@@ -258,6 +258,9 @@ final class Keyboard3: ObservableObject {
   @Published var elapsed = 0.0
   // Stage supplies its own synth. Recording uses the built-in monitor below.
   var onPerformance: ((Int, Int, Int, Int) -> Void)?
+  // A scheduled performance needs the original packet time, including queued events.
+  var onTimedPerformance: MIDIReceive3?
+  private var forwarding: Bool { onPerformance != nil || onTimedPerformance != nil }
   var onDisconnect: (() -> Void)?
   var outputUID = ""
   private var audio: Audio?
@@ -344,7 +347,7 @@ final class Keyboard3: ObservableObject {
           self.connecting = false
           self.connected = true
           self.label = "已连接 · 可试奏"
-          if self.monitor && self.onPerformance == nil { self.listen() }
+          if self.monitor && !self.forwarding { self.listen() }
         }
       } catch {
         let message = error.localizedDescription
@@ -371,7 +374,7 @@ final class Keyboard3: ObservableObject {
       audio = nil
       return
     }
-    guard audio == nil, connected, onPerformance == nil else { return }
+    guard audio == nil, connected, !forwarding else { return }
     let output = Audio(output: { [uid = outputUID] engine in try AudioPort3.route(engine, to: uid) })
     audio = output
     output.mix.setGuitar(patch)
@@ -425,7 +428,7 @@ final class Keyboard3: ObservableObject {
   func begin(
     _ map: BeatClock3, _ beat: Double, capacity: Int = 100000, done: @escaping (Part3) -> Void
   ) {
-    guard !running, onPerformance == nil, capacity > 0 else { return }
+    guard !running, !forwarding, capacity > 0 else { return }
     maximumNotes = capacity
     clock = map
     offset = map.seconds(beat)
@@ -477,6 +480,10 @@ final class Keyboard3: ObservableObject {
       kind == 8 || kind == 9 || kind == 11 || kind == 14,
       (0...(kind == 14 ? 16383 : 127)).contains(a), (0...127).contains(b)
     else { return }
+    if let onTimedPerformance {
+      onTimedPerformance(stamp, kind, ch, a, b)
+      return
+    }
     if let onPerformance {
       onPerformance(kind, ch, a, b)
       return
