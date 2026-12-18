@@ -136,7 +136,7 @@ private final class Playback3: @unchecked Sendable {
 }
 
 enum Sheet3: String, Identifiable {
-  case capture, insert, rig, script, versions, assistant, loop
+  case capture, take, insert, rig, script, versions, assistant, loop
   var id: String { rawValue }
 }
 final class Desk3: ObservableObject {
