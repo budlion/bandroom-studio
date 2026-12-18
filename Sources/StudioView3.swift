@@ -48,11 +48,17 @@ import UniformTypeIdentifiers
 struct Root3: View {
   @ObservedObject var s: Studio
   @StateObject private var d = Desk3()
+  @Environment(\.scenePhase) private var phase
   var body: some View {
     ZStack {
       if s.producing { StudioView3(s: s, d: d) } else { Rack(s: s) }
     }.settle3(s.producing, .navigation, travel: 0)
       .onAppear { s.desk = d }
+      .onChange(of: phase) { _, value in
+        // The Studio view may already have disappeared while a save is queued.
+        if value != .active { d.save(now: true) }
+      }
+      .onDisappear { d.save(now: true) }
       .onChange(of: s.producing) { _, on in
         if on {
           s.stop()
@@ -189,12 +195,11 @@ struct StudioView3: View {
       Button(s.l("移除当前音轨", "Remove track"), role: .destructive) { d.drop() }
     }
     .onChange(of: phase) { _, p in
-      if p != .active { d.save(now: true) }
       if p == .background { d.stop() }
     }
     .onDisappear {
       d.stop()
-      d.save(now: true)
+      d.save(now: s.producing, leavingDesk: !s.producing)
     }
     .environment(\.studioSkin, skin)
     .environment(\.colorScheme, skin.scheme)

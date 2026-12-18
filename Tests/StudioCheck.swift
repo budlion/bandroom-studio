@@ -498,6 +498,25 @@ import SwiftUI
       store.load()?.0 == cloned && store.versions().count == 2, "atomic save + named version")
     try Data("bad".utf8).write(to: store.current)
     try check(store.load()?.0 == project, "corrupt session recovery")
+    try store.store(cloned)
+    let recoveredBackup = try Opus.read(Files3.read(store.backup))
+    try check(recoveredBackup == project, "corruption never rotates over a valid backup")
+    let queueStore = Vault3(folder.appendingPathComponent("desk-switch"))
+    let switching = Desk3(vault: queueStore)
+    let gate = DispatchSemaphore(value: 0)
+    queueStore.io.async { _ = gate.wait(timeout: .now() + 3) }
+    switching.install(project)
+    let begin = ProcessInfo.processInfo.systemUptime
+    switching.save(leavingDesk: true)
+    let elapsed = ProcessInfo.processInfo.systemUptime - begin
+    gate.signal()
+    queueStore.io.sync {}
+    try check(elapsed < 1 && queueStore.load()?.0 == project, "switch desks without waiting for the disk")
+    switching.install(cloned)
+    switching.save(leavingDesk: true)
+    switching.install(project)
+    switching.save(now: true)
+    try check(queueStore.load()?.0 == project, "background flush on Stage persists the latest revision")
     let status = try d.remote(["action": "studioStatus"])
     let edit: [String: Any] = ["op": "mix", "track": 0, "channel": "volume", "value": 0.35]
     var msg: [String: Any] = [
