@@ -16,6 +16,11 @@ func gradient(_ x: [Int]) -> LinearGradient {
 enum StudioSkin: String, CaseIterable {
   case classic, celadon, candy, candyPink, candyBlue, candyGreen, rose, sky, mint
   static let key = "bandroom.studio.skin"
+  static let initial = StudioSkin.candy
+
+  // Nil restores the primary icon on either platform.
+  var dockImageName: String? { self == .initial ? nil : "Dock-" + rawValue }
+  var alternateIconName: String? { self == .initial ? nil : "Theme-" + rawValue }
 
   func title(_ english: Bool) -> String {
     switch self {
@@ -98,7 +103,7 @@ enum StudioSkin: String, CaseIterable {
 }
 
 private struct StudioSkinKey: EnvironmentKey {
-  static let defaultValue = StudioSkin.classic
+  static let defaultValue = StudioSkin.initial
 }
 extension EnvironmentValues {
   var studioSkin: StudioSkin {
@@ -113,6 +118,31 @@ struct SkinChooser: View {
   var english = false
   var compact = false
   @State private var showing = false
+  #if os(iOS)
+    @AppStorage("bandroom.studio.followIcon") private var followIcon = false
+    @State private var iconBusy = false
+    @State private var iconError = false
+
+    // Only change the Home Screen icon in response to a deliberate choice.
+    @MainActor private func changeIcon(_ choice: StudioSkin, close: Bool) {
+      let app = UIApplication.shared
+      let name = choice.alternateIconName
+      guard app.supportsAlternateIcons, app.alternateIconName != name else {
+        if close { showing = false }
+        return
+      }
+      iconBusy = true
+      Task { @MainActor in
+        defer { iconBusy = false }
+        do {
+          try await app.setAlternateIconName(name)
+          if close { showing = false }
+        } catch {
+          iconError = true
+        }
+      }
+    }
+  #endif
   private var label: String { english ? "Themes" : "皮肤" }
   var body: some View {
     Button {
@@ -136,12 +166,27 @@ struct SkinChooser: View {
             Image(systemName: "xmark.circle.fill").font(.title3)
           }.accessibilityLabel(english ? "Close" : "关闭")
         }
+        #if os(iOS)
+          if UIApplication.shared.supportsAlternateIcons {
+            Toggle(english ? "Match Home Screen icon" : "同步主屏幕图标",
+              isOn: Binding(get: { followIcon }, set: { value in
+                followIcon = value
+                changeIcon(value ? skin : .initial, close: false)
+              })).font(.subheadline)
+          }
+        #endif
         ScrollViewReader { proxy in
           ScrollView {
             VStack(spacing: 7) {
               ForEach(StudioSkin.allCases, id: \.self) { option in
                 Button {
                   skin = option
+                  #if os(iOS)
+                    if followIcon {
+                      changeIcon(option, close: true)
+                      return
+                    }
+                  #endif
                   showing = false
                 } label: {
                   HStack(spacing: 12) {
@@ -178,6 +223,15 @@ struct SkinChooser: View {
         }
       }.buttonStyle(.plain).foregroundStyle(skin.text)
         .padding(14).frame(width: 276).background(skin.base)
+        #if os(iOS)
+          .disabled(iconBusy)
+          .alert(english ? "Couldn’t change the Home Screen icon" : "未能更改主屏幕图标",
+            isPresented: $iconError) {
+              Button(english ? "OK" : "好", role: .cancel) {}
+            } message: {
+              Text(english ? "Your theme is saved. Select it again to retry." : "皮肤已保存，可再次选择该皮肤重试。")
+            }
+        #endif
         .presentationCompactAdaptation(horizontal: .popover, vertical: .sheet)
     }
   }
@@ -189,7 +243,8 @@ struct ThemeMark: View {
     Group {
       switch skin {
       case .classic: artwork("Badge").resizable()
-      case .candy, .candyPink, .candyBlue, .candyGreen: CandyBuddy(kind: 0)
+      case .candy, .candyPink, .candyBlue, .candyGreen:
+        CandyBuddy(kind: 0).background(gradient(skin.ribbon), in: Circle())
       case .rose, .sky, .mint:
         ZStack {
           Circle().fill(skin.panel)
@@ -533,7 +588,7 @@ struct PerformanceKeys {
   }
 }
 struct Rack: View {
-  @AppStorage(StudioSkin.key) private var skin: StudioSkin = .classic
+  @AppStorage(StudioSkin.key) private var skin: StudioSkin = .initial
   @ObservedObject var s: Studio
   @Environment(\.scenePhase) var phase
   @FocusState var focused: Bool

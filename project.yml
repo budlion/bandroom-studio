@@ -22,6 +22,7 @@ targets:
     sources: [Sources, Art, Icons.xcassets]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: studio.rebuilt.bandroom3.mobile
+      ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "Theme-classic Theme-celadon Theme-candyPink Theme-candyBlue Theme-candyGreen Theme-rose Theme-sky Theme-mint"
       TARGETED_DEVICE_FAMILY: "1,2"
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"

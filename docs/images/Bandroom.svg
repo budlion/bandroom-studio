@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 246" width="1200" height="246">
+  <title>Bandroom Studio</title>
+  <desc>A violet record sleeve with the eight chords of Pachelbel’s Canon in D and a gold guitar pick on the label.</desc>
+  <defs>
+    <linearGradient id="ink" x2=".9" y2=".6">
+      <stop stop-color="#211e40"/><stop offset=".58" stop-color="#423977"/><stop offset="1" stop-color="#8266a0"/>
+    </linearGradient>
+    <linearGradient id="vinyl" x1=".1" y1=".1" x2=".93" y2=".9">
+      <stop stop-color="#09091a"/><stop offset=".29" stop-color="#24203f"/><stop offset=".48" stop-color="#101021"/><stop offset=".7" stop-color="#37315c"/><stop offset=".9" stop-color="#101024"/>
+    </linearGradient>
+    <linearGradient id="label" x2=".7" y2="1">
+      <stop stop-color="#8a78d0"/><stop offset="1" stop-color="#383265"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".2" y2="1">
+      <stop stop-color="#fff2bd"/><stop offset=".48" stop-color="#ffce75"/><stop offset="1" stop-color="#e89258"/>
+    </linearGradient>
+    <clipPath id="edge"><rect width="1200" height="246" rx="18"/></clipPath>
+    <path id="star" d="M0-12Q1-1 11 0Q1 1 0 12Q-1 1-11 0Q-1-1 0-12Z"/>
+    <g id="grooves" fill="none" stroke="#c1b4ff" stroke-width=".9">
+      <circle r="118"/><circle r="122"/><circle r="126"/><circle r="130"/><circle r="134"/><circle r="138"/>
+    </g>
+  </defs>
+  <g clip-path="url(#edge)">
+    <rect width="1200" height="246" fill="url(#ink)"/>
+    <path d="M613 246L820 0H919L710 246" fill="#d4c4ff" opacity=".065"/>
+    <g transform="translate(992 126)">
+      <circle r="285" cx="-10" cy="3" fill="#151329" opacity=".42"/>
+      <circle r="282" fill="url(#vinyl)" stroke="#171428" stroke-width="5"/>
+      <g opacity=".22">
+        <use xlink:href="#grooves"/><use xlink:href="#grooves" transform="scale(1.21)"/>
+        <use xlink:href="#grooves" transform="scale(1.46)"/><use xlink:href="#grooves" transform="scale(1.76)"/>
+        <circle r="250" fill="none" stroke="#e6e1ff"/><circle r="260" fill="none" stroke="#e6e1ff"/>
+      </g>
+      <path fill="#e4d2ff" d="M0 0L-200-199A282 282 0 0 0-270-81ZM0 0L200 199A282 282 0 0 0 270 81Z" opacity=".065"/>
+      <circle r="103" fill="url(#label)" stroke="#a69ae5" stroke-width="1.5"/>
+      <circle r="94" fill="none" stroke="#d3c4f6" opacity=".38"/>
+      <g transform="rotate(13)">
+        <path fill="url(#gold)" d="M0 71C-19 71-63 9-63-24C-63-72 63-72 63-24C63 9 19 71 0 71Z"/>
+        <circle r="41" fill="#432b40" cy="-9"/><circle r="38" fill="#262141" cy="-9" stroke="#ffdead" stroke-width="2"/>
+        <path d="M-75-25H75M-75-9H75M-75 7H75" stroke="#262141" stroke-linecap="round" stroke-width="11"/>
+        <path d="M-75-25H75M-75-9H75M-75 7H75" stroke="#ffde93" stroke-linecap="round" stroke-width="6"/>
+      </g>
+    </g>
+    <use xlink:href="#star" transform="translate(653 90)" fill="#94efd7"/>
+    <use xlink:href="#star" transform="translate(676 69) scale(.53)" fill="#f2a5c0"/>
+    <use xlink:href="#star" transform="translate(679 181) scale(.7)" fill="#ffd98a"/>
+    <text x="56" y="132" fill="#fff9ed" font-family="Georgia, 'Times New Roman', serif" font-size="72" font-weight="bold" letter-spacing="-2.5" textLength="558" lengthAdjust="spacingAndGlyphs">Bandroom<tspan fill="#ffdc8a" font-weight="normal" font-style="italic" dx="15">Studio</tspan></text>
+    <g fill="#ded7ff" font-family="ui-monospace, Menlo, monospace" font-size="20">
+      <text x="66" y="189">D</text><text x="142" y="189">A</text><text x="218" y="189">Bm</text><text x="294" y="189">F#m</text><text x="370" y="189">G</text><text x="446" y="189">D</text><text x="522" y="189">G</text><text x="598" y="189">A</text>
+    </g>
+    <path stroke="#b6a4db" stroke-width="1.25" opacity=".55" d="M107 171v23M183 171v23M265 171v23M347 171v23M411 171v23M487 171v23M563 171v23"/>
+  </g>
+</svg>

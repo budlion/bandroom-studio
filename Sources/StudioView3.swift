@@ -7,13 +7,19 @@ import UniformTypeIdentifiers
   struct WindowPalette3: NSViewRepresentable {
     let skin: StudioSkin
     final class Host: NSView {
-      var skin = StudioSkin.classic
+      var skin = StudioSkin.initial
+      private static var appliedIcon: StudioSkin?
       override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         syncPalette()
       }
       func syncPalette() {
         guard let window else { return }
+        if Self.appliedIcon != skin {
+          // Restoring nil returns to the bundled purple icon. No changes to the app bundle.
+          NSApp.applicationIconImage = skin.dockImageName.flatMap { NSImage(named: $0) }
+          Self.appliedIcon = skin
+        }
         let color = NSColor(skin.base)
         if window.backgroundColor != color { window.backgroundColor = color }
         if !window.titlebarAppearsTransparent { window.titlebarAppearsTransparent = true }
@@ -74,7 +80,7 @@ struct WAVTailPicker3: View {
 }
 
 struct StudioView3: View {
-  @AppStorage(StudioSkin.key) private var skin: StudioSkin = .classic
+  @AppStorage(StudioSkin.key) private var skin: StudioSkin = .initial
   @ObservedObject var s: Studio
   @ObservedObject var d: Desk3
   @Environment(\.scenePhase) private var phase

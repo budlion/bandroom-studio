@@ -17,7 +17,7 @@ Offline rules handle the edits. On supported devices, an optional on-device mode
 - **Play instruments → Piano → Double** opens two rows of large keys. Change octaves to reach all 88 pitches. **Practice** plays short phrases you can answer and export as MIDI.
 - **Blueprint** fills the workspace. Fit the graph to the window, zoom in up to 300%, or select a cable to mute it or adjust its gain. Cables follow the nodes during zoom.
 - **Notes → Bar edits** previews quantization, repeats and key changes across tracks. Loop a bar range in the app. On Mac, use `--remix` to export dry tracks, the two effects returns and the premaster.
-- Buttons, track selection, recording and take comparisons share [motion settings](https://github.com/budlion/bandroom-studio/blob/v3.0.0-preview.3/docs/Interaction-Motion.md). The app honors Reduce Motion. The Mac title bar follows the selected palette.
+- Buttons, track selection, recording and take comparisons share [motion settings](https://github.com/budlion/bandroom-studio/blob/v3.0.0-preview.3/docs/Interaction-Motion.md). The app honors Reduce Motion. New installations start in Candy Purple. The Mac title bar and running Dock icon follow your theme. On iOS, turn on **Match Home Screen icon** in Themes to opt in.
 
 ## Downloads
 
@@ -45,7 +45,7 @@ Local rules were tested. The optional Apple model was unavailable on the test Ma
 - 点「乐器演奏 → 钢琴 → 双排」使用大键，移动八度可覆盖 88 个音。「练一句」支持听奏短句和导出 MIDI。
 - 效果器蓝图可占满工作区，支持全图适配、最高 300% 缩放、单独调节连线增益和静音。缩放时节点和连线同步移动。
 - 「音符 → 小节编辑」支持跨轨预览量化、重复和调号变更。可循环播放选定小节。Mac 命令行的 `--remix` 可分别导出干声、两路效果返回和母带处理前的混音。
-- 按钮、轨道选择、录音和试听切换增加了动效，跟随系统的「减少动态效果」设置。Mac 标题栏跟随皮肤变色。
+- 按钮、轨道选择、录音和试听切换增加了动效，跟随系统的「减少动态效果」设置。首次启动默认使用糖果紫，保留已有的皮肤选择。Mac 标题栏和运行中的程序坞图标跟随皮肤变色。iOS 可在「皮肤」开启「同步主屏幕图标」。
 
 ### 安装与已知限制
 

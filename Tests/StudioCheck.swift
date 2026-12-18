@@ -404,6 +404,19 @@ import SwiftUI
       let domain = "studio.test." + UUID().uuidString
       guard let prefs = UserDefaults(suiteName: domain) else { throw Failure.invalid }
       defer { prefs.removePersistentDomain(forName: domain) }
+      try check(StudioSkin.initial == .candy && StudioSkin.initial.dockImageName == nil
+        && StudioSkin.initial.alternateIconName == nil, "Candy Purple is the primary app icon")
+      let others = StudioSkin.allCases.filter { $0 != .initial }
+      try check(Set(others.compactMap(\.dockImageName)).count == others.count
+        && Set(others.compactMap(\.alternateIconName)).count == others.count,
+        "Every other skin has a distinct dock and mobile icon")
+      for theme in others {
+        let catalog = root.appendingPathComponent("Icons.xcassets")
+        for path in [theme.dockImageName! + ".imageset", theme.alternateIconName! + ".appiconset"] {
+          let file = catalog.appendingPathComponent(path).appendingPathComponent("Icon.png")
+          try check(NSImage(contentsOf: file) != nil, "Readable icon " + path)
+        }
+      }
       d.tab = 2
       d.seek(93)
       let savedLanguage = s.enMode
@@ -432,6 +445,11 @@ import SwiftUI
             view.layoutSubtreeIfNeeded()
           }
         }
+        prefs.removeObject(forKey: StudioSkin.key)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.35))
+        view.layoutSubtreeIfNeeded()
+        try check(window.backgroundColor.usingColorSpace(.sRGB) == NSColor(StudioSkin.candy.base)
+          .usingColorSpace(.sRGB), label + " starts purple without a saved preference")
         settle(.mint)
         var images: [[Int]] = []
         let palettes = StudioSkin.allCases

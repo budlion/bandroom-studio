@@ -76,7 +76,19 @@ func shade(_ path: CGPath, _ colors: [Int], _ a: CGPoint, _ b: CGPoint, _ radius
   }
 }
 let brass = [0x885123, 0xffedb2, 0xeaaa58, 0x91451e, 0xfac679]
-func icon(_ size: Int, mac: Bool, badge: Bool = false) {
+// Names match StudioSkin raw values. The purple app icon is the system default.
+let purple = [0x9684df, 0x625292, 0x393565, 0x232044]
+let backgrounds: [(String, [Int])] = [
+  ("classic", [0x267879, 0x064448, 0x082b2f, 0x02161a]),
+  ("celadon", [0x94d6c1, 0x418785, 0x1e424c, 0x0b202a]),
+  ("candyPink", [0xf790bf, 0xad4b7d, 0x823959, 0x431d36]),
+  ("candyBlue", [0x85c4fc, 0x386faa, 0x2a5382, 0x122a4c]),
+  ("candyGreen", [0x7bd6b5, 0x298369, 0x205e4e, 0x0d322d]),
+  ("rose", [0xfffbfc, 0xffe7f1, 0xffc6df, 0xd686a7]),
+  ("sky", [0xf6faff, 0xdfefff, 0xb7dcff, 0x75a5cf]),
+  ("mint", [0xf5fcf8, 0xdcf8e9, 0xa6ebca, 0x6aaa91]),
+]
+func icon(_ size: Int, mac: Bool, badge: Bool = false, colors: [Int] = purple) {
   c.scaleBy(x: D(size) / 1024, y: D(size) / 1024)
   if mac {
     c.translateBy(x: 100, y: 100)
@@ -89,7 +101,7 @@ func icon(_ size: Int, mac: Bool, badge: Bool = false) {
       draw(bg, 0x062427)
     }
   }
-  shade(bg, [0x267879, 0x064448, 0x082b2f, 0x02161a], p(225, 40), p(340, 330), 820)
+  shade(bg, colors, p(225, 40), p(340, 330), 820)
   if mac || badge { draw(box(7, 7, 1010, 1010, 218), 0xcaffeb, 12, 0.18) }
   let compact = size <= 64 || badge
   if !compact {
@@ -149,13 +161,31 @@ try render(folder + "Mobile.png", 1024, 1024, opaque: true) { icon(1024, mac: fa
 entries.append([
   "idiom": "universal", "platform": "ios", "size": "1024x1024", "filename": "Mobile.png",
 ])
-try render("Art/Badge.png", 256, 256) { icon(256, mac: false, badge: true) }
+// The Classic theme keeps its original badge.
+try render("Art/Badge.png", 256, 256) {
+  icon(256, mac: false, badge: true, colors: backgrounds[0].1)
+}
 var catalog: [String: Any] = ["info": ["author": "xcode", "version": 1]]
 for name in ["Icons.xcassets/Contents.json", folder + "Contents.json"] {
   try JSONSerialization.data(withJSONObject: catalog, options: [.prettyPrinted, .sortedKeys]).write(
     to: URL(fileURLWithPath: name))
   catalog["images"] = entries
 }
+for (theme, colors) in backgrounds {
+  let ios = "Icons.xcassets/Theme-\(theme).appiconset/"
+  let mac = "Icons.xcassets/Dock-\(theme).imageset/"
+  try render(ios + "Icon.png", 1024, 1024, opaque: true) { icon(1024, mac: false, colors: colors) }
+  try render(mac + "Icon.png", 512, 512) { icon(512, mac: true, colors: colors) }
+  for directory in [ios, mac] {
+    let entry = directory == ios
+      ? ["idiom": "universal", "platform": "ios", "size": "1024x1024", "filename": "Icon.png"]
+      : ["idiom": "mac", "scale": "1x", "filename": "Icon.png"]
+    catalog["images"] = [entry]
+    try JSONSerialization.data(withJSONObject: catalog, options: [.prettyPrinted, .sortedKeys]).write(
+      to: URL(fileURLWithPath: directory + "Contents.json"))
+  }
+}
+if CommandLine.arguments.contains("--icons-only") { exit(0) }
 let steel = [0x231c17, 0xbbb3a5, 0xfff8ec, 0x79716b, 0x383432, 0xbfb7aa, 0x433831]
 let ebony = [0x100d0d, 0x423332, 0x241918, 0x080806]
 func line(_ a: D, _ b: D, _ x: D, _ y: D, _ rgb: Int, _ w: D = 1, _ alpha: D = 1) {
