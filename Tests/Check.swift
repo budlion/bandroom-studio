@@ -110,6 +110,8 @@ import SwiftUI
     }
     checkPlaySurface()
     if CommandLine.arguments.contains("--play-layout") { try checkStageFrames(); return }
+    try checkStrudelMix()
+    if CommandLine.arguments.contains("--strudel-audition") { return }
     let a = Song.demo(true)
     let score = try String(contentsOfFile: "Stars.csv", encoding: .utf8)
     let rows = score.split(whereSeparator: \.isNewline).map(String.init)
@@ -418,5 +420,49 @@ import SwiftUI
           to: URL(fileURLWithPath: "preview\(i).png"))
       }
     }
+  }
+
+  // AUD-01: compare a cross-bar import against a direct render, including the lead-in.
+  @MainActor private static func checkStrudelMix() throws {
+    var song = Opus()
+    song.bars = Array(repeating: Bar3(n: 3, bpm: 220, endBPM: 220), count: 3)
+    try song.tempoRamp(firstBar: 1, count: 2, bpm: 180, endBPM: 260)
+    song.parts[0].notes = [Tone3(pitch: 56, start: 2.5, duration: 2)]
+    song.parts[0].point("sendA", Knot3(beat: 3, value: 0.7))
+    let desk = Desk3(vault: nil)
+    desk.install(song)
+    let rev = desk.revision, depth = desk.undo.count
+    let code = Strudel3.example
+    let take = try StrudelTake3.build(code, in: song, revision: rev, bar: 1, cycles: 1)
+    let solo = take.audio
+    let pair = try take.compare()
+    let start = sampleFrame(song.clock.seconds(3)), end = sampleFrame(song.clock.seconds(7))
+    let bounce = try Render3.render(take.project)
+    let expected = try Bounce3(left: Array(bounce.left[start..<end]), right: Array(bounce.right[start..<end]),
+      lufs: bounce.lufs, peakDB: bounce.peakDB).wav(rate: 44100, bits: 24)
+    precondition(pair.original.blocked == nil && pair.mix.blocked == nil)
+    precondition(pair.clip(.original)?.wav != expected && pair.clip(.mix)?.wav == expected)
+    precondition(pair.clip(.newTracks) == nil && take.audio == solo && solo != expected)
+    precondition(pair.original.seconds == Double(end - start) / 44100 && pair.mix.seconds == pair.original.seconds)
+    let matched = [pair.original, pair.mix].map { $0.lufs + 20 * log10(Double($0.gain)) }
+    precondition(abs(matched[0] - matched[1]) < 0.01)
+    precondition(desk.revision == rev && desk.score == song && desk.undo.count == depth)
+    for (text, bar, cycles) in [(code + " ", 1, 1), (code, 0, 1), (code, 1, 2)] {
+      precondition((try? take.install(on: desk, text: text, bar: bar, cycles: cycles)) == nil)
+    }
+    try take.install(on: desk, text: code, bar: 1, cycles: 1)
+    precondition(desk.score == take.project && desk.focus == take.project.parts[take.firstPart].id)
+    desk.history(false)
+    precondition(desk.score == song && desk.undo.count == depth && desk.revision != rev)
+    precondition((try? take.install(on: desk, text: code, bar: 1, cycles: 1)) == nil)
+    precondition(desk.score == song && desk.undo.count == depth)
+    song.parts[0].mute = true
+    let quiet = try StrudelTake3.build(code, in: song, revision: UUID(), bar: 1, cycles: 1)
+    let silent = try quiet.compare()
+    precondition(silent.original.blocked != nil && silent.mix.blocked == nil && quiet.audio == solo)
+    song.parts[0].auInstrument = "unavailable"
+    let plugin = try StrudelTake3.build(code, in: song, revision: UUID(), bar: 1, cycles: 1)
+    precondition(plugin.audio == solo && (try? plugin.compare()) == nil)
+    print("AUD-01 Strudel solo, mix, matched range, stale import, undo, silence and AU isolation passed")
   }
 }
