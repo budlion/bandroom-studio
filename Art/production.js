@@ -35,6 +35,25 @@ const studio={
     while(score.bars.length<=i) score.bars.push(copy3(score.bars[score.bars.length-1]||{n:4,d:4,bpm:96,endBPM:96,label:""}));
     score.bars[i]={bpm,endBPM,n,d,label};
   },
+  tempoRamp(firstBar,count,bpm,endBPM){
+    if(!Number.isInteger(firstBar)||firstBar<0||!Number.isInteger(count)||count<1||
+       count>score.bars.length-firstBar)throw Error("Invalid tempo ramp range");
+    if(![bpm,endBPM].every(rate=>Number.isFinite(rate)&&rate>=20&&rate<=320))
+      throw Error("Tempo must be between 20 and 320 BPM");
+    const bars=score.bars.slice(firstBar,firstBar+count);
+    let total=0;
+    for(const {n,d} of bars){
+      if(!Number.isInteger(n)||n<1||n>32||![1,2,4,8,16].includes(d))throw Error("Invalid meter");
+      total+=n*4/d;
+    }
+    let elapsed=0,current=bpm;
+    for(const bar of bars){
+      elapsed+=bar.n*4/bar.d;
+      bar.bpm=current;
+      current=elapsed===total?endBPM:bpm+(endBPM-bpm)*(elapsed/total);
+      bar.endBPM=current;
+    }
+  },
   at(i,offset=0){return score.bars.slice(0,i).reduce((q,x)=>q+x.n*4/x.d,offset)},
   rig(i,index,beat){
     const p=this.part(i), rig=copy3(presets[index]);

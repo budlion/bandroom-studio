@@ -3,7 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from time import perf_counter
-import copy, hashlib, json, math, os, struct, subprocess, sys, tempfile, uuid
+import copy, hashlib, json, math, os, struct, subprocess, sys, tempfile, uuid, wave
 
 if len(sys.argv) not in (2, 3):
     sys.exit(__doc__)
@@ -44,10 +44,10 @@ def audio(path, report, rate=44100,bits=24):
         header=f.read(58 if bits==32 else 44)
         fmt,ch,hz,_,step,depth=struct.unpack_from("<HHIIHH",header,20)
         raw=struct.unpack_from("<I",header,len(header)-4)[0]
-        expected=round(report["seconds"]*rate)
+        expected=round(report["audioSeconds"]*rate)
         check(header[:4]==b"RIFF" and header[8:12]==b"WAVE" and
               (fmt,ch,hz,depth)==(3 if bits==32 else 1,2,rate,bits) and
-              abs(raw/step-expected)<=2 and raw+len(header)==path.stat().st_size,
+              raw==step*expected and raw+len(header)==path.stat().st_size,
               path.parent.name+" WAV")
     check(math.isfinite(report["dBTP"]) and -120<report["dBTP"]<1 and
           -120<report["LUFS"]<1,path.parent.name+" level")
@@ -84,9 +84,76 @@ def fixture(base, count, notes):
         project["parts"].append(part)
     return project
 
+def listening_export(base):
+    # A real embedded WAV and identifying names must stay in the editable project.
+    take=root/"private-take.wav"
+    with wave.open(str(take),"wb") as f:
+        f.setparams((1,2,44100,0,"NONE",""))
+        f.writeframes(b"".join(struct.pack("<h",int(3000*math.sin(i/20))) for i in range(4410)))
+    js=save("ramp.js",b"""
+        score.title = "Private rehearsal"
+        studio.part(0).name = "Private take"
+        score.bars.length = 2
+        studio.bar(0, 100, 100, 3, 4, "A")
+        studio.bar(1, 100, 100, 5, 4, "B")
+        studio.tempoRamp(0, 2, 120, 80)
+        studio.note(0, 62, 7, 1)
+    """)
+    run("blank","--js",js,"--audio",0,take,0,"--only","project","--out","rehearsal")
+    src=root/"rehearsal/project.json"
+    project=json.loads(src.read_text())
+    check(project["parts"][0]["clips"][0]["name"]==take.name,"embedded take")
+    bars=[(b["n"],b["d"],b["label"],b["bpm"],b["endBPM"]) for b in project["bars"]]
+    check(bars==[(3,4,"A",120,105),(5,4,"B",105,80)],"beat-weighted tempo ramp")
+    expected=12*math.log(1.5)
+    preview=run(src,"--only","mix","--tail",12)
+    fields={"seconds","audioSeconds","tailSeconds","rate","bits"}
+    check(set(preview)==fields and abs(preview["seconds"]-expected)<1e-8 and
+          abs(preview["audioSeconds"]-expected-12)<1/44100,"mix dry run and musical duration")
+
+    original=digest(src)
+    run(src,"--out","normal")
+    full=root/"normal"
+    for hz,bits,tail in [(44100,24,0),(48000,16,0.5),(96000,32,1.125)]:
+        out=root/("listen-"+str(hz))
+        opts=("--tail",tail,"--bits",bits,"--rate",hz)
+        report=run(src,"--only","mix","--expect",original,"--out",out,*opts)
+        check([p.name for p in out.iterdir()]==["mix.wav"] and
+              set(report)==fields|{"LUFS","dBTP"},"mix-only files and metadata")
+        check((report["rate"],report["bits"],report["tailSeconds"])==(hz,bits,tail) and
+              abs(report["audioSeconds"]-expected-tail)<2/44100,"rendered duration")
+        audio(out/"mix.wav",report,hz,bits)
+        bundle=root/("bundle-"+str(hz))
+        r=run(src,"--out",bundle,"--stems",0,*opts)
+        check(json.loads((bundle/"report.json").read_text())==r,"bundle report")
+        audio(bundle/"stem-00.wav",r,hz,bits)
+        check(digest(out/"mix.wav")==digest(bundle/"mix.wav"),"listening mix matches bundle")
+        for file in ["project.json","score.mid","score.musicxml","staff.html","number.html","tab.html"]:
+            check(digest(bundle/file)==digest(full/file),file+" changed by tail")
+        if not tail:
+            check(digest(out/"mix.wav")==digest(full/"mix.wav"),"zero tail changed audio")
+            check(cli(src,"--only","mix","--out",out).returncode>0 and
+                  digest(out/"mix.wav")==digest(full/"mix.wav"),"listening folder protected")
+    check(digest(src)==original,"listening export changed source")
+    reject("mix_hash",src,"--only","mix","--expect","0"*64)
+    reject("mix_stems",src,"--stems","all","--only","mix")
+    reject("mix_modes",src,"--only","mix","--only","audio")
+    reject("tail_score",src,"--only","score","--tail",1)
+    for i,value in enumerate(["-0.2","12.01","inf","nan","oops"]):
+        reject("tail_"+str(i),src,"--only","mix","--tail",value)
+    long=copy.deepcopy(base)
+    long["bars"]=[dict(n=4,d=4,bpm=20,endBPM=20,label="")]*75
+    reject("tail_budget",save("long.json",long),"--only","mix","--tail",0.1)
+    for i,args in enumerate(["0,3,90,60","-1,1,90,60","0,1,80,321","0,1.5,90,60"]):
+        script=save("invalid.js",("studio.tempoRamp("+args+")").encode())
+        reject("ramp_"+str(i),src,"--js",script,"--only","project")
+    result["listening_export"]={"rates":[44100,48000,96000],"boundary_bpm":bars[0][-1],
+                                "source_unchanged":digest(src)==original}
+
 def suite():
     run("blank","--only","project","--out","base")
     base=json.loads((root/"base/project.json").read_text())
+    listening_export(base)
     project=fixture(base,96,90)
     source=save("full.json",project)
     check(len(run(source)["tracks"])==96,"96 tracks")

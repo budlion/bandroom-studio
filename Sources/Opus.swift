@@ -5,6 +5,7 @@ struct Bar3: Codable, Equatable {
   var bpm: Double = 96, endBPM: Double = 96
   var label: String = ""
   var beats: Double { Double(n) * 4 / Double(max(1, d)) }
+  var validMeter: Bool { (1...32).contains(n) && [1, 2, 4, 8, 16].contains(d) }
 }
 struct BeatClock3 {
   let bars: [Bar3]
@@ -188,6 +189,23 @@ struct Opus: Codable, Equatable {
   var length: Double { bars.reduce(0) { $0 + $1.beats } }
   var duration: Double { clock.duration }
   var noteCount: Int { parts.reduce(0) { $0 + $1.notes.count } }
+  /// One linear ramp in quarter-note beats, including when the meter changes.
+  mutating func tempoRamp(firstBar: Int, count: Int, bpm: Double, endBPM: Double) throws {
+    guard bars.indices.contains(firstBar), count > 0, count <= bars.count - firstBar,
+      (20...320).contains(bpm), (20...320).contains(endBPM)
+    else { throw OpusError("拍号或速度超出支持范围") }
+    let range = firstBar..<(firstBar + count)
+    guard bars[range].allSatisfy(\.validMeter) else { throw OpusError("拍号或速度超出支持范围") }
+    let total = bars[range].reduce(0) { $0 + $1.beats }
+    var elapsed = 0.0
+    var current = bpm
+    for i in range {
+      elapsed += bars[i].beats
+      bars[i].bpm = current
+      current = elapsed == total ? endBPM : bpm + (endBPM - bpm) * (elapsed / total)
+      bars[i].endBPM = current
+    }
+  }
   static func from(_ song: Song) -> Opus {
     var score = Opus()
     score.title = song.title
@@ -257,7 +275,7 @@ struct Opus: Codable, Equatable {
     try require(
       (1...512).contains(bars.count)
         && bars.allSatisfy {
-          (1...32).contains($0.n) && [1, 2, 4, 8, 16].contains($0.d) && (20...320).contains($0.bpm)
+          $0.validMeter && (20...320).contains($0.bpm)
             && (20...320).contains($0.endBPM) && $0.label.utf8.count <= 1024
         }, "请检查拍号与速度（20–320 BPM）")
     let limit = length

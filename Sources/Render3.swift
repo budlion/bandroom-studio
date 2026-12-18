@@ -214,7 +214,9 @@ private struct Attack3 {
   let note: Tone3
   let start, stop: Int
   let source: GuitarSource
-  static func list(_ p: Part3, _ clock: BeatClock3, _ budget: inout Int) throws -> [Attack3] {
+  static func list(_ p: Part3, _ clock: BeatClock3, _ budget: inout Int, until endFrame: Int)
+    throws -> [Attack3]
+  {
     var result = [Attack3]()
     // Resolve the sustain pedal's downward crossings once. A held note
     // remains active until the first such crossing following its key-up.
@@ -264,13 +266,14 @@ private struct Attack3 {
       for k in 0..<attacks {
         var note = n
         let onset = start + k * period
+        guard onset < endFrame else { break }
         let length = repeating ? min(gate - k * period, period + 500) : gate
         if repeating {
           let pattern = [1.0, 0.77, 0.88, 0.80, 0.94]
           note.velocity = max(1, Int(Double(n.velocity) * pattern[k % pattern.count]))
         }
-        result.append(
-          Attack3(note: note, start: onset, stop: onset + max(1, length), source: source))
+        let stop = min(endFrame, onset + max(1, length))
+        result.append(Attack3(note: note, start: onset, stop: stop, source: source))
       }
     }
     return result.sorted { $0.start < $1.start }
@@ -388,21 +391,23 @@ private final class Player3 {
 
 private struct Region3 {
   let pcm: PCM3
-  let start, offset, count, fadeIn, fadeOut: Int
+  let start, offset, count, end, fadeIn, fadeOut: Int
   let gain: Float
-  init(_ clip: Clip3, _ bank: Bank3, _ clock: BeatClock3) throws {
+  init(_ clip: Clip3, _ bank: Bank3, _ clock: BeatClock3, until endFrame: Int) throws {
     pcm = try bank.load(clip.audio)
     start = sampleFrame(clock.seconds(clip.start))
     offset = sampleFrame(clip.offset)
     count = min(sampleFrame(clip.duration), pcm.l.count - offset)
     guard count > 0 else { throw OpusError("音频片段「\(clip.name)」超出素材时长") }
+    // Stop reading at the score boundary without moving the clip's original fade.
+    end = min(endFrame, start + count)
     fadeIn = sampleFrame(clip.fadeIn)
     fadeOut = sampleFrame(clip.fadeOut)
     gain = Float(clip.gain)
   }
   func mix(_ first: Int, _ l: inout [Float], _ r: inout [Float]) {
     let a = max(0, start - first)
-    let b = min(l.count, start + count - first)
+    let b = min(l.count, end - first)
     guard a < b else { return }
     for i in a..<b {
       let age = first + i - start
@@ -431,18 +436,21 @@ private final class Channel3 {
   private var detector: Float = 0
   private var hasRig = false
 
-  init(_ p: Part3, _ clock: BeatClock3, _ bank: Bank3, _ audible: Bool, _ budget: inout Int) throws
-  {
+  init(
+    _ p: Part3, _ clock: BeatClock3, _ bank: Bank3, _ audible: Bool, _ budget: inout Int,
+    until endFrame: Int
+  ) throws {
     self.p = p
     self.clock = clock
     self.audible = audible
     eq = Equalizer3(p.lowDB, p.midDB, p.highDB)
-    clips = try p.clips.filter(\.enabled).map { try Region3($0, bank, clock) }.sorted {
-      $0.start < $1.start
-    }
+    clips = try p.clips.filter(\.enabled).map { try Region3($0, bank, clock, until: endFrame) }
+      .sorted {
+        $0.start < $1.start
+      }
     // The AU owns this track's MIDI scheduler and voice state. Keep the
     // other sources in the project but do not decode them while it is active.
-    instrument = p.auInstrument == nil ? nil : try AUSource3(part: p, clock: clock)
+    instrument = p.auInstrument == nil ? nil : try AUSource3(part: p, clock: clock, until: endFrame)
     if instrument != nil {
       layers = []
     } else if !p.zones.isEmpty {
@@ -455,7 +463,7 @@ private final class Channel3 {
     } else {
       layers = []
     }
-    events = instrument == nil ? try Attack3.list(p, clock, &budget) : []
+    events = instrument == nil ? try Attack3.list(p, clock, &budget, until: endFrame) : []
     cues = p.rigCues.map { (sampleFrame(clock.seconds($0.beat)), $0.rig) }
     unit = try p.au.map { try Plugins3.Insert(id: $0) }
     configure(p.rig)
@@ -510,7 +518,7 @@ private final class Channel3 {
       }
     }
     for c in playing { c.mix(first, &l, &r) }
-    playing.removeAll { $0.start + $0.count <= end }
+    playing.removeAll { $0.end <= end }
     var a = first
     while a < end {
       while cue < cues.count && cues[cue].0 <= a {
@@ -579,12 +587,26 @@ private final class Channel3 {
 }
 
 enum Render3 {
-  static func render(_ score: Opus, solo: UUID? = nil, progress: ((Double) -> Void)? = nil)
-    throws -> Bounce3
-  {
+  static let maxTailSeconds = 12
+
+  static func frameCount(duration: Double, tail: Double) throws -> Int {
+    guard tail.isFinite, (0...Double(maxTailSeconds)).contains(tail)
+    else { throw OpusError("尾音需在 0–12 秒内") }
+    guard duration > 0, duration + tail <= 900 else { throw OpusError("含尾音的总时长需在 15 分钟内") }
+    // Round the two spans independently so tempo ramps never shift the tail's
+    // frame count. At exactly 15 minutes two half-frame ties can round up twice.
+    return min(44100 * 900, sampleFrame(duration) + sampleFrame(tail))
+  }
+
+  static func render(
+    _ score: Opus, solo: UUID? = nil, tail: Double = 0, progress: ((Double) -> Void)? = nil
+  ) throws -> Bounce3 {
     _ = try score.checked()
     let clock = score.clock
-    let count = sampleFrame(clock.duration)
+    let count = try frameCount(duration: clock.duration, tail: tail)
+    // A tail extends the existing signal chain, never the source timeline.
+    // Preserve the original scheduling (including AU lookahead) without a tail.
+    let sourceEnd = count > sampleFrame(clock.duration) ? sampleFrame(clock.duration) : Int.max
     guard count > 0, solo == nil || score.parts.contains(where: { $0.id == solo }) else {
       throw OpusError("分轨不存在，或工程长度无效")
     }
@@ -606,7 +628,7 @@ enum Render3 {
     for p in score.parts where ids.contains(p.id) || keys.contains(p.id) {
       try Task.checkCancellation()
       if p.notes.isEmpty && !p.clips.contains(where: \.enabled) && p.au == nil { continue }
-      tracks.append(try Channel3(p, clock, bank, ids.contains(p.id), &budget))
+      tracks.append(try Channel3(p, clock, bank, ids.contains(p.id), &budget, until: sourceEnd))
     }
     let index = Dictionary(uniqueKeysWithValues: tracks.map { ($0.p.id, $0) })
     let mix = tracks.filter(\.audible)

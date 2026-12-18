@@ -12,6 +12,8 @@ Both desks support English and Simplified Chinese. Use **ZH** or **EN** in the h
 
 ## Documentation
 
+[Preview release notes](RELEASE_NOTES.md) · [Development roadmap](https://github.com/budlion/bandroom-studio/issues/1)
+
 [User guide in English](docs/pdf/Bandroom-Studio-Guide-en.pdf) · [User guide in Chinese](docs/pdf/Bandroom-Studio-Guide-zh-CN.pdf) · [Architecture report in Chinese](docs/pdf/Bandroom-Studio-Architecture-zh-CN.pdf)
 
 Both PDF guides use the same page numbers. Start on page 3 to export your first mix, page 10 to route two guitars, page 12 to blend room and hall reverb, or page 17 to preview and apply agent edits. The architecture report covers project data, timing, signal flow, recovery and test coverage.
@@ -26,6 +28,8 @@ These 30-second excerpts were rendered locally with the included sounds. Both ar
 | **Twin Echoes** | [Rock ensemble](docs/audio/Twin.mp3) | Run [Twin.js](Examples/Twin.js) on the rock canon. Listen for the second guitar's high answer and its independent automation. |
 
 Play with a computer keyboard or touch controls on the [performance desk](docs/images/Stage.png). Choose from ten keyboard voices including concert grand, bright grand and electric pianos, or try accordion, harmonica, pipa, erhu and guzheng. On the production desk you can layer several tracks of the same instrument, each with its own [pedal routing](docs/images/BlueprintEN.png) and [automation](docs/images/Automation.png).
+
+Choose piano on the performance desk and enable [Key hints](docs/images/PianoHints.png) to see physical key labels. Use Z and X to change the computer keyboard octave. K and Q play the same note.
 
 ## Pick a theme
 
@@ -66,12 +70,17 @@ export BANDROOM_BIN="$PWD/build/Build/Products/Release/Bandroom.app/Contents/Mac
 BR="$PWD/bandroom-studio/scripts/bandroom"
 "$BR" studio --from demo
 "$BR" studio --from demo --rate 48000 --bits 24 --out exports/jiangyue
+"$BR" studio --from demo --only mix --tail 3 --out exports/listen
 "$BR" studio --from canon --js Examples/Twin.js --stems 1,7 --out exports/twin
 ```
 
 Open `mix.wav` to listen or load `project.json` to keep editing. The default export also includes a JSON report, MIDI, MusicXML and printable HTML scores. Track exports keep the channel and master processing, so summing them will not necessarily recreate the mix.
 
+For a listening copy, `--only mix` creates just `mix.wav`. Use **Master → WAV tail** or `--tail` to let effects decay for up to 12 seconds after the final bar, within the 15-minute limit. With `--only audio` the folder also contains the editable project, including embedded media.
+
 ### Write your own part
+
+To slow a four-bar phrase from 96 to 72 BPM, use **Meter & Tempo → Tempo ramp** or call `studio.tempoRamp(0, 4, 96, 72)`. It keeps the meters and markers in place.
 
 Save this snippet as `phrase.js` and run `"$BR" studio --from blank --js phrase.js --out exports/phrase`. Track indices and bar numbers start at zero. One beat in the API always means a quarter note.
 

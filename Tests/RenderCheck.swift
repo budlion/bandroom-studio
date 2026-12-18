@@ -48,14 +48,93 @@ private func check(_ v: Bool, _ msg: String) throws {
       try check(
         rms(delayed.left[11025...20500]) < 0.00001 && rms(delayed.left[24000...34000]) > 0.0001
           && delayed.right.allSatisfy { $0 == 0 }, "AU source through effect and pan")
+      score.parts[0].au = nil
+      score.parts[0].notes = [Tone3(pitch: 60, start: 3.95, duration: 0.05, lag: 0.1)]
+      let late = try Render3.render(score, tail: 0.25)
+      try check(rms(late.left[88200...]) < 0.00001, "no new AU note in the tail")
       print("Apple DLS, synced clip, AU delay and pan passed", direct.lufs, delayed.lufs)
     }
   #endif
+
+  private static func checkTail() throws {
+    var score = Opus()
+    score.bars = [Bar3(n: 3, bpm: 80, endBPM: 156)]
+    score.master.ratio = 1
+    let end = sampleFrame(score.duration)
+    let count = end + 11025
+    var audio = [Float](repeating: 0, count: count)
+    audio[2048] = 0.1
+    audio[end - 1] = 0.25
+    audio[end] = 0.4
+    audio[end + 2205] = 0.4
+    var part = Part3(name: "Boundary", instrument: 4)
+    part.volume = 1
+    part.sendA = 0
+    part.clips = [
+      Clip3(
+        name: "Long clip", audio: try wav(audio, audio), start: 0,
+        duration: Double(count) / 44100, fadeIn: 0, fadeOut: 0.125)
+    ]
+    score.parts = [part]
+    let dry = try Render3.render(score, tail: 0.25)
+    try check(
+      dry.left.count == count && dry.left[end - 1] == 0.25
+        && dry.left[end...].allSatisfy { $0 == 0 },
+      "tempo ramp, unchanged clip fade and no source beyond the score")
+    var ir = [Float](repeating: 0, count: 5000)
+    ir[4096] = 0.5
+    score.impulses[0] = try wav(ir, ir)
+    score.parts[0].sendA = 1
+    score.halls[0].mix = 1
+    score.halls[0].predelay = 0
+    let normal = try Render3.render(score)
+    let zero = try Render3.render(score, tail: 0)
+    let originalWAV = try normal.wav(rate: 44100, bits: 24)
+    let zeroWAV = try zero.wav(rate: 44100, bits: 24)
+    try check(normal.left.count == end && originalWAV == zeroWAV, "zero tail compatibility")
+    let wet = try Render3.render(score, tail: 0.25)
+    let stem = try Render3.render(score, solo: part.id, tail: 0.25)
+    try check(
+      wet.left.count == count && wet.left == stem.left && wet.right == stem.right
+        && abs(wet.left[end + 4095] - 0.125) < 1e-6 && abs(wet.right[end + 4096]) < 1e-6,
+      "last-frame impulse rings through IR in mix and stem")
+    for rate in [44100, 48000, 96000] {
+      let data = try wet.wav(rate: rate, bits: 24)
+      let frames = Int((Double(count) * Double(rate) / 44100).rounded())
+      try check(data.count == 44 + frames * 6, "resampled tail length")
+    }
+    score.parts[0].sendA = 0
+    score.parts[0].sendB = 1
+    score.halls[1] = score.halls[0]
+    let room = try Render3.render(score, tail: 0.25)
+    try check(rms(room.left[end...]) > 0.0001, "algorithmic reverb B in the tail")
+    var voice = Part3(name: "Release", instrument: 0)
+    voice.sendA = 0
+    let sample = [Float](repeating: 0.1, count: 44100)
+    voice.sample = try wav(sample, sample)
+    voice.notes = [
+      Tone3(pitch: 60, start: 2.9, duration: 0.1),
+      Tone3(pitch: 60, start: 2.95, duration: 0.05, lag: 0.25),
+    ]
+    score.parts = [voice]
+    let release = try Render3.render(score, tail: 0.5)
+    try check(
+      release.left[end + 100] > 0 && release.left[(end + 9000)...].allSatisfy { $0 == 0 },
+      "release active notes without starting delayed notes")
+    for value in [-0.01, 12.01, Double.nan, Double.infinity] {
+      try check((try? Render3.render(score, tail: value)) == nil, "invalid tail")
+    }
+    let maxFrames = try Render3.frameCount(duration: 888, tail: 12)
+    try check(maxFrames == 44100 * 900, "inclusive tail and length limits")
+    try check((try? Render3.frameCount(duration: 889, tail: 12)) == nil, "total length limit")
+    print("Tail checks passed", end, count)
+  }
 
   static func main() throws {
     #if os(macOS)
       if CommandLine.arguments.contains("--apple-au") { try appleInstrument() }
     #endif
+    try checkTail()
     var o = Opus()
     o.bars = [Bar3(bpm: 120, endBPM: 120)]
     var p = Part3(name: "one", instrument: 0)

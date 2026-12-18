@@ -32,60 +32,117 @@ private struct Fader3: View {
   }
 }
 struct TempoPanel3: View {
+  private enum Scope { case bar, all, ramp }
   @Environment(\.studioSkin) private var skin
   @ObservedObject var d: Desk3
   @State private var draft = Bar3()
-  @State private var all = false
+  @State private var scope = Scope.bar
+  @State private var requestedBars = 4
+  private var remaining: Int { d.score.bars.count - d.bar }
+  private var rampCount: Int { min(requestedBars, remaining) }
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 12) {
-        HStack {
-          pad("", "chevron.left") { d.seek(d.score.clock.start(of: d.bar - 1)) }
-          Text(tr("第 \(d.bar+1) 小节", "Bar \(d.bar+1)")).font(.headline).foregroundStyle(skin.accent)
-          pad("", "chevron.right") {
-            d.seek(d.score.clock.start(of: min(d.score.bars.count - 1, d.bar + 1)))
+      VStack(alignment: .leading, spacing: 9) {
+        ViewThatFits(in: .horizontal) {
+          HStack { scopePicker; navigation }.fixedSize()
+          VStack(alignment: .leading, spacing: 5) {
+            scopePicker
+            navigation
           }
-          TextField(
-            tr("段落标记", "Section marker"),
-            text: Binding(get: { tr(draft.label) }, set: { draft.label = $0 })
-          ).textFieldStyle(.roundedBorder).frame(maxWidth: 225)
         }
-        HStack {
-          Stepper(tr("拍号   \(draft.n)", "Meter   \(draft.n)"), value: $draft.n, in: 1...32)
-            .fixedSize()
-          Text("/")
-          Picker("", selection: $draft.d) {
-            ForEach([1, 2, 4, 8, 16], id: \.self) { n in Text("\(n)").tag(n) }
-          }.labelsHidden().frame(width: 74)
-          ForEach([3, 4, 6], id: \.self) { n in
-            pad(n == 6 ? "6/8" : "\(n)/4", "", draft.n == n && draft.d == (n == 6 ? 8 : 4), 26) {
-              draft.n = n
-              draft.d = n == 6 ? 8 : 4
-            }
-          }
-        }.strip().frame(height: 35)
+        if scope == .ramp { rampControls } else { meterControls }
         bpm(tr("起始速度", "Start BPM"), $draft.bpm)
         bpm(tr("结束速度", "End BPM"), $draft.endBPM)
         HStack {
-          Toggle(tr("全曲", "All bars"), isOn: $all).fixedSize()
           pad(tr("恒速", "Constant")) { draft.endBPM = draft.bpm }
           pad(tr("应用", "Apply"), "checkmark", true) { commit() }
-          pad(tr("追加一小节", "Append bar"), "plus") { d.update { $0.bars.append(draft) } }
-          pad(tr("移除末小节", "Remove last bar"), "minus") { d.update { _ = $0.bars.popLast() } }
-            .disabled(
-              d.score.bars.count <= 1)
+          if scope != .ramp {
+            pad(tr("追加一小节", "Append bar"), "plus") { d.update { $0.bars.append(draft) } }
+            pad(tr("移除末小节", "Remove last bar"), "minus") { d.update { _ = $0.bars.popLast() } }
+              .disabled(d.score.bars.count <= 1)
+          }
         }.strip().frame(height: 38)
         Text(
-          tr(
-            "BPM 以四分音符计。变拍后按原小节比例移动音符和曲线，录音保持原速。",
-            "BPM counts quarter notes. Meter changes scale notes and curves within the bar. Audio keeps its original speed."
-          )
+          scope == .ramp
+            ? tr(
+              "速度按四分音符拍数连续变化。保留每小节的拍号与标记，录音保持原速。",
+              "Tempo changes continuously by quarter-note beat. Meters, markers and audio speed stay unchanged.")
+            : tr(
+              "BPM 以四分音符计。变拍后按原小节比例移动音符和曲线，录音保持原速。",
+              "BPM counts quarter notes. Meter changes scale notes and curves within the bar. Audio keeps its original speed.")
         ).font(.caption).foregroundStyle(skin.isLight ? skin.muted : Color.secondary)
       }.padding(8).frame(maxWidth: 940, alignment: .leading)
-    }.onAppear { draft = d.score.bars[d.bar] }.onChange(of: d.bar) { _, _ in
-      draft = d.score.bars[d.bar]
+    }.onAppear { reload() }
+      .onChange(of: d.bar) { _, _ in reload() }
+      .onChange(of: d.revision) { _, _ in reload() }
+      .onChange(of: scope) { previous, next in
+        if previous == .ramp || next == .ramp { reload() }
+      }
+  }
+  private var scopePicker: some View {
+    Picker(tr("应用范围", "Apply to"), selection: $scope) {
+      Text(tr("当前小节", "This bar")).tag(Scope.bar)
+      Text(tr("全曲", "All bars")).tag(Scope.all)
+      Text(tr("跨小节变速", "Tempo ramp")).tag(Scope.ramp)
+    }.pickerStyle(.segmented).labelsHidden().fixedSize()
+  }
+  private var navigation: some View {
+    HStack {
+      pad("", "chevron.left") { d.seek(d.score.clock.start(of: d.bar - 1)) }
+        .accessibilityLabel(tr("上一小节", "Previous bar")).disabled(d.bar == 0)
+      Text(tr("第 \(d.bar+1) 小节", "Bar \(d.bar+1)")).font(.headline).foregroundStyle(skin.accent)
+        .fixedSize()
+      pad("", "chevron.right") { d.seek(d.score.clock.start(of: d.bar + 1)) }
+        .accessibilityLabel(tr("下一小节", "Next bar")).disabled(remaining == 1)
+      if scope != .ramp {
+        TextField(
+          tr("段落标记", "Section marker"),
+          text: Binding(get: { tr(draft.label) }, set: { draft.label = $0 })
+        ).textFieldStyle(.roundedBorder).frame(idealWidth: 200, maxWidth: 200)
+      }
     }
-    .onChange(of: d.revision) { _, _ in draft = d.score.bars[d.bar] }
+  }
+  private var meterControls: some View {
+    HStack {
+      Stepper(tr("拍号   \(draft.n)", "Meter   \(draft.n)"), value: $draft.n, in: 1...32)
+        .fixedSize()
+      Text("/")
+      Picker("", selection: $draft.d) {
+        ForEach([1, 2, 4, 8, 16], id: \.self) { n in Text("\(n)").tag(n) }
+      }.labelsHidden().frame(width: 74)
+      ForEach([3, 4, 6], id: \.self) { n in
+        pad(n == 6 ? "6/8" : "\(n)/4", "", draft.n == n && draft.d == (n == 6 ? 8 : 4), 26) {
+          draft.n = n
+          draft.d = n == 6 ? 8 : 4
+        }
+      }
+    }.strip().frame(height: 35)
+  }
+  private var rampControls: some View {
+    HStack {
+      Stepper(
+        tr("共 \(rampCount) 小节", "Bars   \(rampCount)"),
+        value: Binding(get: { rampCount }, set: resizeRamp), in: 1...remaining
+      ).fixedSize()
+      pad(tr("至曲末", "To end"), "forward.end", false, 26) { resizeRamp(remaining) }
+      if rampCount > 1 {
+        Text(tr("第 \(d.bar+1)–\(d.bar+rampCount) 小节", "Bars \(d.bar+1)–\(d.bar+rampCount)"))
+          .monospacedDigit().foregroundStyle(skin.accent)
+      }
+    }.strip().frame(height: 35)
+  }
+  private func resizeRamp(_ count: Int) {
+    // Follow the existing map until the user sets a new target.
+    if draft.endBPM == d.score.bars[d.bar + rampCount - 1].endBPM {
+      draft.endBPM = d.score.bars[d.bar + count - 1].endBPM
+    }
+    requestedBars = count
+  }
+  private func reload() {
+    draft = d.score.bars[d.bar]
+    if scope == .ramp {
+      draft.endBPM = d.score.bars[d.bar + rampCount - 1].endBPM
+    }
   }
   func bpm(_ name: String, _ value: Binding<Double>) -> some View {
     HStack {
@@ -102,8 +159,15 @@ struct TempoPanel3: View {
       return
     }
     var s = d.score
+    if scope == .ramp {
+      d.attempt {
+        try s.tempoRamp(firstBar: d.bar, count: rampCount, bpm: draft.bpm, endBPM: draft.endBPM)
+        d.install(s)
+      }
+      return
+    }
     let from = s.clock
-    for i in s.bars.indices where all || i == d.bar {
+    for i in s.bars.indices where scope == .all || i == d.bar {
       let label = s.bars[i].label
       s.bars[i] = draft
       if i != d.bar { s.bars[i].label = label }
@@ -190,6 +254,7 @@ struct MasterPanel3: View {
             Text("24 bit").tag(24)
             Text("32 float").tag(32)
           }
+          WAVTailPicker3(d: d)
           HStack {
             pad(tr("测量", "Measure"), "chart.bar.xaxis") { d.bounce("meter") }
             pad(tr("导出混音", "Export mix"), "arrow.up.doc", true) { d.bounce("wav") }

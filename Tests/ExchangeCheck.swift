@@ -1,7 +1,57 @@
 import Foundation
 
 @main struct ExchangeCheck {
+  static func tempoRamp() throws {
+    var source = Opus()
+    source.bars = [
+      Bar3(), Bar3(n: 3, d: 4, label: "A"), Bar3(n: 5, d: 4, label: "B"), Bar3(n: 7, d: 8),
+    ]
+    source.parts[0].notes = [Tone3(pitch: 60, start: 6, duration: 2, lag: 0.02)]
+    source.parts[0].point("expression", Knot3(beat: 7, value: 0.5))
+    source.parts[0].clips = [Clip3(name: "Cue", audio: Data([1]), start: 8, duration: 2)]
+    source.parts[0].rigCues = [RigCue3(beat: 9, rig: GuitarRig())]
+    source.rooms = [RoomCue3(beat: 10, hall: source.halls[1])]
+    var score = source
+    try score.tempoRamp(firstBar: 1, count: 2, bpm: 120, endBPM: 80)
+    var expected = source
+    expected.bars[1].bpm = 120
+    expected.bars[1].endBPM = 105
+    expected.bars[2].bpm = 105
+    expected.bars[2].endBPM = 80
+    precondition(score == expected)
+    _ = try score.checked()
+    let clock = score.clock
+    // The two bars must have the same elapsed time as a single 8-beat ramp.
+    let reference = BeatClock3([Bar3(n: 8, bpm: 120, endBPM: 80)])
+    for beat in stride(from: 0.0, through: 8, by: 0.125) {
+      let seconds = clock.seconds(4 + beat)
+      precondition(abs(seconds - clock.seconds(4) - reference.seconds(beat)) < 1e-9)
+      precondition(abs(clock.beat(seconds) - (4 + beat)) < 1e-9)
+    }
+    for (start, count, a, b) in [
+      (-1, 1, 120.0, 80.0), (0, 0, 120, 80), (3, 2, 120, 80), (1, Int.max, 120, 80),
+      (0, 4, 19, 80), (0, 4, 120, 321), (0, 1, .nan, 80), (0, 1, 120, .infinity),
+    ] {
+      let result: Void? = try? score.tempoRamp(firstBar: start, count: count, bpm: a, endBPM: b)
+      precondition(result == nil && score == expected)
+    }
+    // Exchange formats carry the tempo map, not the audio or FX graph.
+    score.parts[0].clips = []
+    for copy in try [
+      Exchange3.readMIDI(Exchange3.midi(score)), Exchange3.readXML(Exchange3.xml(score)),
+    ] {
+      precondition(abs(copy.bars[1].endBPM - 105) < 0.01 && abs(copy.bars[2].bpm - 105) < 0.01)
+      precondition(abs(copy.duration - score.duration) < 0.001)
+    }
+    try score.tempoRamp(firstBar: 2, count: 2, bpm: 20, endBPM: 320)
+    precondition(abs(score.bars[2].endBPM - (20 + 300 * 5 / 8.5)) < 1e-9)
+    precondition(score.bars[3].bpm == score.bars[2].endBPM && score.bars[3].endBPM == 320)
+    try score.tempoRamp(firstBar: 3, count: 1, bpm: 72, endBPM: 72)
+    precondition(score.bars[3].bpm == 72 && score.bars[3].endBPM == 72)
+    print("OK · continuous tempo ramps · mixed meters, range checks and exchange")
+  }
   static func main() throws {
+    try tempoRamp()
     var score = Opus()
     score.title = "清波 · <&'>"
     score.bars = [

@@ -518,6 +518,18 @@ struct PerformanceKeys {
     // Out-of-range keys stay silent instead of duplicating the lowest or highest pitch.
     return (low[track]...high[track]).contains(n) ? n : nil
   }
+
+  // Show the direct fingering. Shift is an alternative for black keys.
+  func pianoHints(octave: Int) -> [Int: String] {
+    guard track == 0 else { return [:] }
+    var hints = [Int: String]()
+    for (index, key) in Self.letters.enumerated() {
+      guard let n = note(index: index, shift: false, octave: octave) else { continue }
+      // Two physical keys (K and Q) share the middle C of the two rows.
+      hints[n] = (hints[n].map { $0 + "/" } ?? "") + key.uppercased()
+    }
+    return hints
+  }
 }
 struct Rack: View {
   @AppStorage(StudioSkin.key) private var skin: StudioSkin = .classic

@@ -5,7 +5,10 @@
       studio --from blank|demo|canon|jade|rock|FILE [--js FILE] [--expect SHA256]
              [--out NEW_DIRECTORY] [--stems all|0,1] [--rate 44100|48000|96000] [--bits 16|24|32]
              [--irA FILE] [--irB FILE] [--audio TRACK FILE BEAT] [--bank TRACK] [--zone TRACK FILE ROOT VELOCITY]
-             [--only project|audio|score] [--au-list | --instruments]
+             [--only project|audio|score|mix] [--tail SECONDS] [--au-list | --instruments]
+      --only mix    Write mix.wav alone. Incompatible with --stems.
+      --only audio  Include the editable project, embedded media and report alongside the audio.
+      --tail        Render 0–12 seconds of decay after the score (default 0, total at most 900).
       """
     static func execute(_ args: [String]) throws {
       var source = "blank"
@@ -15,7 +18,8 @@
       var stems = ""
       var rate = 44100
       var bits = 24
-      var only = ""
+      var only: String?
+      var tail: Double?
       var assets = [(kind: String, i: Int, path: String, q: Double, root: Int, vel: Int)]()
       var a = args.makeIterator()
       func require() throws -> String {
@@ -33,9 +37,18 @@
         case "--expect": digest = try require()
         case "--rate": rate = try number()
         case "--bits": bits = try number()
-        case "--only": only = try require()
+        case "--only":
+          let mode = try require()
+          guard only == nil, ["project", "audio", "score", "mix"].contains(mode)
+          else { throw OpusError(usage) }
+          only = mode
+        case "--tail":
+          guard tail == nil, let seconds = Double(try require()) else { throw OpusError(usage) }
+          tail = seconds
         case "--out": out = try require()
-        case "--stems": stems = try require()
+        case "--stems":
+          stems = try require()
+          guard !stems.isEmpty else { throw OpusError(usage) }
         case "--bank": assets.append(("bank", try number(), "", 0, 0, 0))
         case "--irA", "--irB": assets.append((String(flag.suffix(1)), 0, try require(), 0, 0, 0))
         case "--zone":
@@ -57,8 +70,10 @@
         default: throw OpusError(usage)
         }
       }
+      let mixOnly = only == "mix"
+      let writesAudio = only == nil || only == "audio" || mixOnly
       guard [44100, 48000, 96000].contains(rate), [16, 24, 32].contains(bits),
-        ["", "project", "audio", "score"].contains(only)
+        tail == nil || writesAudio, !mixOnly || stems.isEmpty
       else { throw OpusError(usage) }
       let old: Opus
       let url = URL(fileURLWithPath: source)
@@ -98,16 +113,28 @@
         }
       }
       _ = try s.checked()
-      var report: [String: Any] = [
-        "sourceSHA256": hash, "title": s.title, "bars": s.bars.count, "seconds": s.duration,
-        "notes": s.noteCount, "changes": s.differences(old),
-        "tracks": s.parts.enumerated().map { i, p in
+      let duration = s.duration
+      var report: [String: Any] = ["seconds": duration]
+      if writesAudio {
+        let frames = try Render3.frameCount(duration: duration, tail: tail ?? 0)
+        report["audioSeconds"] = Double(Bounce3.wavFrames(frames, rate: rate)) / Double(rate)
+        report["tailSeconds"] = tail ?? 0
+        report["rate"] = rate
+        report["bits"] = bits
+      }
+      if !mixOnly {
+        report["sourceSHA256"] = hash
+        report["title"] = s.title
+        report["bars"] = s.bars.count
+        report["notes"] = s.noteCount
+        report["changes"] = s.differences(old)
+        report["tracks"] = s.parts.enumerated().map { i, p in
           [
             "index": i, "id": p.id.uuidString, "name": p.name, "instrument": p.instrument,
             "zones": p.zones.count, "clips": p.clips.count, "notes": p.notes.count,
           ] as [String: Any]
-        },
-      ]
+        }
+      }
       guard let out else {
         try Commands.printJSON(report)
         return
@@ -122,16 +149,16 @@
       func save(_ name: String, _ data: Data) throws {
         try data.write(to: tmp.appendingPathComponent(name), options: .atomic)
       }
-      try save("project.json", s.data3())
-      if only == "" || only == "score" {
+      if !mixOnly { try save("project.json", s.data3()) }
+      if only == nil || only == "score" {
         for key in ["mid", "musicxml", "staff", "number", "tab"] {
           let file = ["mid", "musicxml"].contains(key) ? "score." + key : key + ".html"
           try save(file, Files3.deliver(s, key))
         }
       }
-      if only == "" || only == "audio" {
+      if writesAudio {
         func writeWave(_ id: UUID?, _ file: String) throws {
-          let bounce = try Render3.render(s, solo: id)
+          let bounce = try Render3.render(s, solo: id, tail: tail ?? 0)
           try save(file, bounce.wav(rate: rate, bits: bits))
           if id == nil {
             report["LUFS"] = bounce.lufs.isFinite ? bounce.lufs as Any : "silence"
@@ -151,9 +178,11 @@
       if initial != nil, try Files3.hash(Files3.read(url)) != hash {
         throw OpusError("渲染时源文件已改变，取消提交")
       }
-      try save(
-        "report.json",
-        JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]))
+      if !mixOnly {
+        try save(
+          "report.json",
+          JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]))
+      }
       try fm.moveItem(at: tmp, to: dest)
       try Commands.printJSON(report)
     }

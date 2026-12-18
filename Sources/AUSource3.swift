@@ -67,7 +67,7 @@ final class AUSource3 {
   private var arrived = false
   private var events = [Event]()
   private var next = 0, position = 0, end = 0
-  init(part: Part3, clock: BeatClock3) throws {
+  init(part: Part3, clock: BeatClock3, until endFrame: Int = .max) throws {
     guard let id = part.auInstrument else { throw OpusError("未选择 AU 乐器") }
     label = part.name
     au = try Plugins3.open(id, instrument: true)
@@ -92,7 +92,9 @@ final class AUSource3 {
     }
     for n in part.notes {
       let from = sampleFrame(clock.seconds(n.start) + n.lag)
-      let to = max(from + 1, sampleFrame(clock.seconds(n.start + n.duration) + n.lag))
+      guard from < endFrame else { continue }
+      let to = min(
+        endFrame, max(from + 1, sampleFrame(clock.seconds(n.start + n.duration) + n.lag)))
       let key = UInt8(
         clamping: part.instrument == 3 && drums.indices.contains(n.pitch) ? drums[n.pitch] : n.pitch
       )
@@ -104,9 +106,11 @@ final class AUSource3 {
     let pedals = part.curves["sustain"] ?? []
     if let first = pedals.first {
       func pedal(_ beat: Double, _ down: Bool) {
+        let frame = sampleFrame(clock.seconds(beat))
+        guard frame < endFrame else { return }
         events.append(
           Event(
-            frame: sampleFrame(clock.seconds(beat)), priority: 0,
+            frame: frame, priority: 0,
             data: [0xb0 | channel, 64, down ? 127 : 0]))
       }
       pedal(0, first.value >= 0.5)
@@ -124,6 +128,11 @@ final class AUSource3 {
           }
         }
         pedal(high, b.value >= 0.5)
+      }
+      // Release sustained voices at the score boundary and keep rendering
+      // their natural decay through the same offline AU.
+      if endFrame != .max {
+        events.append(Event(frame: endFrame, priority: 0, data: [0xb0 | channel, 64, 0]))
       }
     }
     let pitch = part.curves["pitch"] ?? []

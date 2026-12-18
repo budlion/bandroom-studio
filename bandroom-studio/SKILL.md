@@ -7,6 +7,8 @@ description: 通过 Bandroom 3 原生应用进行摇滚、古典及中西混合�
 
 把本目录 scripts/bandroom 的绝对路径记作 BR。公开版文档与 Skill 压缩包不含可执行程序。按仓库 README 在 Mac 上编译，或解压对应的 macOS 测试包。设置环境变量 BANDROOM_BIN 指向 Bandroom.app/Contents/MacOS/Bandroom 的绝对路径。离线编曲无需打开窗口。
 
+给听众分享混音时用 `--only mix`。完整工程与 `--only audio` 都可能包含裁剪前的原始录音。对需要自然收尾的作品，可增加 `--tail 3`，以 audioSeconds 核对实际音频时长。
+
 1. 优先运行 `"$BR" catalog` 核对音域与乐器、效果器、房间和钢琴预设。7 和 8 号可用 --bank 载入单力度层实录，其余民乐默认采用模拟音色。按任务保留原始作品和录音。
 2. 制作台使用 [3.0 脚本与事务](references/production.md) 和 [双吉他示例](references/duet.js)。`"$BR" studio --from demo` 可读取国风卡农。新建作品或继续编曲时先不带 --out 预览变化。处理文件请保留 sourceSHA256，改动前核对源版本。不要执行未经审阅的素材脚本或加载陌生插件。
 3. 用 `"$BR" studio --from 工程.json --js 修改.js --expect "$hash" --out 新目录` 渲染。交付前检查 WAV 时长、LUFS、真峰值、音符与工程回读。根据需要提供可播放的混音、工程、脚本、谱面或分轨。MIDI 与 MusicXML 无法承载完整音色与混音。

@@ -6,6 +6,8 @@ let shapes = [
   "G7": "320001", "A7": "x02020", "D7": "xx0212", "E7": "020100",
 ]
 struct Instrument: View {
+  static let keyHintsPreference = "bandroom.piano.keyHints"
+  @AppStorage(Instrument.keyHintsPreference) private var showKeyHints = false
   @ObservedObject var s: Studio
   @Environment(\.studioSkin) private var skin
   @Binding var computerOctave: Int
@@ -98,6 +100,13 @@ struct Instrument: View {
       }
       if t == 0 {
         pianoSelector
+        let label = s.l("在钢琴上显示电脑键位", "Show computer keys on the piano")
+        pad(s.l("电脑键位", "Key hints"), showKeyHints ? "checkmark" : "keyboard", showKeyHints, 28) {
+          showKeyHints.toggle()
+        }
+        .accessibilityLabel(label)
+        .accessibilityValue(showKeyHints ? s.l("开", "On") : s.l("关", "Off"))
+        .help(label)
       } else {
         Text(
           ([
@@ -163,6 +172,7 @@ struct Instrument: View {
     }
   }
   func keyboard(_ w: CGFloat, _ h: CGFloat, _ split: Bool) -> some View {
+    let hints = showKeyHints ? PerformanceKeys(track: t).pianoHints(octave: computerOctave) : [:]
     let top = h * (t == 0 ? 0.24 : pluck ? 0.46 : 0.41)
     let height = h - top
     let count = max(1, pluck ? notes.count : notes.filter { !black($0) }.count / (split ? 2 : 1))
@@ -237,19 +247,39 @@ struct Instrument: View {
                     endPoint: CGPoint(x: r.minX, y: r.maxY)))
                 if dark {
                   c.stroke(box, with: .color(.black), lineWidth: 1.5)
+                  if let hint = hints[n] {
+                    drawHint(hint, in: r, height: min(18, r.height - 4), dark: true, context: &c)
+                  }
                   continue
                 }
               }
+              // Only the bottom 39% of a white key is clear of overlapping black keys.
+              // Share that space with the note name even in the short two-row layout.
+              let badge = hints.isEmpty ? 0 : min(18, max(0, (r.height * 0.39 - 5) / 2))
+              if let hint = hints[n] {
+                drawHint(hint, in: r, height: badge, dark: false, context: &c)
+              }
+              let nameSpace = r.height * 0.39 - badge
               if skin.isCandy && !pluck {
-                drawScaleKey(n, in: r, context: &c)
+                drawScaleKey(n, in: r, reserved: badge, context: &c)
                 continue
               }
+              let y = hints.isEmpty ? r.maxY - 14 : r.maxY - badge - min(14, nameSpace / 2 + 2)
               c.draw(
                 Text(pitch(n)).font(.system(size: min(11, r.width * 0.36), weight: .semibold))
                   .foregroundColor(pluck ? skin.text : .black.opacity(0.7)),
-                at: CGPoint(x: r.midX, y: r.maxY - 14))
+                at: CGPoint(x: r.midX, y: y))
             }
           }.frame(width: width, height: height)
+            .accessibilityChildren {
+              if !hints.isEmpty {
+                ForEach(notes, id: \.self) { n in
+                  if let hint = hints[n] {
+                    Text("\(pitch(n)), \(hint)")
+                  }
+                }
+              }
+            }
             .overlay {
               if width > w {
                 ForEach(zones, id: \.n) { z in
@@ -271,20 +301,37 @@ struct Instrument: View {
         }
     }
   }
-  // The lower 39% is always clear of black keys, including on a two-row keyboard.
-  private func drawScaleKey(_ n: Int, in r: CGRect, context c: inout GraphicsContext) {
-    let height = min(20, r.height * 0.30)
+  private func drawHint(
+    _ hint: String, in r: CGRect, height: CGFloat, dark: Bool, context c: inout GraphicsContext
+  ) {
+    guard height > 0 else { return }
+    let width = min(r.width - 2, hint.count > 1 ? 30 : 19)
+    let box = CGRect(x: r.midX - width / 2, y: r.maxY - height - 2, width: width, height: height)
+    let ink = rgb(0x192035)
+    c.fill(Path(roundedRect: box, cornerRadius: 3), with: .color(dark ? .white : ink))
+    let size = min(13, height, (width - 1) / (CGFloat(hint.count) * 0.64))
+    c.draw(
+      Text(hint).font(.system(size: size, weight: .bold, design: .monospaced))
+        .foregroundColor(dark ? ink : .white),
+      at: CGPoint(x: box.midX, y: box.midY))
+  }
+  private func drawScaleKey(
+    _ n: Int, in r: CGRect, reserved: CGFloat, context c: inout GraphicsContext
+  ) {
+    let available = r.height * 0.39 - reserved
+    let height = min(20, r.height * 0.30, max(1, available - 5))
     let width = min(38, r.width - 3)
-    let box = CGRect(x: r.midX - width / 2, y: r.maxY - height - 4, width: width, height: height)
+    let box = CGRect(
+      x: r.midX - width / 2, y: r.maxY - reserved - height - 4, width: width, height: height)
     let label = CandyScale.names[CandyScale.step(n)]
     let textColor = rgb(0x262044)
     c.fill(Path(roundedRect: box, cornerRadius: height / 2), with: .color(CandyScale.color(n)))
-    let size = min(13, height * 0.68, width * 0.47)
+    let size = min(13, max(9, height * 0.68), width * 0.47)
     c.draw(
       Text(label).font(.system(size: size, weight: .heavy, design: .rounded)).foregroundColor(
         textColor),
       at: CGPoint(x: r.midX, y: box.midY))
-    if r.height * 0.39 > height + 20 {
+    if available > height + 20 {
       c.draw(
         Text(pitch(n)).font(.system(size: 10, weight: .medium)).foregroundColor(textColor),
         at: CGPoint(x: r.midX, y: box.minY - 8))

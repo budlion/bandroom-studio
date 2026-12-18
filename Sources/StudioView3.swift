@@ -12,6 +12,20 @@ struct Root3: View {
   }
 }
 
+struct WAVTailPicker3: View {
+  @ObservedObject var d: Desk3
+  var body: some View {
+    let duration = d.score.duration
+    Picker(tr("WAV 尾音", "WAV tail"), selection: $d.wavTail) {
+      Text(tr("关闭", "Off")).tag(0)
+      ForEach(1...Render3.maxTailSeconds, id: \.self) { seconds in
+        Text(tr("\(seconds) 秒", "\(seconds) s")).tag(seconds)
+          .disabled(duration + Double(seconds) > 900)
+      }
+    }.pickerStyle(.menu)
+  }
+}
+
 struct StudioView3: View {
   @AppStorage(StudioSkin.key) private var skin: StudioSkin = .classic
   @ObservedObject var s: Studio
@@ -277,6 +291,7 @@ struct StudioView3: View {
       Button(s.l("工程 JSON · 含音频", "Project JSON · includes audio")) { d.bounce("json") }
       Button(s.l("立体声 WAV", "Stereo WAV") + " · \(d.rate) Hz / \(d.bits) bit") { d.bounce("wav") }
       Button(s.l("所选轨 WAV", "Selected track WAV")) { d.bounce("stem") }
+      WAVTailPicker3(d: d)
       Button(s.l("MIDI 文件", "MIDI file")) { d.bounce("mid") }
       Button("MusicXML") { d.bounce("musicxml") }
       Divider()

@@ -4,6 +4,7 @@
 
 ```bash
 "$BR" studio --from demo
+"$BR" studio --from demo --only mix --tail 3 --out listening-copy
 "$BR" studio --from blank --js duet.js --rate 48000 --bits 24 --out take01 --stems 1,2
 "$BR" studio --from take01/project.json --js refine.js
 "$BR" studio --from take01/project.json --js refine.js --expect "$hash" --out take02
@@ -12,6 +13,8 @@
 无 --out 时返回校验结果、轨道清单、源文件 SHA256 与变化摘要。hash 取第一次预览的 sourceSHA256，内置模板没有文件哈希。写出时核对源文件且目标目录必须不存在。默认得到 project.json、mix.wav、report.json、score.mid、score.musicxml 及 staff / number / tab 三种 HTML。--only project、audio、score 分别保留纯工程、工程加混音、工程加谱面。--stems all 逐轨独奏，保留推子、空间、侧链和母带，不能用相加重构原混音。WAV 采样率有 44100、48000、96000，位深 16、24、32 浮点。
 
 --from 接受 blank、demo（烟雨渡·江月）、rock、canon、jade、stars、classical、两版工程 JSON、MIDI、未压缩的 MusicXML 和 ABC。旧版 band.* JavaScript 用 render 运行后，从 song.json 导入制作台。
+
+分享试听用 `--only mix`，新目录只有 mix.wav，与 `--stems` 互斥。此模式的终端摘要也不含轨名和源哈希，先用普通预览取得 sourceSHA256。音频输出用 `--tail 0…12` 保留尾音，支持小数秒，默认 0。时长字段 seconds 是谱面时长，tailSeconds 是请求值，audioSeconds 是输出时长。录音在谱尾截止，混音与分轨等长，总时长不超过 900 秒。
 
 ## JavaScript
 
@@ -26,7 +29,11 @@
 - --irA 文件、--irB 文件加载 12 秒内的 IR。--bank 轨序 显式载入古筝 7 或二胡 8 实录。--zone 轨序 文件 根音 最大力度 添加自定义采样。--audio 轨序 文件 起拍 导入片段。以上操作在脚本之后执行。片段 offset、duration、fadeIn、fadeOut 以秒计。
 - --au-list 和 --instruments 分别列出效果器、音源 ID。可将 ID 赋给轨道 au 或 auInstrument，移除时设为 null。仅加载明确可信的本机插件。工程不打包插件，换机需重新安装相同版本。
 
+对现有小节使用 `studio.tempoRamp(起始小节, 小节数, 起始BPM, 结束BPM)` 可按四分拍累计插值，保留拍号、标记、音符和录音的拍位。例如 `studio.tempoRamp(0, 2, 120, 80)` 在 3/4、5/4 的交界处为 105 BPM。变速会改变录音和音符在时间上的相对关系，录音本身不会变速。
+
 ## 本机制作台事务
+
+跨小节变速的单条编辑是 `{"op":"tempoRamp","bar":0,"count":2,"bpm":120,"endBPM":80}`，需要先核对工程版本和范围。
 
 由用户在 Mac 工程菜单主动开启本机控制。以下 JSON 给 `"$BR" live`，不开启时用文件工作。旧操作 status、play、project 只控制演奏台。
 

@@ -112,6 +112,8 @@ import Observation
     "工程版本或曲名不正确": "Invalid project version or title.",
     "请检查拍号与速度（20–320 BPM）": "Check the meter and tempo (20–320 BPM).",
     "工程需在 15 分钟内": "Projects cannot exceed 15 minutes.",
+    "尾音需在 0–12 秒内": "Choose a tail between 0 and 12 seconds.",
+    "含尾音的总时长需在 15 分钟内": "Shorten the tail or the score to fit the 15-minute limit.",
     "最多 96 条独立音轨和 100000 个音符，轨道 ID 不能重复": "Use up to 96 tracks with unique IDs and 100,000 notes.",
     "混响或母带参数越界": "Reverb or mastering parameters are out of range.",
     "混响场景无效": "Invalid reverb scene.",

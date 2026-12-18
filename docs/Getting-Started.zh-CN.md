@@ -12,6 +12,8 @@
 
 ## 文档
 
+[预览版更新说明](../RELEASE_NOTES.md#简体中文) · [迭代计划](https://github.com/budlion/bandroom-studio/issues/1)
+
 [中文使用手册](pdf/Bandroom-Studio-Guide-zh-CN.pdf) · [English user guide](pdf/Bandroom-Studio-Guide-en.pdf) · [系统架构报告](pdf/Bandroom-Studio-Architecture-zh-CN.pdf)
 
 两本 PDF 手册的页码一致。第 3 页从示范曲开始导出，第 10 页讲解双吉他并联，第 12 页介绍两路混响与实测音乐厅，第 17 页演示如何让 Agent 预览并提交修改。架构报告介绍工程模型、时间映射、信号路径、恢复机制与测试范围。
@@ -26,6 +28,8 @@
 | 双弦回声 | [古典摇滚](audio/Twin.mp3) | 在摇滚卡农上运行 [Twin.js](../Examples/Twin.js)，观察第二把吉他的高八度应答与独立声像。 |
 
 在[演奏台](images/Stage.png)用电脑键盘或触控演奏。10 种键盘音色包括古典三角钢琴、现代明亮钢琴和电钢琴。也可以选手风琴、口琴、琵琶、二胡和古筝。在制作台为同一乐器建立多条独立音轨，编排[效果器蓝图](images/BlueprintEN.png)和[自动化曲线](images/Automation.png)。
+
+在演奏台选择钢琴并打开[电脑键位](images/PianoHints.png)，即可在黑白键上查看对应按键。Z 和 X 用来移动电脑键盘八度，K 与 Q 对应同一个音。
 
 ## 语言与皮肤
 
@@ -60,12 +64,17 @@ export BANDROOM_BIN="$PWD/build/Build/Products/Release/Bandroom.app/Contents/Mac
 BR="$PWD/bandroom-studio/scripts/bandroom"
 "$BR" studio --from demo
 "$BR" studio --from demo --rate 48000 --bits 24 --out exports/jiangyue
+"$BR" studio --from demo --only mix --tail 3 --out exports/listen
 "$BR" studio --from canon --js Examples/Twin.js --stems 1,7 --out exports/twin
 ```
 
 用 `mix.wav` 试听，打开 `project.json` 接着改。默认还导出 JSON 测量报告、MIDI、MusicXML 和可打印的 HTML 谱面。独奏分轨保留各轨效果与母带处理，直接相加可能与整曲混音不同。
 
+分享试听文件时用 `--only mix`，目录中只有 `mix.wav`。用「母带 → WAV 尾音」或 `--tail` 可在谱尾保留最多 12 秒的衰减，总时长上限 15 分钟。`--only audio` 仍会附带包含原始素材的可编辑工程。
+
 ### 写一段自己的旋律
+
+打开「拍号与速度 → 跨小节变速」，或在脚本里使用 `studio.tempoRamp(0, 4, 96, 72)`，让前四小节从 96 BPM 连续渐慢至 72 BPM。原有拍号和标记保持不变。
 
 保存为 `phrase.js`，执行 `"$BR" studio --from blank --js phrase.js --out exports/phrase`。脚本的音轨和小节从 0 开始，1 拍固定为四分音符。
 

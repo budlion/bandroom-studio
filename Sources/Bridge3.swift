@@ -6,6 +6,9 @@
     var op: String
     var track: Int?
     var bar: Int?
+    var count: Int?
+    var bpm: Double?
+    var endBPM: Double?
     var instrument: Int?
     var name: String?
     var channel: String?
@@ -25,6 +28,9 @@
       case "bar":
         guard let bar, let tempo, s.bars.indices.contains(bar) else { throw Failure.invalid }
         s.bars[bar] = tempo
+      case "tempoRamp":
+        guard let bar, let count, let bpm, let endBPM else { throw Failure.invalid }
+        try s.tempoRamp(firstBar: bar, count: count, bpm: bpm, endBPM: endBPM)
       case "add":
         guard let instrument, cn.indices.contains(instrument), s.parts.count < 96 else {
           throw Failure.invalid

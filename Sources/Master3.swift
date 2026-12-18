@@ -220,13 +220,17 @@ struct Bounce3 {
   let left, right: [Float]
   let lufs, peakDB: Double
 
+  static func wavFrames(_ nativeFrames: Int, rate: Int) -> Int {
+    Int((Double(nativeFrames) * Double(rate) / 44100).rounded())
+  }
+
   /// Little-endian stereo PCM16/24 or IEEE float32. Convert in bounded
   /// blocks so 96 kHz export needs no intermediate full-length sample arrays.
   func wav(rate: Int, bits: Int) throws -> Data {
     guard [44100, 48000, 96000].contains(rate), [16, 24, 32].contains(bits),
       left.count == right.count, left.count > 0, left.count <= 44100 * 900
     else { throw Failure.invalid }
-    let frames = Int((Double(left.count) * Double(rate) / 44100).rounded())
+    let frames = Self.wavFrames(left.count, rate: rate)
     let floating = bits == 32
     let stride = bits / 4
     let header = floating ? 58 : 44

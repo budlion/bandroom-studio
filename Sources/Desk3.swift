@@ -116,6 +116,7 @@ final class Desk3: ObservableObject {
   @Published var importing = false
   @Published var rate = 48000
   @Published var bits = 24
+  @Published var wavTail = 0
   @Published var meters = "尚未测量"
   @Published var assetRoot = 60
   @Published var assetVelocity = 127
@@ -291,6 +292,8 @@ final class Desk3: ObservableObject {
     let id = focus
     let rate = rate
     let bits = bits
+    // Playback caches use the score clock. The tail applies to WAVs and their measurements.
+    let tail = format == "play" ? 0 : Double(wavTail)
     progress = 0
     hint = "正在离线处理"
     render = Task.detached(priority: .userInitiated) { [weak self] in
@@ -298,7 +301,7 @@ final class Desk3: ObservableObject {
         let data: Data
         var metrics: String?
         if ["wav", "stem", "play", "meter"].contains(format) {
-          let b = try Render3.render(snapshot, solo: format == "stem" ? id : nil) { ratio in
+          let b = try Render3.render(snapshot, solo: format == "stem" ? id : nil, tail: tail) { ratio in
             DispatchQueue.main.async { [weak self] in
               if self?.generation == token { self?.progress = ratio }
             }

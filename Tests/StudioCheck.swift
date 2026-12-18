@@ -2,6 +2,87 @@ import AVFoundation
 import SwiftUI
 
 @main struct StudioCheck {
+  @MainActor private static func checkWAVTail(_ check: (Bool, String) throws -> Void) throws {
+    let desk = Desk3(vault: nil)
+    var score = Opus()
+    score.bars = [Bar3(n: 1, bpm: 120, endBPM: 120)]
+    score.parts[0].notes = [Tone3(pitch: 60, start: 0, duration: 1)]
+    desk.install(score)
+    let revision = desk.revision
+    let depth = desk.undo.count
+    try check(desk.wavTail == 0, "WAV decay defaults to off")
+    desk.wavTail = 1
+    for format in ["wav", "stem"] {
+      desk.saving = false
+      desk.bounce(format)
+      let deadline = Date().addingTimeInterval(15)
+      while desk.progress != nil && Date() < deadline {
+        RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+      }
+      let frames = Int(1.5 * Double(desk.rate))
+      try check(desk.error.isEmpty && desk.saving &&
+        desk.output.data.count == 44 + frames * 2 * (desk.bits / 8), "WAV tail in " + format)
+    }
+    try check(desk.score == score && desk.undo.count == depth && desk.revision == revision,
+      "WAV tail leaves the editing session unchanged")
+  }
+
+  private static func checkPianoHints(_ check: (Bool, String) throws -> Void) throws {
+    let piano = PerformanceKeys(track: 0)
+    let middle = piano.pianoHints(octave: 5)
+    try check(
+      middle[60] == "A" && middle[61] == "C" && middle[72] == "K/Q"
+        && middle[73] == "2" && middle[84] == "I" && middle.count == 25,
+      "white and black piano hints, including K/Q")
+    var reached = Set<Int>()
+    for octave in piano.lower...piano.upper {
+      let hints = piano.pianoHints(octave: octave)
+      reached.formUnion(hints.keys)
+      for (index, key) in PerformanceKeys.letters.enumerated() {
+        let matches = hints.filter { $0.value.split(separator: "/").contains(Substring(key.uppercased())) }
+        let target = piano.note(index: index, shift: false, octave: octave)
+        guard matches.count == (target == nil ? 0 : 1), matches.keys.first == target else {
+          throw OpusError("Incorrect piano hint for \(key) at octave \(octave)")
+        }
+      }
+    }
+    try check(reached == Set(21...108), "octave changes reach all 88 notes and omit silent keys")
+    try check((1..<cn.count).allSatisfy { PerformanceKeys(track: $0).pianoHints(octave: 5).isEmpty },
+      "hints are piano-only")
+  }
+
+  @MainActor private static func checkTempoBridge(_ check: (Bool, String) throws -> Void) throws {
+    let desk = Desk3(vault: nil)
+    var source = Opus()
+    source.bars = [Bar3(n: 3, label: "A"), Bar3(n: 5, label: "B")]
+    desk.install(source)
+    let revision = desk.revision
+    let depth = desk.undo.count
+    let edit: [String: Any] = [
+      "op": "tempoRamp", "bar": 0, "count": 2, "bpm": 120, "endBPM": 80,
+    ]
+    var message: [String: Any] = [
+      "action": "studioPreview", "revision": revision.uuidString, "edits": [edit],
+    ]
+    _ = try desk.remote(message)
+    try check(desk.revision == revision && desk.score == source && desk.undo.count == depth,
+      "tempo preview preserves the session")
+    message["action"] = "studioApply"
+    var invalid = edit
+    invalid["count"] = 3
+    message["edits"] = [edit, invalid]
+    let rejected = (try? desk.remote(message)) == nil
+    try check(rejected && desk.revision == revision && desk.score == source && desk.undo.count == depth,
+      "invalid tempo range rejects the entire patch")
+    message["edits"] = [edit]
+    _ = try desk.remote(message)
+    let scripted = try source.scripted("studio.tempoRamp(0,2,120,80)")
+    try check(desk.score == scripted && desk.score.bars[1].bpm == 105 && desk.undo.count == depth + 1,
+      "script and bridge agree on one mixed-meter ramp")
+    _ = try desk.remote(["action": "studioUndo", "revision": desk.revision.uuidString])
+    try check(desk.score == source && desk.undo.count == depth, "undo the entire tempo ramp in one step")
+  }
+
   @MainActor static func main() throws {
     func check(_ value: Bool, _ name: String) throws {
       if !value { throw OpusError("FAILED " + name) }
@@ -28,6 +109,9 @@ import SwiftUI
       }
       return
     }
+    try checkWAVTail(check)
+    try checkPianoHints(check)
+    try checkTempoBridge(check)
     try check(
       d.score.noteCount == 1249 && d.score.parts.count == 13 && d.score.parts[0].zones.count == 16
         && !d.score.impulses[1].isEmpty, "demo media")
@@ -202,8 +286,15 @@ import SwiftUI
       try exercise(StudioView3(s: s, d: d), "Studio", 1410, 975)
       try exercise(StudioView3(s: s, d: d), "Compact", 390, 825)
       s.select(0, 0)
+      prefs.set(true, forKey: Instrument.keyHintsPreference)
       try exercise(Rack(s: s), "Keys", 1380, 920)
-      try check(s.track == 0, "selected piano preserved")
+      s.full = true
+      s.enMode = false
+      try exercise(Rack(s: s), "SplitKeys", 390, 424)
+      s.enMode = true
+      s.full = false
+      prefs.set(false, forKey: Instrument.keyHintsPreference)
+      try check(s.track == 0 && s.held.isEmpty && !s.dirty, "piano hints preserved the session")
       if CommandLine.arguments.contains("--preview") {
         s.select(1, 0)
         try exercise(Rack(s: s), "Stage", 1380, 920)
