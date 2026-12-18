@@ -1,0 +1,35 @@
+# 制作台 3.0
+
+使用 `"$BR" studio --help`。制作台的轨序和小节从 0 开始，时间是绝对四分拍。音轨 ID 是 UUID，乐器号只是音色选择。优先按名称查找轨序并核对 ID。分轨示例见 [双吉他](duet.js)。
+
+```bash
+"$BR" studio --from demo
+"$BR" studio --from blank --js duet.js --rate 48000 --bits 24 --out take01 --stems 1,2
+"$BR" studio --from take01/project.json --js refine.js
+"$BR" studio --from take01/project.json --js refine.js --expect "$hash" --out take02
+```
+
+无 --out 时返回校验结果、轨道清单、源文件 SHA256 与变化摘要。hash 取第一次预览的 sourceSHA256，内置模板没有文件哈希。写出时核对源文件且目标目录必须不存在。默认得到 project.json、mix.wav、report.json、score.mid、score.musicxml 及 staff / number / tab 三种 HTML。--only project、audio、score 分别保留纯工程、工程加混音、工程加谱面。--stems all 逐轨独奏，保留推子、空间、侧链和母带，不能用相加重构原混音。WAV 采样率有 44100、48000、96000，位深 16、24、32 浮点。
+
+--from 接受 blank、demo（烟雨渡·江月）、rock、canon、jade、stars、classical、两版工程 JSON、MIDI、未压缩的 MusicXML 和 ABC。旧版 band.* JavaScript 用 render 运行后，从 song.json 导入制作台。
+
+## JavaScript
+
+在隔离的 JavaScriptCore 中编辑工程副本，脚本只接触 JSON 与媒体代号。禁止把素材当脚本运行。没有文件与网络桥接，循环超时是协作式的。支持以下调用。
+
+- studio.add(乐器号或中英文名,轨名) 和 studio.clone(轨序,轨名) 返回新轨序。studio.part(i) 返回当前轨，等价于 score.parts[i]。可直接编辑数组、score.title 和 score.master。
+- studio.bar(小节,起速,末速,分子,分母,标记) 设小节。BPM 20–320。studio.at(小节,偏移拍) 计算绝对拍，先写小节再写音。三连音用 1/3。设置 score.bars.length 可缩短空白结尾，保留效果尾响所需时间。
+- studio.note(i,MIDI音高或和弦数组,起拍,时值,力度,奏法,bend) 返回创建的音符。鼓组音高使用 0–10 键。力度 1–127，lag 为 0–0.3 秒。奏法为 normal / legato / staccato / pizzicato / tremolo / roll / slide / vibrato / bend。bend 单位为半音。studio.transpose(i,半音数,开始拍,结束拍) 只更新局部。
+- studio.curve(i,键,[[拍,值,段形],...],默认段形) 替换一条曲线。键有 volume 0–1.5、pan ±1、sendA / sendB / expression / sustain 0–1、pitch ±24。段形 linear、smooth、hold。曲线存在时覆盖静态值。踏板建议 hold。
+- studio.mix(i,{volume:0.8,pan:-0.45,lowDB:1,sidechain:studio.part(0).id,ducking:0.3})。轨道均衡 ±18 dB，母带 lowDB / midDB / highDB ±24、threshold −80–0、ratio 1–40、ceiling −30–0、gainDB −60–24。
+- studio.rig(i,预设号,可选场景拍) 返回可改的独立效果蓝图，studio.room(总线0或1,预设号) 返回混响。presets、rooms 与 catalog 可查。旧工程的 rooms 场景会切换 A，rigCues 会切换轨道蓝图，先检查已有自动化。
+- --irA 文件、--irB 文件加载 12 秒内的 IR。--bank 轨序 显式载入古筝 7 或二胡 8 实录。--zone 轨序 文件 根音 最大力度 添加自定义采样。--audio 轨序 文件 起拍 导入片段。以上操作在脚本之后执行。片段 offset、duration、fadeIn、fadeOut 以秒计。
+- --au-list 和 --instruments 分别列出效果器、音源 ID。可将 ID 赋给轨道 au 或 auInstrument，移除时设为 null。仅加载明确可信的本机插件。工程不打包插件，换机需重新安装相同版本。
+
+## 本机制作台事务
+
+由用户在 Mac 工程菜单主动开启本机控制。以下 JSON 给 `"$BR" live`，不开启时用文件工作。旧操作 status、play、project 只控制演奏台。
+
+1. 读取 {"action":"studioStatus"} 中的 revision 和轨序。读取局部用 {"action":"studioTrack","revision":"…","track":0}，接口不返回录音、IR、采样字节。
+2. 用 {"action":"studioPreview","revision":"…","edits":[{"op":"mix","track":0,"channel":"pan","value":-0.4}]} 查看变化。确认任务授权覆盖改动范围后保持 edits 和 revision 不变，改用 studioApply。遇到冲突先重读，再计算差异。每次最多 512 条修改，批量撤销用新 revision 调用 studioUndo，另有 studioRedo、studioSave、studioPlay（可加 at 拍）和 studioStop。
+3. op 有 mix、clone、add、rename、title、curve、note、erase、rig、room、master、bar。note 传入含 id 的完整音符对象，erase 用 id，curve 传 channel 和 points 数组，每点有 beat、value、shape。其余复杂设置优先离线脚本。接口不接受远程 JavaScript。

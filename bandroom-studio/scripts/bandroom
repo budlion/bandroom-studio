@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+if [ -n "${BANDROOM_BIN:-}" ]; then
+  exec "$BANDROOM_BIN" --cli "$@"
+fi
+if [ -r "$root/scripts/runtime-path" ]; then
+  IFS= read -r bin < "$root/scripts/runtime-path"
+  if [ -x "$bin" ]; then exec "$bin" --cli "$@"; fi
+fi
+for bin in "$root/../AgentRuntime/Bandroom" "$root/../Bandroom.app/Contents/MacOS/Bandroom" "/Applications/Bandroom 3.app/Contents/MacOS/Bandroom" "$HOME/Applications/Bandroom 3.app/Contents/MacOS/Bandroom" "/Applications/Bandroom.app/Contents/MacOS/Bandroom" "$HOME/Applications/Bandroom.app/Contents/MacOS/Bandroom"; do
+  if [ -x "$bin" ]; then exec "$bin" --cli "$@"; fi
+done
+echo '请将 BANDROOM_BIN 指向 Bandroom.app/Contents/MacOS/Bandroom' >&2
+exit 1

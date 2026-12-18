@@ -1,0 +1,25 @@
+Bandroom 3 · 实录采样来源 / Recording credits
+
+古筝 · Guzheng
+Pufermufin, “LOVELY CHINESE GUZHENG PLUCKED.wav”, 2017
+https://freesound.org/people/Pufermufin/sounds/396868/
+CC0 1.0 Universal
+从 Freesound 提供的 MP3 试听版中剪出 16 个单音，降噪、调音、平衡电平并淡出。
+Sixteen individual plucks from the Freesound MP3 preview, edited for
+background noise, tuning, level and release.
+
+二胡 · Erhu
+sfzinstruments, aliexpress-erhu
+https://github.com/sfzinstruments/aliexpress-erhu
+https://github.com/sfzinstruments/aliexpress-erhu/blob/main/LICENSE
+CC0 1.0 Universal
+选取 9 个弓弦单音，经调音、均衡电平与交叉淡化，循环延长持弓段。
+Nine bowed notes, retuned and level-matched. Crossfaded repetitions of
+each note's steady portion extend its sustain.
+
+License / 许可
+https://creativecommons.org/publicdomain/zero/1.0/
+
+两组录音均转换为单声道 44.1 kHz、16 位 PCM。每组只有一层力度，其他音高由最接近的采样移调。
+Both sets are mono 44.1 kHz 16-bit PCM, with a single velocity layer.
+Unrecorded pitches use the nearest root sample at an adjusted playback speed.

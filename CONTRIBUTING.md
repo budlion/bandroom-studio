@@ -1,0 +1,44 @@
+# Contributing to Bandroom Studio
+
+## Reproduce an issue
+
+Tell us which platform, OS version and build you used. Include the smallest set of steps that reproduces the problem, what you expected and what happened. For audio issues, mention the sample rate, affected track and whether you hear the problem during playback, in the exported mix or both.
+
+A short script or a few bars of MIDI often make a useful test case. Project files can embed recordings and samples. Remove private audio and local paths before sharing a project or log.
+
+## Build and test
+
+Use a Mac with full Xcode selected for command-line builds and Python 3 available. Open [Bandroom.xcodeproj](Bandroom.xcodeproj) and choose **Bandroom** for macOS 14+ or **BandroomMobile** for iOS 17+. Both targets share [Sources](Sources) and [Art](Art).
+
+Run the macOS checks from the repository root.
+
+```sh
+./scripts/verify.sh
+```
+
+The script builds the Release app, then exercises its CLI with 96 tracks, concurrent exports, malformed inputs and repeat renders. It also checks simulated audio and MIDI input, score exchange, notation and offline rendering. Build products, settings and exports live in a temporary directory that the script removes on exit.
+
+To match [CI](.github/workflows/ci.yml), install the iOS Simulator platform in Xcode and use the following command.
+
+```sh
+./scripts/verify.sh --with-ios
+```
+
+This adds a Release build for a generic iOS Simulator. Both commands work without a signing identity, microphone or MIDI device. The simulator check compiles the app without launching it.
+
+For a faster feedback cycle, run an individual check.
+
+| Command | Coverage |
+| --- | --- |
+| `./Tests/check-modules.sh` | Synthetic input, MIDI, MusicXML and printable scores |
+| `./Tests/render3.sh` | Offline mixing, sample playback, effects and WAV formats |
+| `./Tests/studio3.sh` | Studio edits, undo, scripting and session recovery on a Mac desktop |
+
+When changing target settings or adding source files, update [project.yml](project.yml) as needed, run `xcodegen generate` and include the regenerated project in the same pull request. Ordinary builds use the checked-in project.
+
+## Open a pull request
+
+- Target `main`. Describe the user-visible change, link any related issue and list the checks you ran.
+- Add a regression test for a bug fix. For UI changes, include a screenshot at the affected window or device size.
+- Keep builds, local sessions and personal Xcode settings out of the patch.
+- Contribute source under the [MIT license](LICENSE). For new samples, artwork or third-party code, include the source, license and required credits alongside the files.

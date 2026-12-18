@@ -1,0 +1,22 @@
+name: Build and test
+
+"on":
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build macOS and iOS Simulator targets and run offline tests
+        run: ./scripts/verify.sh --with-ios

@@ -1,0 +1,172 @@
+#if os(macOS)
+  import Foundation
+  enum Runner3 {
+    static let usage = """
+      studio --from blank|demo|canon|jade|rock|FILE [--js FILE] [--expect SHA256]
+             [--out NEW_DIRECTORY] [--stems all|0,1] [--rate 44100|48000|96000] [--bits 16|24|32]
+             [--irA FILE] [--irB FILE] [--audio TRACK FILE BEAT] [--bank TRACK] [--zone TRACK FILE ROOT VELOCITY]
+             [--only project|audio|score] [--au-list | --instruments]
+      """
+    static func execute(_ args: [String]) throws {
+      var source = "blank"
+      var code: String?
+      var out: String?
+      var digest: String?
+      var stems = ""
+      var rate = 44100
+      var bits = 24
+      var only = ""
+      var assets = [(kind: String, i: Int, path: String, q: Double, root: Int, vel: Int)]()
+      var a = args.makeIterator()
+      func require() throws -> String {
+        guard let v = a.next() else { throw OpusError(usage) }
+        return v
+      }
+      func number() throws -> Int {
+        guard let n = Int(try require()) else { throw OpusError(usage) }
+        return n
+      }
+      while let flag = a.next() {
+        switch flag {
+        case "--from": source = try require()
+        case "--js": code = try require()
+        case "--expect": digest = try require()
+        case "--rate": rate = try number()
+        case "--bits": bits = try number()
+        case "--only": only = try require()
+        case "--out": out = try require()
+        case "--stems": stems = try require()
+        case "--bank": assets.append(("bank", try number(), "", 0, 0, 0))
+        case "--irA", "--irB": assets.append((String(flag.suffix(1)), 0, try require(), 0, 0, 0))
+        case "--zone":
+          assets.append(("zone", try number(), try require(), 0, try number(), try number()))
+        case "--audio":
+          let i = try number()
+          let file = try require()
+          guard let q = Double(try require()), q.isFinite, q >= 0 else { throw Failure.invalid }
+          assets.append(("audio", i, file, q, 0, 0))
+        case "--au-list", "--instruments":
+          try Commands.printJSON(
+            Plugins3.list(instrument: flag == "--instruments").map {
+              ["id": $0.id, "name": $0.name, "maker": $0.maker]
+            })
+          return
+        case "--help":
+          print(usage)
+          return
+        default: throw OpusError(usage)
+        }
+      }
+      guard [44100, 48000, 96000].contains(rate), [16, 24, 32].contains(bits),
+        ["", "project", "audio", "score"].contains(only)
+      else { throw OpusError(usage) }
+      let old: Opus
+      let url = URL(fileURLWithPath: source)
+      let initial: Data?
+      switch source {
+      case "demo":
+        old = try Opus.demo()
+        initial = nil
+      case "blank":
+        old = Opus()
+        initial = nil
+      case "rock", "classical", "canon", "jade", "stars":
+        old = try Opus.from(Commands.project(source)).checked()
+        initial = nil
+      default:
+        let bytes = try Files3.read(url)
+        initial = bytes
+        old = try Opus.open(bytes, ext: url.pathExtension)
+      }
+      let hash = initial.map { Files3.hash($0) } ?? ""
+      guard digest == nil || (!hash.isEmpty && digest == hash) else {
+        throw OpusError("版本冲突，重新读取源文件后再应用")
+      }
+      var s = old
+      if let code { s = try s.scripted(String(decoding: Commands.bytes(code), as: UTF8.self)) }
+      for x in assets {
+        guard s.parts.indices.contains(x.i), x.q <= s.length else { throw Failure.invalid }
+        if x.kind == "bank" {
+          let zones = Library3.zones(s.parts[x.i].instrument)
+          guard !zones.isEmpty else { throw OpusError("请选择古筝或二胡") }
+          s.parts[x.i].zones = zones
+        } else {
+          let path = URL(fileURLWithPath: x.path)
+          try s.loadAudio(
+            Files3.read(path), path.lastPathComponent, kind: x.kind, index: x.i, at: x.q,
+            root: x.root, velocity: x.vel)
+        }
+      }
+      _ = try s.checked()
+      var report: [String: Any] = [
+        "sourceSHA256": hash, "title": s.title, "bars": s.bars.count, "seconds": s.duration,
+        "notes": s.noteCount, "changes": s.differences(old),
+        "tracks": s.parts.enumerated().map { i, p in
+          [
+            "index": i, "id": p.id.uuidString, "name": p.name, "instrument": p.instrument,
+            "zones": p.zones.count, "clips": p.clips.count, "notes": p.notes.count,
+          ] as [String: Any]
+        },
+      ]
+      guard let out else {
+        try Commands.printJSON(report)
+        return
+      }
+      let fm = FileManager.default
+      let dest = URL(fileURLWithPath: out, isDirectory: true)
+      guard !fm.fileExists(atPath: dest.path) else { throw OpusError("输出目录已存在，请指定新目录") }
+      let tmp = dest.deletingLastPathComponent().appendingPathComponent(
+        "Bandroom-Exporting-" + UUID().uuidString)
+      try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
+      defer { try? fm.removeItem(at: tmp) }
+      func save(_ name: String, _ data: Data) throws {
+        try data.write(to: tmp.appendingPathComponent(name), options: .atomic)
+      }
+      try save("project.json", s.data3())
+      if only == "" || only == "score" {
+        for key in ["mid", "musicxml", "staff", "number", "tab"] {
+          let file = ["mid", "musicxml"].contains(key) ? "score." + key : key + ".html"
+          try save(file, Files3.deliver(s, key))
+        }
+      }
+      if only == "" || only == "audio" {
+        func writeWave(_ id: UUID?, _ file: String) throws {
+          let bounce = try Render3.render(s, solo: id)
+          try save(file, bounce.wav(rate: rate, bits: bits))
+          if id == nil {
+            report["LUFS"] = bounce.lufs.isFinite ? bounce.lufs as Any : "silence"
+            report["dBTP"] = bounce.peakDB.isFinite ? bounce.peakDB as Any : "silence"
+          }
+        }
+        try writeWave(nil, "mix.wav")
+        if !stems.isEmpty {
+          let choices =
+            stems == "all" ? s.parts.indices.map { String($0) } : stems.components(separatedBy: ",")
+          for key in Set(choices) {
+            guard let i = Int(key), s.parts.indices.contains(i) else { throw OpusError("分轨索引无效") }
+            try writeWave(s.parts[i].id, String(format: "stem-%02d.wav", i))
+          }
+        }
+      }
+      if initial != nil, try Files3.hash(Files3.read(url)) != hash {
+        throw OpusError("渲染时源文件已改变，取消提交")
+      }
+      try save(
+        "report.json",
+        JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]))
+      try fm.moveItem(at: tmp, to: dest)
+      try Commands.printJSON(report)
+    }
+    static func main(_ args: [String]) throws {
+      // Audio Unit instantiation can ask for callbacks on the main run loop.
+      final class ResultBox: @unchecked Sendable { var result: Result<Void, Error>? }
+      let box = ResultBox()
+      DispatchQueue.global(qos: .userInitiated).async {
+        let outcome = Result { try execute(args) }
+        DispatchQueue.main.async { box.result = outcome }
+      }
+      while box.result == nil { RunLoop.current.run(until: Date().addingTimeInterval(0.005)) }
+      try box.result?.get()
+    }
+  }
+#endif

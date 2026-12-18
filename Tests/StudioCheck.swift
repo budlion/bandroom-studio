@@ -1,0 +1,156 @@
+import AVFoundation
+import SwiftUI
+
+@main struct StudioCheck {
+  @MainActor static func main() throws {
+    func check(_ value: Bool, _ name: String) throws {
+      if !value { throw OpusError("FAILED " + name) }
+      print("PASS", name)
+    }
+    _ = NSApplication.shared
+    let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    let folder = root.appendingPathComponent("test-" + UUID().uuidString)
+    let store = Vault3(folder)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let s = Studio(restore: false)
+    let d = Desk3(vault: nil)
+    s.desk = d
+    if CommandLine.arguments.contains("--serve") {
+      guard let socketDir = ProcessInfo.processInfo.environment["BANDROOM_SOCKET_DIR"] else {
+        throw Failure.invalid
+      }
+      try LiveControl.shared.start(s)
+      defer { LiveControl.shared.stop() }
+      let deadline = Date().addingTimeInterval(30)
+      while Date() < deadline && !FileManager.default.fileExists(atPath: socketDir + "/stop") {
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+      }
+      return
+    }
+    try check(
+      d.score.noteCount == 1249 && d.score.parts.count == 13 && d.score.parts[0].zones.count == 16
+        && !d.score.impulses[1].isEmpty, "demo media")
+    var project = Opus()
+    project.bars = [
+      Bar3(n: 3, d: 4, bpm: 20, endBPM: 320), Bar3(n: 6, d: 8, bpm: 320, endBPM: 20),
+      Bar3(n: 7, d: 8, bpm: 101, endBPM: 101),
+    ]
+    let clock = project.clock
+    for i in 0...10000 {
+      let q = clock.length * Double(i) / 10000
+      guard abs(clock.beat(clock.seconds(q)) - q) < 1e-8 else { throw Failure.invalid }
+    }
+    try check(
+      clock.length == 9.5,
+      "10001 beat/second round trips with accelerando, rallentando and 3 meters")
+    let old = try Song.read(Data(contentsOf: root.appendingPathComponent("Yanyu.json")))
+    let converted = try Opus.from(old).checked()
+    try check(converted.noteCount == 1249 && !converted.rooms.isEmpty, "legacy hall cues and notes")
+    let cloned = try project.scripted(
+      """
+      const a=studio.add("吉他","Lead")
+      studio.note(a,[60,64,67],0,1/3,87,"vibrato")
+      const b=studio.clone(a,"Rhythm")
+      studio.mix(a,{pan:-0.7});studio.mix(b,{pan:0.7})
+      studio.rig(a,1);studio.rig(b,2)
+      studio.curve(b,"expression",[[0,0.4],[2,1]],"smooth")
+      """)
+    try check(
+      cloned.parts[1].rig != cloned.parts[2].rig && cloned.noteCount == 6
+        && cloned.parts[1].id != cloned.parts[2].id, "JS guitar independence")
+    try check(abs(cloned.parts[2].value("expression", at: 1) - 0.7) < 0.0001, "automation midpoint")
+    try store.store(project)
+    try store.store(cloned)
+    try store.store(cloned, version: true)
+    try check(
+      store.load()?.0 == cloned && store.versions().count == 2, "atomic save + named version")
+    try Data("bad".utf8).write(to: store.current)
+    try check(store.load()?.0 == project, "corrupt session recovery")
+    let status = try d.remote(["action": "studioStatus"])
+    let edit: [String: Any] = ["op": "mix", "track": 0, "channel": "volume", "value": 0.35]
+    var msg: [String: Any] = [
+      "action": "studioPreview", "revision": status["revision"]!, "edits": [edit],
+    ]
+    let vol = d.part.volume
+    _ = try d.remote(msg)
+    try check(d.part.volume == vol, "preview leaves project unchanged")
+    msg["action"] = "studioApply"
+    _ = try d.remote(msg)
+    try check(d.part.volume == 0.35, "commit patch")
+    var rejected = false
+    do { _ = try d.remote(msg) } catch { rejected = true }
+    try check(rejected, "stale revision refused")
+    d.history(false)
+    try check(d.part.volume == vol, "batch undo")
+    d.history(true)
+    try check(d.part.volume == 0.35, "batch redo")
+    d.history(false)
+    var bad = cloned
+    bad.parts[2].volume = 2.5
+    d.install(bad)
+    try check(!d.error.isEmpty && d.part.volume == vol, "invalid changes are atomic")
+    d.error = ""
+    if CommandLine.arguments.contains("--silent-probe") {
+      var blank = Opus()
+      blank.bars = [Bar3()]
+      d.install(blank)
+      let start = Date()
+      d.bounce("play")
+      var advanced = false
+      while Date().timeIntervalSince(start) < 5 {
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        if d.at > 0.25 {
+          advanced = true
+          break
+        }
+        if d.progress == nil && !d.playing { break }
+      }
+      print("SILENT DEVICE PROBE", advanced, d.at, d.hint, d.error)
+      d.stop()
+    }
+    if CommandLine.arguments.contains("--preview") {
+      func capture(_ file: String, _ width: Double = 1410, _ height: Double = 975) throws {
+        let size = NSSize(width: width, height: height)
+        let view = NSHostingView(
+          rootView: StudioView3(s: s, d: d).frame(width: width, height: height)
+            .preferredColorScheme(.dark))
+        let win = NSWindow(
+          contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless],
+          backing: .buffered, defer: false)
+        win.contentView = view
+        view.layoutSubtreeIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.48))
+        let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        try bitmap.representation(using: .png, properties: [:])!.write(
+          to: root.appendingPathComponent(file + ".png"))
+      }
+      d.seek(93)
+      for (i, name) in [
+        "Notes", "Automation", "Mixer", "Tempo", "Wave", "Tones", "Space", "Master",
+      ].enumerated() {
+        if i == 4 {
+          var copy = d.score
+          try copy.loadAudio(
+            Data(contentsOf: root.appendingPathComponent("Zheng57.wav")), "古筝", kind: "clip",
+            index: 0, at: 93)
+          d.install(copy)
+        }
+        if i == 1 {
+          d.change { p in
+            for (q, v) in [
+              (0.0, 0.52), (30, 0.74), (65, 0.57), (92, 0.71), (148, 0.48), (191, 0.79),
+              (225, 0.42),
+            ] { p.point("volume", Knot3(beat: q, value: v, shape: "smooth")) }
+          }
+        }
+        d.tab = i
+        try capture(name)
+        if i == 4 || i == 1 { d.history(false) }
+      }
+      d.tab = 0
+      try capture("Compact", 390, 825)
+      print("PASS snapshots")
+    }
+  }
+}

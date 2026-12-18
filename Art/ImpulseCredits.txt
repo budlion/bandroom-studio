@@ -1,0 +1,26 @@
+Detmold Konzerthaus · 德特莫尔德音乐厅
+SpaceIR.wav
+
+原始测量与署名
+S. V. Amengual Garí, B. Sahin, D. Eddy, M. Kob (2020)
+Open Database of Spatial Room Impulse Responses at Detmold University of Music
+149th AES Convention
+https://doi.org/10.5281/zenodo.4007388
+
+音频许可
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+测量及改编说明
+德特莫尔德音乐学院音乐厅，Set A，声源 S1，观众席接收点 R2，RevC4。
+测量时厅内电子声学增强系统开启。此文件体现该设置下的真实房间响应。
+Afterglow 项目选取开放式阵列的第 4、3 号麦克风分别作为左右声道，
+从直达声到达前 5 毫秒处截取，结尾淡出 0.5 秒，并按峰值归一化。
+Bandroom 将这一立体声版本改名为 SpaceIR.wav，未再次改动采样数据。
+
+Stereo adaptation by Leonxlnx / Afterglow
+https://github.com/Leonxlnx/afterglow/tree/main/music/ir
+https://github.com/Leonxlnx/afterglow/blob/main/docs/CREDITS.md
+detmold_konzerthaus_revc4_r2_stereo.wav
+48 kHz · stereo · Float32 · 288240 frames · 6.005 s
+SHA-256 4f9d31fc3f4f7fd8b9c47e639403d9f39a97931c558ed6528aa8f8897df52362

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Bandroom 编曲工作台"
+  short_description: "创作摇滚与古典配器、编排效果器蓝图、控制播放并导出音频"
+  default_prompt: "用 $bandroom-studio 写一段钢琴与电吉他轮奏的作品，导出试听和可编辑工程。"

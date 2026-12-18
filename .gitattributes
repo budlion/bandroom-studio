@@ -1,0 +1,13 @@
+* text=auto
+*.sh text eol=lf
+*.swift text eol=lf
+*.js text eol=lf
+*.pdf binary
+*.png binary
+*.jpeg binary
+*.dat binary
+*.wav binary
+*.mp3 binary
+*.mid binary
+Art/notation.js linguist-vendored
+Art/syntax.js linguist-vendored

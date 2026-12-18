@@ -1,0 +1,547 @@
+import SwiftUI
+
+let shapes = [
+  "C": "x32010", "D": "xx0232", "E": "022100", "F": "133211", "G": "320003", "A": "x02220",
+  "B": "x24442", "Am": "x02210", "Bm": "x24432", "Dm": "xx0231", "Em": "022000", "C7": "x32310",
+  "G7": "320001", "A7": "x02020", "D7": "xx0212", "E7": "020100",
+]
+struct Instrument: View {
+  @ObservedObject var s: Studio
+  @Binding var computerOctave: Int
+  var t: Int { s.track }
+  var classical: Bool { s.song.genre == .classical }
+  var electric: Bool { t == 1 && (s.song.rig.source == .electric || s.song.rig.source == .muted) }
+  var pluck: Bool { s.strings && [6, 7].contains(t) }
+  var notes: [Int] {
+    let a = [21, 24, 36, 48, 60, 61][clip(s.oct, 0, 5)]
+    if t == 0 { return Array(a..<a + 48) }
+    return (low[t]...high[t]).filter {
+      !pluck || (t == 6 ? !black($0) : [2, 4, 6, 9, 11].contains($0 % 12))
+    }
+  }
+  var body: some View {
+    GeometryReader { g in
+      let wide = g.size.width > 770 && g.size.height >= 286
+      let w = g.size.width - (wide ? 198 : 0)
+      let split = t == 0 && (s.split ?? (w < 750))
+      VStack(alignment: .leading, spacing: 6) {
+        toolbar(split).strip()
+        HStack(spacing: 8) {
+          GeometryReader { box in
+            let h = box.size.height
+            if t == 3 {
+              drum(w, h)
+            } else if t == 1 || t == 2 {
+              neck(w, h)
+            } else if t == 4 {
+              voice
+            } else {
+              keyboard(w, h, split)
+            }
+          }.frame(width: w).background(.black).clipShape(RoundedRectangle(cornerRadius: 8))
+          if wide { Dials(s: s).frame(width: 190) }
+        }
+        if g.size.height > 243 && t != 4 {
+          Text(t == 3 ? s.l("鼓组 · A S D F G H J K Q W E", "Kit · A S D F G H J K Q W E") : keyHint)
+            .font(.caption2).foregroundStyle(.secondary).lineLimit(1).fixedSize().strip()
+        }
+      }
+    }.padding(8).background(
+      rgb(classical ? 0x0d1713 : 0x171211), in: RoundedRectangle(cornerRadius: 10))
+  }
+  var keyHint: String {
+    s.l(
+      "白键 A–K / Q–I  ·  黑键 C V B N M / 2 3 5 6 7  ·  Shift 升半音  ·  Z / X 换八度",
+      "White A–K / Q–I   ·   Black C V B N M / 2 3 5 6 7   ·   Shift for sharps   ·   Z / X octave")
+  }
+  var keyControls: some View {
+    let mapping = PerformanceKeys(track: t)
+    return HStack(spacing: 4) {
+      Image(systemName: "keyboard").foregroundStyle(.secondary)
+      pad("", "minus", false, 24) { computerOctave -= 1 }.disabled(computerOctave <= mapping.lower)
+      Text(pitch(computerOctave * 12)).monospacedDigit().font(.caption.bold()).frame(minWidth: 24)
+      pad("", "plus", false, 24) { computerOctave += 1 }.disabled(computerOctave >= mapping.upper)
+    }.help(keyHint)
+  }
+  var pianoSelector: some View {
+    Menu {
+      ForEach(PianoVoice.allCases, id: \.rawValue) { preset in
+        Button {
+          if preset != s.song.piano {
+            s.releaseAll()
+            s.snapshot()
+            s.song.piano = preset
+          }
+        } label: {
+          if s.song.piano == preset {
+            Label(preset.title(s.enMode), systemImage: "checkmark")
+          } else {
+            Text(preset.title(s.enMode))
+          }
+        }
+      }
+    } label: {
+      face(s.song.piano.title(s.enMode), "pianokeys", true, 28)
+    }.fixedSize().help(s.l("切换钢琴音色", "Choose piano sound"))
+  }
+  private func movePiano(_ direction: Int) {
+    s.oct = clip(s.oct + direction, 0, 5)
+    computerOctave = PerformanceKeys(track: 0).suggested(s.oct)
+  }
+  func toolbar(_ split: Bool) -> some View {
+    HStack(spacing: 7) {
+      if t == 1 {
+        pad(s.l("效果器", "Pedals"), "switch.2", s.showBoard, 27) { s.showBoard.toggle() }
+      }
+      if t == 0 {
+        pianoSelector
+      } else {
+        Text(
+          ([
+            1: s.song.rig.source.title(s.enMode).uppercased(), 2: "ELECTRIC BASS", 3: "STUDIO KIT",
+            6: "CONCERT HARP",
+          ][t] ?? en[t].uppercased())
+        )
+        .tracking(1.3).font(
+          .system(size: 15, weight: .black, design: classical ? .serif : .default)
+        ).foregroundStyle(gold)
+      }
+      if t == 0 {
+        pad("", "minus", false, 25) { movePiano(-1) }.disabled(s.oct == 0)
+        Text(pitch(notes.first!) + " – " + pitch(notes.last!)).font(.caption)
+        pad("", "plus", false, 25) { movePiano(1) }.disabled(s.oct == 5)
+        pad(split ? s.l("单排", "Single") : s.l("双排", "Double"), "", false, 25) { s.split = !split }
+          .contextMenu { Button("Auto") { s.split = nil } }
+      }
+      if [6, 7].contains(t) {
+        pad(pluck ? s.l("键盘", "Keys") : s.l("弦列", "Strings"), "", false, 25) { s.strings.toggle() }
+      }
+      if t == 1 {
+        pad(s.strum ? s.l("指板", "Frets") : s.l("扫弦", "Strum"), "", s.strum, 25) { s.strum.toggle() }
+      }
+      if t == 1 && s.strum {
+        Menu {
+          ForEach(shapes.keys.sorted(), id: \.self) { name in
+            Button(name) { s.shape = shapes[name]!.reversed().map { Int(String($0)) ?? -1 } }
+          }
+        } label: {
+          face(s.l("和弦", "Chord"), "chevron.down", false, 25)
+        }.fixedSize()
+        ForEach(0..<6, id: \.self) { i in
+          Menu {
+            ForEach(-1...24, id: \.self) { j in Button(j < 0 ? "×" : "\(j)") { s.shape[i] = j } }
+          } label: {
+            Text(s.shape[i] < 0 ? "×" : "\(s.shape[i])").foregroundStyle(gold)
+          }.fixedSize()
+        }
+      }
+      if t == 1 || t == 2 {
+        Menu {
+          ForEach(1...24, id: \.self) { i in Button("\(i)") { s.fret = i - 1 } }
+        } label: {
+          face(s.l("起始品 ", "Fret ") + "\(s.fret+1)", "", false, 25)
+        }.fixedSize()
+      } else if t != 3 && t != 4 {
+        pad("", "magnifyingglass", s.magnify, 25) { s.magnify.toggle() }
+        pad(s.l("延音", "Hold"), "", s.sustain, 25) { s.sustain.toggle() }
+      }
+      if t != 3 && t != 4 { keyControls }
+      if t != 4 {
+        Text(s.l("力度", "Velocity")).font(.caption)
+        Fader(
+          value: Binding(
+            get: { Double(s.velocity) / 127 }, set: { s.velocity = max(1, Int($0 * 127)) })
+        ).frame(width: 92)
+        Text("\(s.velocity)").monospacedDigit().foregroundStyle(gold)
+      }
+      pad("", "slider.horizontal.3", false, 25) { s.sheet = "tone" }
+    }
+  }
+  func keyboard(_ w: CGFloat, _ h: CGFloat, _ split: Bool) -> some View {
+    let top = h * (t == 0 ? 0.24 : pluck ? 0.46 : 0.41)
+    let height = h - top
+    let count = max(1, pluck ? notes.count : notes.filter { !black($0) }.count / (split ? 2 : 1))
+    let width = max(w, CGFloat(count) * (s.magnify ? 51 : pluck ? 15 : 23))
+    let zones =
+      pluck
+      ? notes.enumerated().map {
+        Zone(
+          rect: CGRect(
+            x: Double($0.offset) * width / Double(count), y: 0, width: width / Double(count),
+            height: height), n: $0.element)
+      } : keys(notes, width, height, split)
+    return ScrollViewReader { proxy in
+      ScrollView(.horizontal, showsIndicators: false) {
+        VStack(spacing: 0) {
+          if [0, 5, 6, 7, 9].contains(t) {
+            artwork(String(t)).resizable().frame(width: width, height: top)
+          } else {
+            ZStack {
+              gradient([0x0e0c0a, 0x473322, 0x15100d])
+              HStack {
+                ForEach(0..<65, id: \.self) { i in
+                  Capsule().fill(gold.opacity(0.22)).frame(
+                    width: 2, height: top * (0.2 + 0.65 * abs(sin(Double(i) * 0.36))))
+                }
+              }
+              Text(en[t].uppercased() + "   ·   " + pitch(low[t]) + " – " + pitch(high[t])).font(
+                .headline
+              ).tracking(3).shadow(radius: 3)
+            }.frame(width: width, height: top).clipped()
+          }
+          Canvas { c, size in
+            for z in zones {
+              let r = z.rect
+              let n = z.n
+              let on = s.held.values.contains { $0.n == n }
+              if pluck {
+                c.fill(Path(r), with: .color(rgb(on ? 0x96541d : 0x34190c)))
+                c.fill(
+                  Path(CGRect(x: r.midX, y: 0, width: 1.6, height: height - 23)),
+                  with: .color(n % 12 == 0 ? .red : trackColor(0)))
+              } else {
+                let dark = black(n)
+                let box = Path(roundedRect: r.insetBy(dx: 0.6, dy: 1), cornerRadius: 3)
+                let colors =
+                  on
+                  ? [0xffb54a, 0xffda91]
+                  : dark
+                    ? [0x111111, 0x363636, 0x181818, 0x050505]
+                    : [0x9c9c9c, 0xf5f5f5, 0xffffff, 0xdfdfdf]
+                c.fill(
+                  box,
+                  with: .linearGradient(
+                    Gradient(colors: colors.map(rgb)), startPoint: r.origin,
+                    endPoint: CGPoint(x: r.minX, y: r.maxY)))
+                if dark {
+                  c.stroke(box, with: .color(.black), lineWidth: 1.5)
+                  continue
+                }
+              }
+              c.draw(
+                Text(pitch(n)).font(.system(size: min(11, r.width * 0.36), weight: .semibold))
+                  .foregroundColor(pluck ? .white : .black.opacity(0.7)),
+                at: CGPoint(x: r.midX, y: r.maxY - 14))
+            }
+          }.frame(width: width, height: height)
+            .overlay {
+              if width > w {
+                ForEach(zones, id: \.n) { z in
+                  Color.clear.frame(width: 1, height: 1).position(x: z.rect.midX, y: height / 2).id(
+                    z.n)
+                }
+                .allowsHitTesting(false)
+              }
+            }.overlay(PlaySurface(s: s, zones: zones))
+        }
+      }.scrollDisabled(width <= w)
+        .onChange(of: computerOctave) { _, octave in
+          if width > w {
+            let target = clip(octave * 12 + 10, low[t], high[t])
+            if let near = zones.min(by: { abs($0.n - target) < abs($1.n - target) }) {
+              proxy.scrollTo(near.n, anchor: .center)
+            }
+          }
+        }
+    }
+  }
+  func drum(_ w: CGFloat, _ h: CGFloat) -> some View {
+    let a = min(w, h * 2)
+    let b = a / 2
+    let zones = kit.map { v in
+      Zone(
+        rect: CGRect(
+          x: (v[1] - v[3] / 2) * a, y: (v[2] - v[4] / 2) * b, width: v[3] * a, height: v[4] * b),
+        n: Int(v[0]))
+    }
+    return artwork("3").resizable().frame(width: a, height: b).overlay {
+      Canvas { c, _ in
+        for z in zones where s.held.values.contains(where: { $0.n == z.n }) {
+          c.stroke(Path(ellipseIn: z.rect), with: .color(gold), lineWidth: 3)
+        }
+      }
+    }.overlay(PlaySurface(s: s, zones: zones)).frame(width: w, height: h)
+  }
+  func neck(_ w: CGFloat, _ h: CGFloat) -> some View {
+    let strings = t == 1 ? [64, 59, 55, 50, 45, 40] : [43, 38, 33, 28]
+    let top = h * 0.34
+    let row = (h - top) / Double(strings.count)
+    let cols = min(24 - s.fret, 12, max(1, Int((w - 46) / 48)))
+    let cw = (w - 46) / Double(cols)
+    var zones = [Zone]()
+    for (i, n) in strings.enumerated() {
+      let f = t == 1 && s.strum ? s.shape[i] : 0
+      let a = top / Double(strings.count)
+      zones.append(
+        Zone(
+          rect: CGRect(x: 0, y: Double(i) * a, width: w, height: a), n: f < 0 ? -1 : n + f,
+          string: i + 1, fret: f))
+      for j in 0...cols {
+        let fret = j == 0 ? 0 : j + s.fret
+        zones.append(
+          Zone(
+            rect: CGRect(
+              x: j == 0 ? 0 : 46 + Double(j - 1) * cw, y: top + Double(i) * row,
+              width: j == 0 ? 46 : cw, height: row), n: n + fret, string: i + 1, fret: fret))
+      }
+    }
+    return VStack(spacing: 0) {
+      if electric {
+        ElectricBody().frame(width: w, height: top)
+      } else {
+        artwork(String(t)).resizable().frame(width: w, height: top)
+      }
+      Rosewood().frame(width: w, height: h - top)
+    }.frame(width: w, height: h).overlay {
+      Canvas { c, _ in
+        for z in zones where z.rect.minY >= top {
+          let r = z.rect
+          let fret = z.fret ?? 0
+          let line = max(0.65, CGFloat(z.string ?? 1) * 0.37)
+          let wire = CGRect(x: r.minX, y: r.midY - line / 2, width: r.width, height: line)
+          if fret == 0 {
+            c.fill(Path(r), with: .color(.black.opacity(0.62)))
+          }
+          let metal = CGRect(
+            x: r.minX - 1, y: r.minY, width: fret == s.fret + 1 ? 3.5 : 2.2, height: r.height)
+          c.fill(
+            Path(metal),
+            with: .linearGradient(
+              Gradient(colors: [rgb(0x69574a), rgb(0xf9eacf), rgb(0x544a46)]),
+              startPoint: metal.origin, endPoint: CGPoint(x: metal.maxX, y: metal.minY)))
+          if z.string == strings.count / 2 && [3, 5, 7, 9, 12, 15, 17, 19, 21, 24].contains(fret) {
+            let positions =
+              fret % 12 == 0 ? [r.minX + r.width * 0.36, r.minX + r.width * 0.64] : [r.midX]
+            for x in positions {
+              c.fill(
+                Path(ellipseIn: CGRect(x: x - 3.2, y: r.maxY - 3.2, width: 6.4, height: 6.4)),
+                with: .color(rgb(0xe4d7bd).opacity(0.84)))
+            }
+          }
+          c.fill(Path(wire.offsetBy(dx: 0, dy: 1.25)), with: .color(.black.opacity(0.6)))
+          c.fill(Path(wire), with: .color(rgb(0xd4cabe)))
+          c.fill(
+            Path(CGRect(x: r.minX, y: wire.minY, width: r.width, height: 0.65)),
+            with: .color(.white.opacity(0.8)))
+          if fret == 0 || z.string == 1 {
+            let tag = CGRect(x: r.midX - 13, y: r.midY - 6.5, width: 26, height: 13)
+            c.fill(Path(roundedRect: tag, cornerRadius: 3), with: .color(.black.opacity(0.82)))
+            c.draw(
+              Text(fret == 0 ? pitch(z.n) : String(fret)).font(
+                .system(size: 10, weight: .bold, design: .serif)
+              ).foregroundColor(rgb(0xffefd7)), at: CGPoint(x: r.midX, y: r.midY))
+          }
+          if s.held.values.contains(where: { $0.n == z.n && $0.string == z.string }) {
+            c.fill(
+              Path(ellipseIn: CGRect(x: r.midX - 10, y: r.midY - 10, width: 20, height: 20)),
+              with: .color(gold))
+          }
+        }
+      }
+    }.overlay(PlaySurface(s: s, zones: zones))
+  }
+  var voice: some View {
+    VStack(spacing: 18) {
+      Image(systemName: "mic.fill").font(.largeTitle).foregroundStyle(.red)
+      Text(s.l("从所选小节录入，完成后替换原人声", "Record from selected bar and replace voice"))
+      if !s.mic.isEmpty {
+        Canvas { c, size in
+          for i in 0..<Int(size.width) {
+            let amp =
+              abs(CGFloat(s.mic[Int(Double(i) / size.width * Double(s.mic.count))])) * size.height
+            c.fill(
+              Path(CGRect(x: CGFloat(i), y: size.height / 2 - amp, width: 1, height: 2 * amp + 1)),
+              with: .color(trackColor(4)))
+          }
+        }.frame(height: 65)
+      }
+      pad(s.rec ? s.l("停止", "Stop") : s.l("录制人声", "Record voice"), "record.circle", true) {
+        s.voiceRecord()
+      }
+    }.frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+}
+struct Dials: View {
+  @ObservedObject var s: Studio
+  @State var base: Double?
+  var body: some View {
+    VStack(spacing: 12) {
+      HStack {
+        Text(s.name(s.track)).foregroundStyle(gold)
+        Spacer()
+        pad("", "arrow.counterclockwise", false, 26) {
+          s.snapshot()
+          s.song.tones[s.track] = standard
+        }
+      }.padding(.horizontal)
+      ForEach(0..<2, id: \.self) { r in
+        HStack(spacing: 24) {
+          dial(r * 2)
+          dial(r * 2 + 1)
+        }
+      }
+    }.frame(maxWidth: .infinity, maxHeight: .infinity).background(
+      gradient(
+        s.song.genre == .classical
+          ? [0x2a473a, 0x172a20, 0x12221c] : [0x49251d, 0x211a18, 0x2d1c19]),
+      in: RoundedRectangle(cornerRadius: 9))
+  }
+  func dial(_ i: Int) -> some View {
+    let x = (s.song.tones[s.track] ?? standard)[i]
+    return VStack(spacing: 3) {
+      Text((s.enMode ? ["Gain", "Bright", "Decay", "Space"] : ["音量", "亮度", "衰减", "空间"])[i])
+        .foregroundStyle(.secondary)
+      ZStack {
+        Circle().fill(.black)
+        Circle().trim(from: 0, to: x * 0.75).stroke(gold, lineWidth: 2).rotationEffect(
+          .degrees(135)
+        ).padding(3)
+        Circle().fill(gradient([0x656565, 0x171717])).padding(6)
+        Capsule().fill(.white).frame(width: 2, height: 13).offset(y: -13).rotationEffect(
+          .degrees(270 * x - 135))
+      }.frame(width: 54, height: 54).gesture(
+        DragGesture(minimumDistance: 0).onChanged { v in
+          if base == nil {
+            s.snapshot()
+            base = x
+          }
+          var a = s.song.tones[s.track] ?? standard
+          a[i] = clip((base ?? x) - v.translation.height / 145, 0, 1)
+          s.song.tones[s.track] = a
+        }.onEnded { _ in base = nil })
+      Text("\(Int((x*100).rounded()))").monospacedDigit()
+    }.font(.caption)
+  }
+}
+
+/// Reproducible, shallow grain avoids redrawing random wood texture while playing.
+private struct Rosewood: View {
+  var body: some View {
+    Canvas { c, box in
+      let w = box.width
+      let h = box.height
+      for i in 0..<Int(max(0, h)) {
+        let y = Double(i)
+        var grain = Path()
+        grain.move(to: CGPoint(x: 0, y: y))
+        grain.addCurve(
+          to: CGPoint(x: w, y: y), control1: CGPoint(x: 0.31 * w, y: y + sin(y * 0.24) * 4),
+          control2: CGPoint(x: 0.65 * w, y: y + cos(y * 0.11) * 2))
+        c.stroke(
+          grain,
+          with: .color(
+            (i % 3 == 0 ? Color.white : Color.black).opacity(0.05 + 0.04 * sin(y * 46.13))),
+          lineWidth: 0.8)
+      }
+    }.background(gradient([0x1f110c, 0x553020, 0x60341e, 0x3b2016, 0x21140f]))
+  }
+}
+
+/// Two humbuckers, a cream pickguard, a stop bar and six individual saddles.
+/// String centers match the strum hit zones above the fretboard.
+private struct ElectricBody: View {
+  var body: some View {
+    Canvas { c, size in
+      let w = size.width
+      let h = size.height
+      guard h > 0 && w > 0 else { return }
+      let chrome = [0x382e27, 0xe2d9c4, 0x706963, 0xf8f4e6, 0x9c998a, 0x302824]
+      let black = [0x292423, 0x090909, 0x302e29, 0x16120f]
+      func plate(_ r: CGRect, _ colors: [Int], _ radius: CGFloat = 2) {
+        let box = Path(roundedRect: r, cornerRadius: radius)
+        c.fill(
+          box,
+          with: .linearGradient(
+            Gradient(colors: colors.map(rgb)), startPoint: r.origin,
+            endPoint: CGPoint(x: r.maxX, y: r.minY)))
+        c.stroke(box, with: .color(.black.opacity(0.8)), lineWidth: 0.7)
+      }
+      func screw(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) {
+        let a = CGPoint(x: x - r, y: y - r)
+        let b = CGPoint(x: x + r, y: y + r)
+        let disk = Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))
+        c.fill(
+          disk, with: .linearGradient(Gradient(colors: chrome.map(rgb)), startPoint: a, endPoint: b)
+        )
+        c.stroke(disk, with: .color(.black.opacity(0.9)), lineWidth: 0.6)
+        var slot = Path()
+        slot.move(to: CGPoint(x: x - r * 0.68, y: y + r * 0.36))
+        slot.addLine(to: CGPoint(x: x + r * 0.68, y: y - r * 0.36))
+        c.stroke(slot, with: .color(.black.opacity(0.76)), lineWidth: 0.75)
+      }
+      // The maple top fades to dark lacquer at the waist.
+      let body = Path(CGRect(origin: .zero, size: size))
+      c.fill(
+        body,
+        with: .radialGradient(
+          Gradient(colors: [
+            rgb(0xcc6c25), rgb(0x9f391a), rgb(0x621711), rgb(0x2b0e0b), rgb(0x110c0b),
+          ]), center: CGPoint(x: w * 0.67, y: h * 0.32), startRadius: w * 0.03, endRadius: w * 0.43)
+      )
+      for i in 0..<100 {
+        let x = w * Double(i) / 100
+        var line = Path()
+        line.move(to: CGPoint(x: x, y: 0))
+        line.addCurve(
+          to: CGPoint(x: x + 3, y: h), control1: CGPoint(x: x + sin(x) * 7, y: h / 3),
+          control2: CGPoint(x: x - 4, y: h * 0.70))
+        c.stroke(line, with: .color(.black.opacity(0.03)), lineWidth: Double(i % 5) + 0.5)
+      }
+      var guardPlate = Path()
+      guardPlate.move(to: CGPoint(x: 0.32 * w, y: 0))
+      guardPlate.addLine(to: CGPoint(x: 0.74 * w, y: 0))
+      guardPlate.addCurve(
+        to: CGPoint(x: 0.80 * w, y: h), control1: CGPoint(x: w * 0.78, y: h * 0.18),
+        control2: CGPoint(x: w * 0.74, y: h * 0.73))
+      guardPlate.addLine(to: CGPoint(x: w * 0.32, y: h))
+      guardPlate.closeSubpath()
+      c.fill(
+        guardPlate,
+        with: .linearGradient(
+          Gradient(colors: [rgb(0xd7bd87), rgb(0xf6e5c8), rgb(0xe9d3aa), rgb(0xb99b74)]),
+          startPoint: CGPoint(x: 0, y: 0), endPoint: CGPoint(x: 0, y: h)))
+      c.stroke(guardPlate, with: .color(.black.opacity(0.9)), lineWidth: 2)
+      let neck = CGRect(x: 0, y: 0, width: w * 0.40, height: h)
+      c.fill(
+        Path(neck),
+        with: .linearGradient(
+          Gradient(colors: [rgb(0x28140f), rgb(0x5a3020), rgb(0x26110e)]), startPoint: .zero,
+          endPoint: CGPoint(x: 0, y: h)))
+      for i in 0..<8 {
+        let x = w * (0.40 - 0.044 * Double(i) - Double(i * i) * 0.0012)
+        plate(CGRect(x: x - 1.3, y: 0, width: 3, height: h), chrome, 0)
+        if [1, 3, 5].contains(i) {
+          let inlay = CGRect(x: x - 0.035 * w, y: h * 0.24, width: w * 0.019, height: h * 0.52)
+          plate(inlay, [0xafa189, 0xe6d9b7, 0xc8bca2], 1.3)
+        }
+      }
+      let step = h / 6
+      let r = min(4.5, max(1.55, step * 0.245))
+      for center in [0.474 * w, 0.687 * w] {
+        let a = min(w * 0.11, max(step * 3.9, w * 0.077))
+        plate(CGRect(x: center - a * 0.5, y: -4, width: a, height: h + 8), black, 3)
+        for pole in [center - a * 0.208, center + a * 0.208] {
+          plate(
+            CGRect(x: pole - a * 0.198, y: -4, width: a * 0.396, height: h + 8),
+            [0x36312f, 0x131110, 0x201f1b, 0x070706])
+          for j in 0..<6 { screw(pole, step * (Double(j) + 0.5), r) }
+        }
+      }
+      plate(CGRect(x: w * 0.809, y: -4, width: w * 0.043, height: h + 8), chrome)
+      plate(CGRect(x: w * 0.901, y: -5, width: w * 0.035, height: h + 10), chrome)
+      for i in 0..<6 {
+        let y = (Double(i) + 0.5) * step
+        let x = w * (0.82 + 0.003 * Double(i % 3))
+        plate(CGRect(x: x, y: y - step * 0.42, width: w * 0.018, height: step * 0.84), chrome, 1)
+        let weight = min(step * 0.26, 0.8 + Double(i) * 0.38)
+        let line = CGRect(x: 0, y: y - weight * 0.5, width: w * 0.916, height: weight)
+        c.fill(Path(line.offsetBy(dx: 0, dy: 1.4)), with: .color(.black.opacity(0.63)))
+        c.fill(Path(line), with: .color(rgb(0xaaa79d)))
+        c.fill(
+          Path(CGRect(x: 0, y: line.minY, width: line.width, height: 0.65)),
+          with: .color(.white.opacity(0.96)))
+        screw(w * 0.916, y, r)
+      }
+    }
+  }
+}

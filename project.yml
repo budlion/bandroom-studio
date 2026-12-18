@@ -1,0 +1,29 @@
+name: Bandroom
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_KEY_NSMicrophoneUsageDescription: "录制乐器和人声到当前作品，按需启用输入监听"
+    MARKETING_VERSION: "3.0"
+    CURRENT_PROJECT_VERSION: 3
+targets:
+  Bandroom:
+    type: application
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources: [Sources, Art, Icons.xcassets]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: studio.rebuilt.bandroom3
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  BandroomMobile:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [Sources, Art, Icons.xcassets]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: studio.rebuilt.bandroom3.mobile
+      TARGETED_DEVICE_FAMILY: "1,2"
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES

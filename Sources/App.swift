@@ -1,0 +1,28 @@
+import SwiftUI
+
+@main struct Launcher {
+  @MainActor static func main() {
+    #if os(macOS)
+      let args = CommandLine.arguments
+      if args.dropFirst().first == "--cli" {
+        do { try Commands.main(Array(args.dropFirst(2))) } catch {
+          FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+          exit(1)
+        }
+        return
+      }
+    #endif
+    BandroomApp.main()
+  }
+}
+struct BandroomApp: App {
+  @StateObject var studio = Studio()
+  var body: some Scene {
+    #if os(macOS)
+      Window("Bandroom", id: "studio") { Root3(s: studio).frame(minWidth: 410, minHeight: 395) }
+        .defaultSize(width: 1220, height: 915)
+    #else
+      WindowGroup { Root3(s: studio) }
+    #endif
+  }
+}
