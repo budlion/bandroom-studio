@@ -12,7 +12,7 @@
 
 ## 文档
 
-[预览版更新说明](../RELEASE_NOTES.md#简体中文) · [迭代计划](https://github.com/budlion/bandroom-studio/issues/1)
+[下载预览版 3](https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0-preview.3) · [预览版更新说明](../RELEASE_NOTES.md#简体中文) · [迭代计划](https://github.com/budlion/bandroom-studio/issues/1)
 
 [中文使用手册](pdf/Bandroom-Studio-Guide-zh-CN.pdf) · [English user guide](pdf/Bandroom-Studio-Guide-en.pdf) · [系统架构报告](pdf/Bandroom-Studio-Architecture-zh-CN.pdf)
 
@@ -31,9 +31,9 @@
 
 在演奏台选择钢琴并打开[电脑键位](images/PianoHints.png)，即可在黑白键上查看对应按键。Z 和 X 用来移动电脑键盘八度，K 与 Q 对应同一个音。
 
-## 开发分支的新操作
+## 演奏与编曲
 
-以下入口适用于本分支构建。[已发布预览版](https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0-preview.2)和 PDF 手册仍使用原来的「演奏」入口。
+预览版 3 把「演奏」改为「乐器演奏」。PDF 手册仍显示旧入口，请按下方步骤打开。
 
 - 从制作台右上角或「音色与效果」点「乐器演奏」，直接打开全屏模拟乐器。点「乐器库」换乐器，点「制作台」返回。两张工作台各有自己的作品。制作台选中的乐器如果已在演奏台中，会自动选中。
 - 钢琴选择「双排」，默认启用[大键](images/LargeKeys.png)。上下两排共用交界音。用左右箭头移动八度，可弹 88 个音。「缩小」显示四个八度，「放大」显示两个八度。单排和双排分别记住键宽。

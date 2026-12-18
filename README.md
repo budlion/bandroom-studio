@@ -12,9 +12,9 @@ Both desks support English and Simplified Chinese. Use **ZH** or **EN** in the h
 
 ## Documentation
 
-[Download public preview 2](https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0-preview.2) · [Preview release notes](RELEASE_NOTES.md) · [Development roadmap](https://github.com/budlion/bandroom-studio/issues/1)
+[Download public preview 3](https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0-preview.3) · [Preview release notes](RELEASE_NOTES.md) · [Development roadmap](https://github.com/budlion/bandroom-studio/issues/1)
 
-**Development branch.** The new instrument controls, resizable graph, practice and AI Arrange described below require a build of this branch. The public preview and its PDF manuals predate these changes.
+**New in Preview 3.** [Play and arrange](#play-and-arrange) covers the large piano keys, full-window effects graph, practice and AI Arrange. The PDF guides still show the earlier navigation.
 
 [User guide in English](docs/pdf/Bandroom-Studio-Guide-en.pdf) · [User guide in Chinese](docs/pdf/Bandroom-Studio-Guide-zh-CN.pdf) · [Architecture report in Chinese](docs/pdf/Bandroom-Studio-Architecture-zh-CN.pdf)
 
@@ -33,7 +33,7 @@ Play with a computer keyboard or touch controls on the [performance desk](docs/i
 
 Choose piano on the performance desk and enable [Key hints](docs/images/PianoHints.png) to see physical key labels. Use Z and X to change the computer keyboard octave. K and Q play the same note.
 
-## Play and arrange on this branch
+## Play and arrange
 
 Choose **Play instruments** at the top right or under **Tone & FX**. You land on the instrument itself. Use **Library** to change instruments, **Studio** to return and the diagonal arrows to show the timeline. The performance desk has its own song. If the production instrument is already in that song it is selected automatically.
 

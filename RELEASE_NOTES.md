@@ -1,50 +1,54 @@
-# Bandroom Studio 3.0.0-preview.2
+# Bandroom Studio 3.0.0-preview.3
 
-**Preview notes · 18 December 2026** · [简体中文](#简体中文) · [Iteration tracker](https://github.com/budlion/bandroom-studio/issues/1)
+18 December 2026 · [简体中文](#简体中文) · [Previous release](https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0-preview.2) · [All changes](https://github.com/budlion/bandroom-studio/compare/v3.0.0-preview.2...v3.0.0-preview.3)
 
-This preview gives you more control over how a phrase ends, from a gradual ritardando to the final reverb decay. It also adds a way to share a listening copy without the editable project.
+Try a new ending for a guzheng and erhu duet, play it on two rows of large piano keys, or adjust the guitar signal path with the whole window available.
 
-## What's new
+## Try AI Arrange
 
-| Feature | Try it |
+1. Open **Project → Demos → Jade Steps**. Choose **AI Arrange → Zheng & erhu · 49–52**.
+2. Choose **More space → Prepare alternatives**. Listen to the original, the thinner guzheng line, the erhu reply and the combined arrangement. Compare their note changes and levels.
+3. After listening, choose **Keep this take** to apply the changes. One undo restores the source. **Discard all** leaves the project unchanged.
+
+Offline rules handle the edits. On supported devices, an optional on-device model can classify the request text. The app shows which planner ran. Mac users can invite a local agent to propose one edit within five minutes. Only invite trusted processes on your account. The proposal session cannot play, save or apply changes.
+
+## Play, edit and mix
+
+- **Play instruments → Piano → Double** opens two rows of large keys. Change octaves to reach all 88 pitches. **Practice** plays short phrases you can answer and export as MIDI.
+- **Blueprint** fills the workspace. Fit the graph to the window, zoom in up to 300%, or select a cable to mute it or adjust its gain. Cables follow the nodes during zoom.
+- **Notes → Bar edits** previews quantization, repeats and key changes across tracks. Loop a bar range in the app. On Mac, use `--remix` to export dry tracks, the two effects returns and the premaster.
+- Buttons, track selection, recording and take comparisons share [motion settings](https://github.com/budlion/bandroom-studio/blob/v3.0.0-preview.3/docs/Interaction-Motion.md). The app honors Reduce Motion. The Mac title bar follows the selected palette.
+
+## Downloads
+
+| File | Contents |
 | --- | --- |
-| [External audio interfaces](https://github.com/budlion/bandroom-studio/issues/6) | Select a Mac output under **Master**. Under **Record → Mic / interface**, choose separate mono tracks or a stereo pair. Channel labels identify loopback sources when the driver reports them. |
-| [MIDI keyboards](https://github.com/budlion/bandroom-studio/issues/6) | Open **MIDI** on the performance desk to play an instrument with velocity and sustain. Pick a source and channel. Use **All notes off** to release voices. The production recorder retains a take after disconnection. |
-| [WAV tails](https://github.com/budlion/bandroom-studio/issues/2) | In **Master** or **Export**, choose **WAV tail**. Allow up to 12 seconds for instrument releases and effects to decay. Stereo and selected-track exports use the same duration. The renderer stops reading recordings at the end of the score. |
-| [Listening copy](https://github.com/budlion/bandroom-studio/issues/3) | On Mac, use `--only mix` to create a folder containing just `mix.wav`. The terminal reports timing, format and levels without track names. Listen before sharing, since voices and other sounds in the mix remain audible. |
-| [Continuous tempo ramps](https://github.com/budlion/bandroom-studio/issues/4) | Select a starting bar in **Meter & Tempo → Tempo ramp**. Choose the number of bars, enter the two tempos and apply. The ramp follows quarter-note beats across meter changes. Undo restores the entire edit in one step. |
-| [Piano key hints](https://github.com/budlion/bandroom-studio/issues/5) | On the performance desk, select piano and turn on **Key hints**. Letter and digit labels follow the computer keyboard octave. K and Q share a key. The setting is local and defaults to off. |
-
-## Try it on the demo
-
-With the Mac launcher configured as described in the [quick start](https://github.com/budlion/bandroom-studio#build-and-run), run this in a new output location.
-
-```sh
-"$BR" studio --from demo --only mix --tail 3 --out exports/jiangyue-listen
-```
-
-For a four-bar ritardando in a script, call `studio.tempoRamp(0, 4, 96, 72)`. The live bridge accepts the equivalent `tempoRamp` edit through preview and apply. Scripts count bars from zero.
+| macOS universal | Unsigned app for Apple silicon and Intel, macOS 14 or later |
+| iOS Simulator arm64 | Unsigned simulator app for Apple silicon, iOS 17 or later. Physical iPhones and iPads cannot install it. |
+| Docs and skill | English and Chinese guides, architecture report, agent skill, examples and audio |
+| SHA256SUMS | Download alongside the three ZIPs and run `shasum -a 256 -c SHA256SUMS` in that folder. |
 
 ## Compatibility and limits
 
-- `studio --devices` lists Mac audio and MIDI ports without recording. The development Mac detected an M4 at 48 kHz with four physical inputs, four loopback channels and four outputs. Both USB keyboard and interface MIDI ports opened and closed. The Core Audio output node timed out before output routing could be verified. Acoustic playback, microphone capture and round-trip latency remain unverified.
-- Software input monitoring is mono. Stereo recording preserves both channels. All MIDI channels recorded into one track share a sustain curve.
+macOS may block the unsigned app. [Build from source](https://github.com/budlion/bandroom-studio/tree/v3.0.0-preview.3#build-and-run) if needed. The PDF guides show the earlier navigation. See the [updated quick start](https://github.com/budlion/bandroom-studio/tree/v3.0.0-preview.3#play-and-arrange) for the new controls.
 
-- The project format is unchanged. Existing exports default to zero added tail. The 15-minute audio budget includes the tail. The CLI accepts fractional seconds. Timing reports keep `seconds` for the score, `tailSeconds` for the requested decay and `audioSeconds` for the rendered WAV.
-- `--only audio` still includes the project and report. Embedded media can include cropped portions of recordings. Use `--only mix` without `--stems` to share a stereo file.
-- Mac preview builds are unsigned. The iOS archive targets the arm64 simulator. Offline rendering and simulated input cannot establish physical-device latency, real recording quality or third-party plug-in compatibility. Audio output previously timed out on the development Mac, including in the system player.
+Local rules were tested. The optional Apple model was unavailable on the test Mac. Proposal playback excludes Audio Units. [MOTU M4 and MIDI ports](https://github.com/budlion/bandroom-studio/issues/6) were detected, but a Core Audio timeout prevented end-to-end verification. Live playback, recording and hardware latency still need testing.
 
 ## 简体中文
 
-**3.0.0-preview.2 预览版说明 · 2026 年 12 月 18 日**
+### 先试听一段古筝与二胡
 
-- **外置声卡**　在「母带」选输出，在「录音 → 麦克风与声卡」选独立单声道或立体声对。支持查看驱动报告的回环通道。软件监听为单声道，立体声录音保留左右两路。
-- **MIDI 键盘**　在演奏台点「MIDI」可选择来源与通道，用力度与延音踏板演奏。录音过程中断开会保留已录内容。同一轨的所有 MIDI 通道共用一条延音曲线。
-- **实机检查**　开发机识别到 48 kHz 的 M4、四个实体输入、四个回环通道和四个输出。USB 键盘和声卡的 MIDI 端口均能打开与断开。创建 Core Audio 输出节点时超时，尚未确认实际出声、音频录入和往返延迟。
+打开「工程 → 示范作品 → 玉阶听泉」，选择「AI 编曲 → 筝与二胡 · 49–52」，再点「留白 → 生成试听方案」。依次比较原曲、古筝减奏、二胡回应和组合版。听完后可以保留选中的方案，撤销一次即可恢复。放弃所有方案会保留原工程。
 
-- **混响尾音**　在「母带」或「导出」中设置「WAV 尾音」。最多延长 12 秒，让已响起的乐器和效果自然衰减。混音与所选分轨等长。引擎到达谱尾后停止读取原始录音。
-- **只分享试听文件**　上面的命令会导出带 3 秒尾音的《烟雨渡·江月》，文件夹里只有 `mix.wav`。原来的 `--only audio` 仍会附带可能包含裁剪前录音的工程。分享前请确认混音中可听到的内容。
-- **跨小节变速**　在「拍号与速度 → 跨小节变速」指定范围和首尾速度。即使中途换拍，速度也按实际拍数连续变化。撤销一次即可恢复。脚本和本机控制接口也支持这项操作。
-- **电脑键位提示**　在演奏台选择钢琴，打开「电脑键位」即可在黑白键上看到字母和数字。提示跟随电脑键盘八度变化，糖果皮肤保留唱名。开关默认关闭，仅保存在当前设备。
+### 演奏、编曲与混音
 
-现有工程无需转换。尾音默认关闭，计入 15 分钟上限。Mac 测试包未签名，iOS 包仅供 arm64 模拟器使用。开发机曾出现系统音频输出超时。实体设备延迟、真实录音质量与第三方插件兼容性仍待验证。
+- 点「乐器演奏 → 钢琴 → 双排」使用大键，移动八度可覆盖 88 个音。「练一句」支持听奏短句和导出 MIDI。
+- 效果器蓝图可占满工作区，支持全图适配、最高 300% 缩放、单独调节连线增益和静音。缩放时节点和连线同步移动。
+- 「音符 → 小节编辑」支持跨轨预览量化、重复和调号变更。可循环播放选定小节。Mac 命令行的 `--remix` 可分别导出干声、两路效果返回和母带处理前的混音。
+- 按钮、轨道选择、录音和试听切换增加了动效，跟随系统的「减少动态效果」设置。Mac 标题栏跟随皮肤变色。
+
+### 安装与已知限制
+
+Mac 通用版适用于 macOS 14 及以上，未签名，系统可能阻止打开。iOS 包仅供 Apple 芯片 Mac 上的 arm64 模拟器使用。文档包包含中英文手册、架构报告、Agent Skill、示例和音频。PDF 沿用旧版导航，新入口见[中文快速入门](https://github.com/budlion/bandroom-studio/blob/v3.0.0-preview.3/docs/Getting-Started.zh-CN.md)。将三个 ZIP 和 SHA256SUMS 放进同一文件夹，运行 `shasum -a 256 -c SHA256SUMS` 校验下载。
+
+已验证离线编曲规则。测试机无法启用可选的 Apple 端侧模型。方案试听暂不加载 Audio Units。Mac 可授权本机 Agent 在五分钟内提交一次建议，采纳权由用户保留。开发机已识别 MOTU M4 和 MIDI 端口，Core Audio 超时，实机出声、录音和往返延迟仍待验证。
