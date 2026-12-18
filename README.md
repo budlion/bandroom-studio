@@ -32,6 +32,8 @@ In **Jade Steps**, open [AI Arrange](docs/Studio-Guide.md#audition-a-phrase-with
 
 [Audio interfaces and MIDI](docs/Studio-Guide.md#connect-an-audio-interface-or-midi-keyboard) · [Themes](docs/Studio-Guide.md#pick-a-theme) · [Scripting](docs/Studio-Guide.md#write-your-own-part) · [Agent skill](bandroom-studio/SKILL.md)
 
+**From source** · Open **Project → Script editor → Strudel** and try the piano and drums example. Change the last note, listen to two cycles, then add the new tracks in one edit. [Supported patterns](docs/Strudel.md) · [Changes since Preview 3](RELEASE_NOTES.md#unreleased)
+
 ## Build and run
 
 The [Mac download](https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0-preview.3) is unsigned and requires macOS 14 or later. The mobile download is for the arm64 iOS Simulator. To run on an iPhone or iPad, choose your signing team in Xcode and a device running iOS 17 or later.

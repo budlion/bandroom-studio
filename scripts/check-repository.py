@@ -52,6 +52,9 @@ def main():
     # Use Git spellings even if the local volume ignores case.
     paths = set(files) | {d.as_posix() for name in files for d in Path(name).parents}
     required = {
+        "AGENTS.md", "docs/Studio-Guide.md", "docs/Engineering-Review.md", "docs/Verification.md",
+        "docs/Strudel.md", "scripts/merge-gate.sh", "scripts/check-docs.py", "scripts/check-bundle.py",
+        "Examples/Canon.strudel", "Art/strudel.js", "Tests/StrudelCheck.py", "Tests/editor.sh",
         "README.md", "docs/Getting-Started.zh-CN.md", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md",
         "Art/Ensemble.dat", "Art/Ensemble.json", "Art/SpaceIR.wav", "Art/Yanyu.json",
         "Art/Jade.json", "Art/Stars.csv", "Bandroom.xcodeproj/project.pbxproj",
@@ -60,6 +63,19 @@ def main():
         "docs/pdf/Bandroom-Studio-Guide-en.pdf", "docs/pdf/Bandroom-Studio-Guide-zh-CN.pdf",
     }
     problems = [f"Missing from Git: {name}" for name in sorted(required - files.keys())]
+    # Both XcodeGen targets share all Swift sources and script resources. A new
+    # file missing from the checked-in project can pass a standalone swiftc test.
+    project = Path("Bandroom.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
+    for category, prefix, suffix in [("Sources", "Sources/", ".swift"), ("Resources", "Art/", ".js")]:
+        expected = {Path(f).name for f in files if f.startswith(prefix) and f.endswith(suffix)}
+        groups = re.findall(r"isa = PBX" + category + r"BuildPhase;.*?files = \((.*?)\);", project, re.S)
+        if len(groups) != 2:
+            problems.append(f"Expected both Xcode {category} build phases")
+        for group in groups:
+            names = re.findall(r"/\* (.+?) in " + category + r" \*/", group)
+            included = {name for name in names if name.endswith(suffix)}
+            if expected != included:
+                problems.append(f"Regenerate the Xcode project. {category} mismatch: {sorted(expected ^ included)}")
     qpdf = shutil.which("qpdf")
     links = 0
     for name, mode in files.items():

@@ -360,8 +360,9 @@ struct Opus: Codable, Equatable {
     try require(bytes <= 180 * 1024 * 1024, "内嵌音频合计上限 180 MiB")
     return self
   }
+  static let maxProjectBytes = 270 * 1024 * 1024
   static func read(_ bytes: Data) throws -> Opus {
-    guard bytes.count <= 270 * 1024 * 1024 else { throw OpusError("工程文件过大") }
+    guard bytes.count <= maxProjectBytes else { throw OpusError("工程文件过大") }
     return try JSONDecoder().decode(Opus.self, from: bytes).checked()
   }
 }
