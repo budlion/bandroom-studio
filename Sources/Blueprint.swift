@@ -88,6 +88,9 @@ struct Blueprint: View {
   @Environment(\.studioSkin) private var skin
   @ObservedObject var s: Studio
   @State private var camera = BlueprintViewport3()
+  @State private var flight: Task<Void, Never>?
+  @State private var destination: BlueprintViewport3?
+  @Environment(\.accessibilityReduceMotion) private var reduced
   @State private var positions = [String: CGPoint]()
   @State private var panStart: CGPoint?
   @State private var zoomStart: BlueprintViewport3?
@@ -130,15 +133,46 @@ struct Blueprint: View {
     let radius = BlueprintViewport3.box(jack.id, at: .zero).width / 2
     return CGPoint(x: p.x + radius * zoom * (jack.send ? 1 : -1), y: p.y)
   }
-  private func fit(_ size: CGSize) {
+  private func interrupt() {
+    guard let flight else { return }
+    flight.cancel()
+    self.flight = nil
+    destination = nil
+  }
+  private func moveCamera(to target: BlueprintViewport3, animated: Bool) {
+    interrupt()
+    let seconds = StudioMotion3.camera.seconds(reduced: reduced)
+    guard animated, seconds > 0, target.zoom != camera.zoom || target.pan != camera.pan else {
+      camera = target
+      return
+    }
+    let initial = camera
+    destination = target
+    // One short-lived clock updates both the Canvas cables and the interactive controls.
+    // A busy run loop skips frames instead of stretching the animation or queuing input.
+    let start = ProcessInfo.processInfo.systemUptime
+    flight = Task { @MainActor in
+      while !Task.isCancelled {
+        let t = (ProcessInfo.processInfo.systemUptime - start) / seconds
+        camera = initial.interpolated(to: target, fraction: t)
+        if t >= 1 {
+          destination = nil
+          flight = nil
+          return
+        }
+        do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
+      }
+    }
+  }
+  private func fit(_ size: CGSize, animated: Bool = false) {
     guard size.width > 0, size.height > 0 else { return }
     let points = BlueprintViewport3.layout(rig, in: size)
     positions = points
-    camera = .fit(points.map { BlueprintViewport3.box($0.key, at: $0.value) }, in: size)
+    moveCamera(to: .fit(points.map { BlueprintViewport3.box($0.key, at: $0.value) }, in: size), animated: animated)
   }
   private func magnify(_ value: CGFloat) {
-    camera = camera.zoomed(
-      to: value, around: CGPoint(x: viewport.width / 2, y: viewport.height / 2))
+    let target = camera.zoomed(to: value, around: CGPoint(x: viewport.width / 2, y: viewport.height / 2))
+    moveCamera(to: target, animated: true)
   }
 
   var body: some View {
@@ -199,6 +233,7 @@ struct Blueprint: View {
           .simultaneousGesture(
             MagnifyGesture().onChanged { value in
               guard moving == nil, lineEnd == nil else { return }
+              interrupt()
               let start = zoomStart ?? camera
               zoomStart = start
               panStart = nil
@@ -207,12 +242,16 @@ struct Blueprint: View {
               camera = start.zoomed(to: start.zoom * value.magnification, around: anchor)
             }.onEnded { _ in zoomStart = nil })
       }
-      footer
+      footer.settle3(edge?.endpoints, .selection, travel: 2)
     }.padding(12).frame(
       idealWidth: 1180, maxWidth: .infinity, minHeight: 285, idealHeight: 740, maxHeight: .infinity
     )
     .background(finish([0x282a2e, 0x141517], [skin.surface, skin.panel]))
     .preferredColorScheme(skin.scheme).buttonStyle(.plain)
+    .onDisappear { interrupt() }
+    .onChange(of: reduced) { _, value in
+      if value, let destination { moveCamera(to: destination, animated: false) }
+    }
   }
 
   private func controls(compact: Bool) -> some View {
@@ -257,16 +296,16 @@ struct Blueprint: View {
   }
   private var zoomControls: some View {
     HStack(spacing: 6) {
-      pad("", "minus.magnifyingglass", false, 30) { magnify(zoom / 1.25) }
+      pad("", "minus.magnifyingglass", false, 30) { magnify((destination?.zoom ?? zoom) / 1.25) }
         .disabled(zoom <= 0.1)
         .help(l("缩小", "Zoom out")).accessibilityLabel(l("缩小", "Zoom out"))
       Button(zoom < 0.01 ? "<1%" : "\(Int((zoom*100).rounded()))%") { magnify(1) }
         .frame(width: 48, height: 30).monospacedDigit()
         .help(l("恢复到 100%", "Reset zoom to 100%"))
-      pad("", "plus.magnifyingglass", false, 30) { magnify(max(0.1, zoom * 1.25)) }
+      pad("", "plus.magnifyingglass", false, 30) { magnify(max(0.1, (destination?.zoom ?? zoom) * 1.25)) }
         .disabled(zoom >= BlueprintViewport3.maximum)
         .help(l("放大", "Zoom in")).accessibilityLabel(l("放大", "Zoom in"))
-      pad(l("全图适配", "Fit all"), "viewfinder", false, 30) { fit(viewport) }
+      pad(l("全图适配", "Fit all"), "viewfinder", false, 30) { fit(viewport, animated: true) }
     }
   }
   private var footer: some View {
@@ -483,6 +522,7 @@ struct Blueprint: View {
       DragGesture(minimumDistance: 0, coordinateSpace: .named(space))
         .onChanged { v in
           guard zoomStart == nil else { return }
+          interrupt()
           if panStart == nil { panStart = pan }
           let start = panStart ?? pan
           camera.pan = CGPoint(x: start.x + v.translation.width, y: start.y + v.translation.height)
@@ -510,6 +550,7 @@ struct Blueprint: View {
       .gesture(
         DragGesture(minimumDistance: 0, coordinateSpace: .named(space))
           .onChanged { v in
+            interrupt()
             if hypot(v.translation.width, v.translation.height) > 4 {
               edge = nil
               picked = pin
@@ -548,6 +589,7 @@ struct Blueprint: View {
   private func drag(_ id: String) -> some Gesture {
     DragGesture(minimumDistance: 2, coordinateSpace: .named(space))
       .onChanged { v in
+        interrupt()
         moving = id
         shift = v.translation
       }

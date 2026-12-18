@@ -81,6 +81,7 @@ struct Automation3: View {
             .gesture(gesture(plot))
             .accessibilityLabel(Text(tr(Part3.channelNames[lane]) + tr("自动化", " automation")))
             .accessibilityValue(Text(readout))
+            .settle3(lane, travel: 0)
         }
         footer(compact)
       }

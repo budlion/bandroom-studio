@@ -229,7 +229,7 @@ struct WaveEdit3: View {
               ? tr("拖选波形 · 点按定位切口", "Drag to select · Tap to set the cut") : tr(message)
           ).lineLimit(1)
         }.font(.system(size: 11, design: .monospaced)).foregroundStyle(skin.accent)
-        waveform(c)
+        waveform(c).settle3(c.id, travel: 0)
         tools(c)
         controls(c)
       } else {

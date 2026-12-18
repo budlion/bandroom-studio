@@ -61,6 +61,8 @@ Mac 上用 `"$BR" studio --devices` 只读查看通道名、采样率与 MIDI �
 
 ## 语言与皮肤
 
+原生 Mac 标题栏和工作台共用皮肤底色。开启系统「减少动态效果」即可关闭自定义过渡动画。详见[交互动画与验证方案](Interaction-Motion.md)。
+
 两张工作台共用语言和皮肤偏好。点「皮肤」或调色板图标切换，设置仅保存在当前设备。糖果乐团的紫、粉、蓝、绿四种颜色都提供小动物贴纸与彩色固定唱名。另有经典舞台、月下青瓷、粉白、蓝白和绿白。
 
 [糖果紫](images/CandyPurple.png) · [糖果粉](images/CandyPink.png) · [糖果蓝](images/CandyBlue.png) · [糖果绿](images/CandyGreen.png)

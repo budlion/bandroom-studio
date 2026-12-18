@@ -167,7 +167,7 @@ struct NoteEdit3: View {
           toolbar
           piano
           if let n = active {
-            inspector(n)
+            inspector(n).settle3(n.id, .selection)
           } else {
             ScrollView(.horizontal, showsIndicators: false) {
               Text(

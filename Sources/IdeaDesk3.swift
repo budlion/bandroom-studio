@@ -80,13 +80,14 @@ struct IdeaDesk3: View {
         VStack(alignment: .leading, spacing: 14) {
           if session.ideas.isEmpty { setup } else { review }
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 2)
+          .settle3(session.ideas.isEmpty, .navigation)
       }
       Divider()
       if !session.status.isEmpty {
         Text(session.status).font(.callout).foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
       }
-      controls
+      controls.settle3(session.busy, .selection, travel: 0)
     }
     .padding(18).frame(idealWidth: 640, idealHeight: 630)
     .background(skin.panel).tint(skin.accent)
@@ -228,6 +229,7 @@ struct IdeaDesk3: View {
             current.peak, current.gain)
         )
         .font(.callout.monospacedDigit())
+        .settle3(session.selected, .selection, travel: 0)
         HStack {
           Button(session.listening ? tr("停止", "Stop") : tr("完整试听", "Listen in full")) {
             if session.listening { session.stop() } else { session.play(device: d.device) }
@@ -272,7 +274,7 @@ struct IdeaDesk3: View {
             }.font(.caption.monospaced()).textSelection(.enabled)
             Divider()
           }
-        }
+        }.settle3(session.selected)
       } else {
         Text(tr("原稿保留全部音符、效果器和混响。", "The original keeps all notes, effects and reverb."))
       }

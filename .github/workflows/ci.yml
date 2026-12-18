@@ -2,7 +2,7 @@ name: Build, test and deliver
 
 on:
   push:
-    branches: [main, 'feature/ai-studio']
+    branches: [main, 'feature/ai-studio', 'feature/interaction-motion']
     tags: ['v*']
   pull_request:
     branches: [main]

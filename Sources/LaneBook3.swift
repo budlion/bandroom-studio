@@ -189,7 +189,7 @@ struct LaneBook3: View {
         d.apply(v)
       }
     }.padding(.trailing, 7).frame(height: 39)
-      .background(fill, in: RoundedRectangle(cornerRadius: candy ? 8 : 0))
+      .background { RoundedRectangle(cornerRadius: candy ? 8 : 0).fill(fill).motion3(selected) }
   }
   func subtitle(_ p: Part3) -> String {
     let text =
@@ -212,7 +212,7 @@ struct LaneBook3: View {
       ).background(
         on ? color : (skin.isLight ? skin.grid.opacity(0.095) : .black.opacity(0.38)),
         in: RoundedRectangle(cornerRadius: skin.isCandy ? 12 : 4))
-    }.buttonStyle(.plain)
+    }.buttonStyle(StudioPress3()).motion3(on)
       .accessibilityLabel(label == "M" ? tr("静音", "Mute") : tr("独奏", "Solo")).accessibilityValue(
         on ? tr("开", "On") : tr("关", "Off"))
   }

@@ -234,7 +234,7 @@ struct CandyWordmark: View {
 func face(_ text: String = "", _ icon: String = "", _ on: Bool = false, _ h: CGFloat = 32)
   -> some View
 {
-  PanelButtonFace(text: text, icon: icon, on: on, h: h)
+  PanelButtonFace(text: text, icon: icon, on: on, h: h).motion3(on)
 }
 
 private struct PanelButtonFace: View {
@@ -301,7 +301,7 @@ func pad(
   _ text: String = "", _ icon: String = "", _ on: Bool = false, _ h: CGFloat = 32,
   _ action: @escaping () -> Void
 ) -> some View {
-  Button(action: action) { face(text, icon, on, h) }.buttonStyle(.plain)
+  Button(action: action) { face(text, icon, on, h) }.buttonStyle(StudioPress3())
 }
 private struct Cabinet: View, Equatable {
   let classical: Bool
@@ -726,6 +726,8 @@ struct Rack: View {
           Transcribe(s: s)
         }
       }.frame(height: available)
+        .settle3(s.mode, travel: 0)
+        .settle3(s.track, travel: 0)
     }.rack(classical)
   }
   private var workspace: some View {
@@ -746,6 +748,7 @@ struct Rack: View {
           audioStatus
           if s.practice == nil { top(w, rows, short, twoLines, narrow) }
           stage(rows, s.practice == nil ? available : clip(g.size.height - 335, 214, 400), narrow)
+            .settle3(s.practice != nil, .navigation, travel: 0)
         }.frame(width: s.practice == nil ? w : min(960, w))
           .padding(.vertical, 11)
           .frame(maxWidth: .infinity, minHeight: s.practice == nil ? nil : g.size.height)
@@ -757,7 +760,7 @@ struct Rack: View {
   }
   var body: some View {
     workspace.background(
-      skin.base.overlay {
+      skin.base.motion3(skin, .palette).overlay {
         if skin == .classic {
           HStack {
             wood
@@ -766,7 +769,7 @@ struct Rack: View {
           }
         }
       }
-    ).preferredColorScheme(skin.scheme)
+    ).settle3(s.full, .navigation, travel: 0).preferredColorScheme(skin.scheme)
       .font(.system(size: 13, weight: .medium, design: heading)).foregroundStyle(
         skin == .classic ? rgb(0xffefd5) : skin.text
       )
@@ -1183,7 +1186,7 @@ private struct VintageMeter: View {
           .shadow(color: .black.opacity(0.4), radius: 0.75, x: 1.5, y: 1.5)
           .rotationEffect(.radians((level * 2 - 1) * span), anchor: .bottom)
           .position(x: g.size.width / 2, y: (oy + 4) / 2)
-          .animation(.easeOut(duration: 0.12), value: level)
+          .motion3(level)
       }
     }.clipShape(RoundedRectangle(cornerRadius: skin.radius))
     .overlay(

@@ -43,9 +43,10 @@ struct Root3: View {
   @ObservedObject var s: Studio
   @StateObject private var d = Desk3()
   var body: some View {
-    Group {
+    ZStack {
       if s.producing { StudioView3(s: s, d: d) } else { Rack(s: s) }
-    }.onAppear { s.desk = d }
+    }.settle3(s.producing, .navigation, travel: 0)
+      .onAppear { s.desk = d }
       .onChange(of: s.producing) { _, on in
         if on {
           s.stop()
@@ -101,7 +102,7 @@ struct StudioView3: View {
           LaneBook3(d: d, zoom: zoom, rename: { editName(2) }).frame(
             height: h - (small ? 546 : 510))
           tabs
-          editor.frame(height: 282).padding(.horizontal, 8).padding(.vertical, 5)
+          editor.frame(height: 282).settle3(d.tab, travel: 0).padding(.horizontal, 8).padding(.vertical, 5)
             .background(skin.panel, in: RoundedRectangle(cornerRadius: skin.radius))
             .overlay {
               if skin != .classic {
@@ -116,7 +117,7 @@ struct StudioView3: View {
       if skin == .classic {
         gradient([0x1c211d, 0x100f0d, 0x241914]).ignoresSafeArea()
       } else {
-        skin.base.ignoresSafeArea()
+        skin.base.ignoresSafeArea().motion3(skin, .palette)
       }
     }
     .preferredColorScheme(skin.scheme)

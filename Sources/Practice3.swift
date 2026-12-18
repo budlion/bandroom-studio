@@ -276,6 +276,7 @@ struct PracticePanel3: View {
       .background(skin.isLight ? skin.surface : Color.black.opacity(0.32), in: RoundedRectangle(cornerRadius: 10))
       .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(
         current ? skin.accent : Color.clear, lineWidth: 2))
+      .settle3(done, .selection, travel: 2)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(s.l("第 \(i + 1) 音", "Note \(i + 1)"))
       .accessibilityValue(done ? s.l("\(label)，已弹对", "\(label), matched") : label)
@@ -335,6 +336,7 @@ struct PracticePanel3: View {
         .foregroundStyle(skin.accent).accessibilityAddTraits(.isHeader)
       HStack(spacing: 7) { ForEach(0..<lesson.length, id: \.self) { slot($0) } }
       Text(status).font(.callout).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        .settle3(lesson.hint, .selection)
       ViewThatFits(in: .horizontal) {
         HStack(spacing: 9) { controls; editing }.fixedSize().frame(minWidth: 520)
         VStack(spacing: 7) { controls; editing }

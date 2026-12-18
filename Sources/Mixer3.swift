@@ -320,11 +320,12 @@ private struct Strip3: View {
       .overlay(
         corners.strokeBorder(
           current ? skin.accent : (skin.isLight ? skin.outline : Color.white.opacity(0.09)),
-          lineWidth: current ? 1.4 : 1))
+          lineWidth: current ? 1.4 : 1).motion3(current))
   }
 }
 
 struct Mixer3: View {
+  @Environment(\.accessibilityReduceMotion) private var reduced
   @Environment(\.studioSkin) private var skin
   let score: Opus
   let selected: UUID
@@ -351,7 +352,7 @@ struct Mixer3: View {
       }
       .onAppear { proxy.scrollTo(selected, anchor: .center) }
       .onChange(of: selected) { _, id in
-        withAnimation(.easeOut(duration: 0.18)) { proxy.scrollTo(id, anchor: .center) }
+        withAnimation(StudioMotion3.navigation.curve(reduced: reduced)) { proxy.scrollTo(id, anchor: .center) }
       }
     }.frame(minHeight: 260, idealHeight: 268, maxHeight: 286)
       .background(skin == .classic ? rgb(0x151515) : skin.base)

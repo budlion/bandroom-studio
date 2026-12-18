@@ -191,6 +191,8 @@ struct Instrument: View {
               keyboard(w, h, split)
             }
           }.frame(width: w).background(skin == .classic ? Color.black : skin.base)
+            .settle3(split, travel: 0)
+            .settle3(split ? doubleLarge : singleLarge, travel: 0)
             .clipShape(RoundedRectangle(cornerRadius: skin.isCandy ? 14 : 8))
           if wide { Dials(s: s).frame(width: 190) }
         }

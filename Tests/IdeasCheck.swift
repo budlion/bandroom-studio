@@ -99,6 +99,32 @@ import SwiftUI
 
   static func main() throws {
     _ = NSApplication.shared
+    for motion in StudioMotion3.allCases {
+      try check(motion.seconds(reduced: true) == 0 && motion.curve(reduced: true) == nil
+        && (0.05...0.25).contains(motion.seconds(reduced: false)), "bounded and reduced motion \(motion)")
+    }
+    var camera = BlueprintViewport3(zoom: 0.6, pan: CGPoint(x: 240, y: 99))
+    let anchor = CGPoint(x: 530, y: 310)
+    let fixed = camera.world(anchor)
+    let target = camera.zoomed(to: 2.4, around: anchor)
+    let origin = camera
+    for i in 0...120 {
+      let frame = origin.interpolated(to: target, fraction: CGFloat(i) / 120)
+      let point = frame.screen(fixed)
+      guard frame.zoom >= camera.zoom && hypot(point.x - anchor.x, point.y - anchor.y) < 1e-7
+      else { throw OpusError("Camera drift or overshoot") }
+      let port = CGPoint(x: 81, y: 330)
+      let back = frame.world(frame.screen(port))
+      guard hypot(port.x - back.x, port.y - back.y) < 1e-7 else { throw Failure.invalid }
+      camera = frame
+    }
+    try check(camera.pan == target.pan && camera.zoom == target.zoom, "121 camera frames preserve anchor and hit testing")
+    for i in 0..<100 {
+      let to = camera.zoomed(to: i.isMultiple(of: 2) ? 0.25 : 2.8, around: anchor)
+      camera = camera.interpolated(to: to, fraction: 0.32)
+    }
+    let held = camera.screen(fixed)
+    try check(hypot(held.x - anchor.x, held.y - anchor.y) < 1e-6, "100 rapid zoom reversals without drift")
     let s = Studio(restore: false)
     s.enMode = true
     let d = Desk3(vault: nil)

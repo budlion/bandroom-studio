@@ -64,6 +64,8 @@ On Mac, run `"$BR" studio --devices` for a read-only inventory of channel names,
 
 ## Pick a theme
 
+The native Mac title bar follows the desk palette. Short transitions distinguish changes in selection and workspace. Turn on the system **Reduce Motion** setting for immediate changes. See the [interaction review and test plan](docs/Interaction-Motion.md).
+
 Use **Themes** or the palette button on either desk. Your theme and language stay on this device. Sharing a project leaves the recipient's preferences alone.
 
 | [Candy Purple](docs/images/CandyPurple.png) | [Candy Pink](docs/images/CandyPink.png) |

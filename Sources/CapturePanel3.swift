@@ -432,6 +432,7 @@ struct CapturePanel3: View {
           if page == 0 { keyboard } else { microphone }
           if !takes.isEmpty { takeList }
         }.padding(.horizontal, 3).padding(.vertical, 8)
+          .settle3(page)
       }
       if !problem.isEmpty { Text(problem).font(.caption).foregroundStyle(skin.accent) }
       Divider()

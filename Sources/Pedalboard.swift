@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Keep presets local. Projects carry a full copy of their chain, independent of this library.
 struct Pedalboard: View {
+  @Environment(\.accessibilityReduceMotion) private var reduced
   @Environment(\.studioSkin) private var skin
   @ObservedObject var s: Studio
   @AppStorage("Bandroom.GuitarPresets.v1") private var library = Data()
@@ -89,10 +90,11 @@ struct Pedalboard: View {
               addMenu(large: true)
             }
           }.padding(.horizontal, 5).padding(.vertical, 3)
+            .motion3(rig.pedals.map(\.id), .panel)
         }
         .onChange(of: destination) { _, id in
           guard let id else { return }
-          withAnimation(.easeInOut(duration: 0.18)) { proxy.scrollTo(id, anchor: .center) }
+          withAnimation(StudioMotion3.navigation.curve(reduced: reduced)) { proxy.scrollTo(id, anchor: .center) }
           destination = nil
         }
       }.frame(height: 144)
