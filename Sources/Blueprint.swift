@@ -2,14 +2,18 @@ import SwiftUI
 
 /// One transform for drawing, hit testing and dragging. Node coordinates are
 /// world points, while the grid, pointer and cable ports use screen points.
-struct BlueprintViewport3 {
+struct BlueprintViewport3: Codable {
   var zoom: CGFloat = 1
   var pan = CGPoint.zero
   static let maximum: CGFloat = 3
   // Below this scale the pedal switches are too small and neighboring jack targets
   // can overlap. Tapping a pedal in the overview opens it at an editing scale.
-  var overview: Bool { zoom < 0.9 }
+  var overview: Bool { zoom < 1 }
   static let jackSize: CGFloat = 44
+  static let pedalSize = CGSize(width: 188, height: 140)
+  static let switchSize: CGFloat = 44
+  static let dialWidth: CGFloat = 44
+  static let dialSpacing: CGFloat = 2
 
   // A phone in landscape has space for a single row of tools. Use the real
   // available size after safe area insets, not the device's screen bounds.
@@ -24,7 +28,7 @@ struct BlueprintViewport3 {
 
   static func focused(on point: CGPoint, in size: CGSize, scale: CGFloat = 1.5) -> Self {
     let pedal = box("pedal", at: .zero)
-    let z = max(0.9, min(maximum, max(1, scale),
+    let z = max(1, min(maximum, max(1, scale),
       (size.width - jackSize - 4) / pedal.width, (size.height - 16) / pedal.height))
     return Self(zoom: z, pan: CGPoint(x: size.width / 2 - point.x * z,
                                     y: size.height / 2 - point.y * z))
@@ -57,8 +61,8 @@ struct BlueprintViewport3 {
   }
   static func box(_ id: String, at p: CGPoint) -> CGRect {
     let terminal = id == "in" || id == "out"
-    let w: CGFloat = terminal ? 108 : 188
-    let h: CGFloat = terminal ? 92 : 130
+    let w: CGFloat = terminal ? 108 : pedalSize.width
+    let h: CGFloat = terminal ? 92 : pedalSize.height
     return CGRect(x: p.x - w / 2, y: p.y - h / 2, width: w, height: h)
   }
   static func layout(_ rig: GuitarRig, in size: CGSize) -> [String: CGPoint] {
@@ -101,6 +105,23 @@ struct BlueprintViewport3 {
       }
     }
     return best
+  }
+}
+
+/// Keep the most recent manually framed chain in the window, outside the song.
+/// Match node identity and saved positions before restoring a camera. Automatic
+/// layouts depend on the previous viewport, so restore their coordinate space too.
+struct BlueprintBookmark3: Codable {
+  let pedals: [UUID]
+  let placed: [String: NodePoint]
+  let layout: [String: CGPoint]
+  let size: CGSize
+  let camera: BlueprintViewport3
+  let selected: String?
+  let focused: String?
+
+  func matches(_ rig: GuitarRig) -> Bool {
+    pedals == rig.pedals.map(\.id) && placed == rig.positions
   }
 }
 
@@ -147,6 +168,8 @@ struct Blueprint: View {
   @State private var viewport = CGSize.zero
   @State private var manualView = false
   @State private var focusedNode: String?
+  @State private var selectedNode: String?
+  @SceneStorage("blueprint.manualView3") private var bookmark: Data?
   @State private var redo = [GuitarRig]()
   @State private var history = [GuitarRig]()
   private var zoom: CGFloat { camera.zoom }
@@ -220,7 +243,18 @@ struct Blueprint: View {
   }
   private func resize(_ size: CGSize) {
     guard size.width > 0, size.height > 0 else { return }
-    let old = viewport
+    var old = viewport
+    if old == .zero, let bookmark,
+      let saved = try? JSONDecoder().decode(BlueprintBookmark3.self, from: bookmark),
+      saved.matches(rig)
+    {
+      old = saved.size
+      positions = saved.layout
+      camera = saved.camera
+      selectedNode = saved.selected
+      focusedNode = saved.focused
+      manualView = true
+    }
     viewport = size
     if let id = focusedNode, ids.contains(id) {
       moveCamera(to: .focused(on: world(id), in: size), animated: false)
@@ -229,6 +263,13 @@ struct Blueprint: View {
     } else {
       fit(size)
     }
+  }
+  private func saveView() {
+    guard manualView, viewport != .zero else { bookmark = nil; return }
+    let saved = BlueprintBookmark3(
+      pedals: rig.pedals.map(\.id), placed: rig.positions, layout: positions, size: viewport,
+      camera: destination ?? camera, selected: selectedNode, focused: focusedNode)
+    bookmark = try? JSONEncoder().encode(saved)
   }
   private func refreshLayout() {
     focusedNode = nil
@@ -256,6 +297,7 @@ struct Blueprint: View {
     notice = ""
     manualView = true
     focusedNode = id
+    selectedNode = id
     moveCamera(to: .focused(on: world(id), in: viewport), animated: true)
   }
   private func magnify(_ value: CGFloat) {
@@ -273,56 +315,39 @@ struct Blueprint: View {
     #endif
   }
 
-  private func historyControls(_ height: CGFloat) -> some View {
-    HStack(spacing: 5) {
-      pad("", "arrow.uturn.backward", false, height) { step(false) }.disabled(history.isEmpty)
-        .accessibilityLabel(l("撤销", "Undo")).help(l("撤销", "Undo"))
-      pad("", "arrow.uturn.forward", false, height) { step(true) }.disabled(redo.isEmpty)
-        .accessibilityLabel(l("重做", "Redo")).help(l("重做", "Redo"))
-      pad(l("完成", "Done"), "", true, height) { s.sheet = "" }
-    }.fixedSize()
+  private var undo: some View {
+    pad("", "arrow.uturn.backward", false, 44) { step(false) }.disabled(history.isEmpty)
+      .accessibilityLabel(l("撤销", "Undo")).help(l("撤销", "Undo"))
   }
 
-  private var regularTools: some View {
-    VStack(spacing: 8) {
-      HStack {
-        Image(systemName: "point.3.connected.trianglepath.dotted").foregroundStyle(mint)
-        Text(l("吉他效果器蓝图", "Guitar blueprint")).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
-        Spacer(minLength: 5)
+  private var done: some View {
+    pad(l("完成", "Done"), "", true, 44) { s.sheet = "" }
+  }
+
+  private enum Tools { case full, compact, icons, minimal }
+
+  private func toolbar(_ style: Tools) -> some View {
+    HStack(spacing: 4) {
+      if style == .full {
+        Label(l("吉他效果器蓝图", "Guitar blueprint"),
+              systemImage: "point.3.connected.trianglepath.dotted")
+          .foregroundStyle(mint).font(.headline).fixedSize().padding(.trailing, 8)
+      }
+      controls(style)
+      Spacer(minLength: 0)
+      if style != .minimal {
+        zoomControls(icons: style == .icons)
+        Spacer(minLength: 0)
         #if os(macOS)
           WindowZoom3()
         #endif
-        historyControls(buttonSize)
       }
-      ViewThatFits(in: .horizontal) {
-        HStack {
-          controls(compact: false).fixedSize()
-          Spacer()
-          zoomControls().fixedSize()
-        }
-        HStack {
-          controls(compact: true).fixedSize()
-          Spacer()
-          zoomControls().fixedSize()
-        }
-        VStack(spacing: 6) {
-          controls(compact: true)
-          zoomControls()
-        }
+      undo
+      if style != .minimal {
+        pad("", "arrow.uturn.forward", false, 44) { step(true) }.disabled(redo.isEmpty)
+          .accessibilityLabel(l("重做", "Redo")).help(l("重做", "Redo"))
       }
-    }
-  }
-
-  private func landscapeTools(_ width: CGFloat) -> some View {
-    HStack(spacing: 4) {
-      controls(compact: true, landscapeWidth: width).fixedSize()
-      Spacer(minLength: 0)
-      zoomControls(landscapeWidth: width).fixedSize()
-      Spacer(minLength: 0)
-      #if os(macOS)
-        if width >= 630 { WindowZoom3() }
-      #endif
-      historyControls(44)
+      done
     }
   }
 
@@ -373,15 +398,20 @@ struct Blueprint: View {
   var body: some View {
     GeometryReader { bounds in
       let short = BlueprintViewport3.shortToolbar(in: bounds.size)
-      VStack(spacing: short ? 4 : 8) {
-        if short { landscapeTools(bounds.size.width) } else { regularTools }
+      VStack(spacing: 4) {
+        ViewThatFits(in: .horizontal) {
+          toolbar(.full)
+          toolbar(.compact)
+          toolbar(.icons)
+          toolbar(.minimal)
+        }.frame(height: 44)
         graph
         footer.settle3(edge?.endpoints, .selection, travel: 2)
-      }.padding(short ? 6 : 12)
+      }.padding(.horizontal, short ? 6 : 8).padding(.vertical, 6)
     }.frame(idealWidth: 1180, maxWidth: .infinity, idealHeight: 740, maxHeight: .infinity)
     .background(finish([0x282a2e, 0x141517], [skin.surface, skin.panel]))
     .preferredColorScheme(skin.scheme).buttonStyle(.plain)
-    .onDisappear { interrupt() }
+    .onDisappear { saveView(); interrupt() }
     .onChange(of: reduced) { _, value in
       if value, let destination { moveCamera(to: destination, animated: false) }
     }
@@ -417,12 +447,12 @@ struct Blueprint: View {
       .accessibilityLabel(l("放大编辑", "Zoom to edit") + " " + labels.node(id))
   }
 
-  private func controls(compact: Bool, landscapeWidth: CGFloat? = nil) -> some View {
-    let short = landscapeWidth != nil
-    let symbolsOnly = (landscapeWidth ?? .infinity) < 760
-    let menuBypass = (landscapeWidth ?? .infinity) < 630
-    let height: CGFloat = short ? 44 : buttonSize
-    return HStack(spacing: short ? 4 : 6) {
+  private func controls(_ style: Tools) -> some View {
+    let symbolsOnly = style == .icons || style == .minimal
+    let compact = style != .full
+    let menuBypass = style == .minimal
+    let height: CGFloat = 44
+    return HStack(spacing: 4) {
       pad(symbolsOnly ? "" : l("试听", "Test"), "play.fill", true, height) { s.auditionRig() }
         .accessibilityLabel(l("试听", "Test")).help(l("试听", "Test"))
       Menu {
@@ -440,6 +470,16 @@ struct Blueprint: View {
       if compact {
         Menu {
           if menuBypass {
+            Button(l("重做", "Redo")) { step(true) }.disabled(redo.isEmpty)
+            Button(l("全图适配", "Fit all")) { fit(viewport, animated: true) }
+            Button(l("放大", "Zoom in")) { magnify(max(0.1, (destination?.zoom ?? zoom) * 1.25)) }
+            Button(l("缩小", "Zoom out")) { magnify((destination?.zoom ?? zoom) / 1.25) }
+              .disabled(zoom <= 0.1)
+            Button(l("恢复到 100%", "Reset zoom to 100%")) { magnify(1) }
+            #if os(macOS)
+              Button(l("切换全屏", "Toggle full screen")) { NSApp.keyWindow?.toggleFullScreen(nil) }
+            #endif
+            Divider()
             Button(rig.bypass ? l("启用效果器", "Enable effects") : l("总旁通", "Bypass")) { toggleBypass() }
             Divider()
           }
@@ -467,20 +507,18 @@ struct Blueprint: View {
   }
   private func serial() {
     var next = rig
-    next.serial()
+    // Rewire without discarding hand-placed nodes. Arrange resets the layout.
+    next.links = nil
     commit(next)
-    refit()
   }
-  private func zoomControls(landscapeWidth: CGFloat? = nil) -> some View {
-    let short = landscapeWidth != nil
-    let symbolsOnly = (landscapeWidth ?? .infinity) < 760
-    let height: CGFloat = short ? 44 : buttonSize
-    return HStack(spacing: short ? 4 : 6) {
+  private func zoomControls(icons symbolsOnly: Bool) -> some View {
+    let height: CGFloat = 44
+    return HStack(spacing: 4) {
       pad("", "minus.magnifyingglass", false, height) { magnify((destination?.zoom ?? zoom) / 1.25) }
         .disabled(zoom <= 0.1)
         .help(l("缩小", "Zoom out")).accessibilityLabel(l("缩小", "Zoom out"))
       Button(zoom < 0.01 ? "<1%" : "\(Int((zoom*100).rounded()))%") { magnify(1) }
-        .frame(width: 48, height: height).monospacedDigit().contentShape(Rectangle())
+        .frame(width: 48, height: height).font(.subheadline).minimumScaleFactor(0.6).lineLimit(1).monospacedDigit().contentShape(Rectangle())
         .help(l("恢复到 100%", "Reset zoom to 100%"))
       pad("", "plus.magnifyingglass", false, height) { magnify(max(0.1, (destination?.zoom ?? zoom) * 1.25)) }
         .disabled(zoom >= BlueprintViewport3.maximum)
@@ -493,9 +531,9 @@ struct Blueprint: View {
   private var footer: some View {
     HStack(spacing: 8) {
       if let wire = edge {
-        cableControls(wire).strip()
+        cableControls(wire)
       } else if let picked {
-        pad(l("取消", "Cancel"), "xmark", false, 30) { clear() }
+        pad(l("取消", "Cancel"), "xmark", false, buttonSize) { clear() }
         Text(
           picked.send
             ? l("点按目标输入端口", "Tap the destination input") : l("点按上游输出端口", "Tap a source output")
@@ -539,19 +577,18 @@ struct Blueprint: View {
         }
       } label: {
         Label("\(rig.pedals.count)/12", systemImage: "scope").monospacedDigit()
-          .foregroundStyle(skin.accent).frame(minHeight: 32)
+          .foregroundStyle(skin.accent).frame(minHeight: buttonSize)
       }.fixedSize().accessibilityLabel(l("定位节点或选择连线", "Focus a node or select a cable"))
         .help(l("定位节点或选择连线", "Focus a node or select a cable"))
-    }.font(.caption).lineLimit(2).frame(height: 34)
+    }.font(.caption).lineLimit(2).frame(height: buttonSize)
   }
   private func cableControls(_ wire: Cable) -> some View {
-    HStack(spacing: 8) {
-      Text(labels.node(wire.from) + " → " + labels.node(wire.to)).foregroundStyle(skin.accent)
-        .accessibilityLabel(labels.cable(wire))
-      pad(
-        wire.mute ? l("取消静音", "Unmute") : l("静音", "Mute"),
-        wire.mute ? "speaker.slash.fill" : "speaker.wave.2", wire.mute, 28
-      ) { changeCable(wire) { $0.mute.toggle() } }
+    let narrow = viewport.width < 720
+    return HStack(spacing: 6) {
+      if !narrow {
+        Text(labels.node(wire.from) + " → " + labels.node(wire.to))
+          .foregroundStyle(skin.accent).accessibilityLabel(labels.cable(wire))
+      }
       Slider(
         value: Binding(
           get: { edge?.gainDB ?? wire.gainDB },
@@ -561,19 +598,38 @@ struct Blueprint: View {
         if editing { remember() }
         adjustingCable = editing
       }
-      .tint(skin.accent).frame(width: 155).accessibilityLabel(l("连线增益", "Cable gain"))
+      .tint(skin.accent).frame(minWidth: 72, maxWidth: 180, minHeight: buttonSize)
+        .accessibilityLabel(labels.cable(wire) + " " + l("连线增益", "Cable gain"))
         .accessibilityValue(String(format: "%+.1f dB", wire.gainDB))
       Text(String(format: "%+.1f dB", wire.gainDB)).monospacedDigit()
         .frame(width: 67, alignment: .trailing)
-      pad("0 dB", "arrow.counterclockwise", false, 28) {
-        changeCable(wire) { $0.gainDB = 0 }
-      }.disabled(wire.gainDB == 0)
-      pad(l("断开", "Cut"), "scissors", false, 28) {
-        var next = rig
-        next.disconnect(wire)
-        commit(next)
+      if narrow {
+        Menu {
+          Text(labels.cable(wire))
+          Button(wire.mute ? l("取消静音", "Unmute") : l("静音", "Mute")) {
+            changeCable(wire) { $0.mute.toggle() }
+          }
+          Button("0 dB") { changeCable(wire) { $0.gainDB = 0 } }.disabled(wire.gainDB == 0)
+          Button(l("断开", "Cut")) { cut(wire) }
+        } label: {
+          face("", wire.mute ? "speaker.slash.fill" : "ellipsis", wire.mute, buttonSize)
+        }.menuIndicator(.hidden).fixedSize().accessibilityLabel(l("连线工具", "Cable tools"))
+      } else {
+        pad(
+          wire.mute ? l("取消静音", "Unmute") : l("静音", "Mute"),
+          wire.mute ? "speaker.slash.fill" : "speaker.wave.2", wire.mute, buttonSize
+        ) { changeCable(wire) { $0.mute.toggle() } }
+        pad("0 dB", "arrow.counterclockwise", false, buttonSize) {
+          changeCable(wire) { $0.gainDB = 0 }
+        }.disabled(wire.gainDB == 0)
+        pad(l("断开", "Cut"), "scissors", false, buttonSize) { cut(wire) }
       }
     }
+  }
+  private func cut(_ wire: Cable) {
+    var next = rig
+    next.disconnect(wire)
+    commit(next)
   }
   private func changeCable(_ wire: Cable, update: (inout Cable) -> Void) {
     var links = rig.edges
@@ -597,6 +653,7 @@ struct Blueprint: View {
     return rig.pedals.first { $0.id.uuidString == id }?.kind.title(s.enMode) ?? ""
   }
   private func clear() {
+    selectedNode = nil
     picked = nil
     lineEnd = nil
     edge = nil
@@ -864,11 +921,18 @@ struct Blueprint: View {
       ).gesture(drag(id))
       .scaleEffect(zoom).position(screen(id)).zIndex(1)
   }
+  private func selectPedal(_ id: String) {
+    clear()
+    selectedNode = id
+  }
   private func pedal(_ p: Pedal) -> some View {
     let id = p.id.uuidString
     let index = rig.pedals.firstIndex(where: { $0.id == p.id }) ?? 0
     let paint = skin == .classic ? rgb(p.kind.color) : skin.track(index)
     let frame = RoundedRectangle(cornerRadius: skin.isCandy ? 18 : 9)
+    let size = BlueprintViewport3.pedalSize
+    let button = BlueprintViewport3.switchSize
+    let selected = id == selectedNode && edge == nil
     return VStack(spacing: 0) {
       HStack(spacing: 4) {
         Button {
@@ -876,40 +940,55 @@ struct Blueprint: View {
           guard let i = next.pedals.firstIndex(where: { $0.id == p.id }) else { return }
           next.pedals[i].on.toggle()
           commit(next)
+          selectedNode = id
         } label: {
           Image(systemName: "power").font(.system(size: 14, weight: .bold))
             .foregroundStyle(p.on ? mint : .gray).frame(width: 29, height: 29)
             .background(
               skin.isLight ? Color.white : .black.opacity(skin == .classic ? 0.4 : 0.75),
               in: Circle())
+            .frame(width: button, height: button).contentShape(Rectangle())
         }
         .accessibilityLabel(labels.node(id) + " " + l("电源", "Power"))
         .accessibilityValue(p.on ? l("开", "On") : l("关", "Off"))
         HStack(spacing: 4) {
           Text(String(format: "%02d", index + 1)).font(.caption2.monospacedDigit()).opacity(0.7)
-          Text(p.kind.title(s.enMode)).font(.system(size: 14, weight: .bold)).lineLimit(1)
+          Text(p.kind.title(s.enMode)).font(.system(size: 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
           Spacer(minLength: 0)
-        }.frame(height: 35).contentShape(Rectangle()).gesture(drag(id))
+        }.frame(height: button).contentShape(Rectangle()).gesture(drag(id))
+          .onTapGesture { selectPedal(id) }
         Button {
           var next = rig
           next.removePedal(p.id)
           commit(next)
         } label: {
-          Image(systemName: "xmark").font(.caption.bold()).frame(width: 26, height: 32)
+          Image(systemName: "xmark").font(.caption.bold()).frame(width: button, height: button)
             .contentShape(Rectangle())
         }.accessibilityLabel(l("移除", "Remove") + " " + labels.node(id))
-      }.padding(.horizontal, 7).foregroundStyle(
+      }.foregroundStyle(
         skin == .classic ? Color.primary : (skin.isLight ? skin.onAccent : skin.base)
       )
       .background(paint)
-      HStack(spacing: 2) {
-        ForEach(0..<3, id: \.self) { i in
-          PatchDial(pedal: p, index: i, english: s.enMode, node: labels.node(id), begin: remember) { value in
-            guard let n = rig.pedals.firstIndex(where: { $0.id == p.id }) else { return }
-            s.song.rig.pedals[n].values[i] = value
+      if selected {
+        HStack(spacing: BlueprintViewport3.dialSpacing) {
+          ForEach(0..<3, id: \.self) { i in
+            PatchDial(pedal: p, index: i, english: s.enMode, node: labels.node(id), begin: remember) { value in
+              guard let n = rig.pedals.firstIndex(where: { $0.id == p.id }) else { return }
+              s.song.rig.pedals[n].values[i] = value
+            }
           }
-        }
-      }.frame(height: 76)
+        }.frame(height: 76)
+      } else {
+        Button {
+          selectPedal(id)
+        } label: {
+          VStack(spacing: 5) {
+            Image(systemName: "slider.horizontal.3").font(.title2).foregroundStyle(paint)
+            Text(l("调节参数", "Parameters")).font(.caption).foregroundStyle(skin.text)
+          }.frame(width: size.width - BlueprintViewport3.jackSize - 4, height: 76)
+            .contentShape(Rectangle())
+        }.accessibilityLabel(labels.node(id) + " " + l("调节参数", "Parameters"))
+      }
       HStack {
         Text("IN")
         Spacer()
@@ -920,10 +999,10 @@ struct Blueprint: View {
         skin.isLight ? skin.muted : Color.secondary
       )
       .padding(.horizontal, 14).frame(height: 19).contentShape(Rectangle()).gesture(drag(id))
-    }.frame(width: 188, height: 130)
+    }.frame(width: size.width, height: size.height)
       .background(finish([0x46494d, 0x202327, 0x181a1e], [skin.surface, skin.panel]))
       .clipShape(frame)
-      .overlay(frame.stroke(moving == id ? skin.accent : paint, lineWidth: 1.3))
+      .overlay(frame.stroke(moving == id || selected ? skin.accent : paint, lineWidth: selected ? 2 : 1.3))
       .shadow(color: .black.opacity(skin.isLight ? 0.12 : 0.7), radius: 5, y: 3)
       .opacity(p.on && !rig.bypass ? 1 : 0.66)
   }
@@ -957,7 +1036,7 @@ private struct PatchDial: View {
       }.frame(width: 40, height: 40)
       Text(pedal.kind.display(index, x)).font(.system(size: 10, weight: .bold, design: .monospaced))
         .foregroundStyle(skin.accent)
-    }.frame(width: 54).lineLimit(1).minimumScaleFactor(0.7).contentShape(Rectangle())
+    }.frame(width: BlueprintViewport3.dialWidth).lineLimit(1).minimumScaleFactor(0.7).contentShape(Rectangle())
       .gesture(
         DragGesture(minimumDistance: 2, coordinateSpace: .global).onChanged { v in
           if start == nil {
