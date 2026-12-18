@@ -4,7 +4,12 @@ const strudel3 = (() => {
   const voices = new Map([
     ["piano",0],["gm_piano",0],["guitar",1],["gm_acoustic_guitar_nylon",1],
     ["bass",2],["gm_acoustic_bass",2],["gm_church_organ",5],["gm_orchestral_harp",6],
-    ["gm_violin",9],["gm_viola",10],["gm_cello",11],["gm_contrabass",12],["gm_flute",13]
+    ["gm_violin",9],["gm_viola",10],["gm_cello",11],["gm_contrabass",12],["gm_flute",13],
+    ["gm_oboe",14],["gm_clarinet",15],["gm_bassoon",16],["gm_french_horn",17],
+    ["gm_trumpet",18],["gm_trombone",19],["gm_tuba",20],["gm_timpani",21],
+    ["gm_accordion",22],["gm_harmonica",23],["gm_harpsichord",26],["gm_celesta",28],
+    ["gm_overdriven_guitar",40],["gm_distortion_guitar",41],
+    ["guzheng",7],["erhu",8],["guqin",79],["pipa",80]
   ]);
   const kits = ["bd","sd","hh","mt","cr","oh","ht","lt","ride","rim","phh"];
   const maxText = 256 * 1024;
@@ -52,6 +57,13 @@ const strudel3 = (() => {
       let k=0;const s=raw.value;
       const error=msg=>fail(msg,raw.start+k);
       const space=()=>{while(k<s.length && /\s/.test(s[k]))k++;};
+      function count(fallback){
+        const a=k;while(k<s.length&&/[0-9]/.test(s[k]))k++;
+        if(k===a && fallback!==undefined)return fallback;
+        const n=Number(s.slice(a,k));
+        if(!Number.isInteger(n)||n<1||n>64)error("Expected 1…64");
+        return n;
+      }
       function group(end,depth){
         if(depth>12)error("Pattern nested too deeply");
         const branches=[];
@@ -60,9 +72,15 @@ const strudel3 = (() => {
           while(k<s.length && s[k]!==end && s[k]!==","){
             budget();let item={rep:1,weight:1};
             const c=s[k];
-            if(c==="["||c==="<"){
-              k++; item.children=group(c==="["?"]":">",depth+1); item.alt=c==="<";
-              if(item.alt && item.children.some(b=>b.some(x=>x.weight!==1)))error("Weighted alternation is unsupported");
+            if(c==="["||c==="<"||c==="{"){
+              k++; item.children=group(c==="["?"]":c==="<"?">":"}",depth+1);
+              // Alternation advances one step. Polymeter keeps each branch's own phase.
+              if(c==="<")item.steps=1;
+              if(c==="{"){
+                item.steps=item.children[0].width;
+                if(s[k]==="%"){k++;item.steps=count();}
+                if(item.steps>64)error("Polymeter requires 1…64 steps per cycle");
+              }
             } else {
               const a=k;while(k<s.length&&/[a-zA-Z0-9#~]/.test(s[k]))k++;
               if(k===a)error("Unsupported mini-notation "+s[k]);
@@ -80,15 +98,27 @@ const strudel3 = (() => {
                 if(item.pitch>127)error("Pitch exceeds MIDI range");
               }
             }
-            if(s[k]==="*"||s[k]==="@"){
-              const op=s[k++],a=k;while(k<s.length&&/\d/.test(s[k]))k++;
-              const n=Number(s.slice(a,k));if(!Number.isInteger(n)||n<1||n>64)error("Expected 1…64");
-              if(op==="*")item.rep=n;else item.weight=n;
+            if(s[k]==="*"||s[k]==="@"||s[k]==="!"){
+              const op=s[k++],n=count(op==="*"?undefined:2);
+              if(op==="*")item.rep=n;
+              else if(op==="!"){item.rep=item.weight=n;item.copy=true;}
+              else item.weight=n;
             }
-            seq.push(item);space();
+            // A separated underscore extends a slice without another attack.
+            // A suffix like d4_ is a different token in Strudel, not a tie.
+            const suffix=k;space();
+            if(k>suffix && s[k]==="_"){
+              if(item.rep!==1)error("Tie a group instead of a repeated slice");
+              do{
+                k++;item.weight+=count(2)-1;
+                if(item.weight>64)error("Tied weight exceeds 64");
+                const end=k;space();if(k===end)break;
+              }while(s[k]==="_");
+            }
+            seq.push(item);
           }
           if(!seq.length)error("Empty sequence");
-          branches.push(seq);
+          branches.push({seq,width:seq.reduce((n,x)=>n+x.weight,0)});
           if(s[k]!==",")break;
           k++;
         } while(true);
@@ -122,8 +152,8 @@ const strudel3 = (() => {
           }
           case "velocity":p.velocity=number(0,1);break;
           case "slow":case "fast":{
-            if(p.children||seen.has("late")||seen.has(method==="slow"?"fast":"slow"))
-              fail("Use one speed modifier before late on a single pattern",pos);
+            if(seen.has("late")||seen.has(method==="slow"?"fast":"slow"))
+              fail("Use one speed modifier before late",pos);
             const n=number(1,64,true);p.period=method==="slow"?n:1/n;break;
           }
           case "late":if(p.children)fail("Use late on a single pattern",pos);
@@ -145,46 +175,60 @@ const strudel3 = (() => {
     const cycles=requested??(hint?Number(hint[1]):4);
     if(!Number.isInteger(cycles)||cycles<1||cycles>64)fail("Choose 1…64 cycles");
     const parts=[];
-    function expand(p,part,voice){
+    function expand(p,part,voice,parentPeriod=1){
+      const period=parentPeriod*p.period;
+      if(period<1/64||period>64)fail("Combined speed exceeds 1/64…64",p.at);
       if(p.voice!==undefined&&voice!==undefined)fail("Two instrument assignments",p.at);
       voice=p.voice??voice;
-      if(p.children){for(const child of p.children)expand(child,part,voice);return;}
+      if(p.children){for(const child of p.children)expand(child,part,voice,period);return;}
       if(p.drum && voice!==undefined)fail("Drum assigned to a melodic voice",p.at);
       const instrument=p.drum?3:voice??0;
       if(part.instrument!==undefined && part.instrument!==instrument)fail("Use one sound per nested stack",p.at);
       part.instrument=instrument;
-      function generate(groups,alt,t,d,c){
-        for(const seq of groups){
+      // Query one local cycle. A branch may wrap mid-cycle or have a slice
+      // spanning the boundary. Keep its full gate, emitting each onset once.
+      function generate(groups,steps,t,d,c,lo=t,hi=t+d){
+        for(const {seq,width} of groups){
           budget();
-          const chosen=alt?[seq[((c%seq.length)+seq.length)%seq.length]]:seq;
-          const turn=alt?Math.floor(c/seq.length):c;
-          let u=t;
-          const unit=d/chosen.reduce((n,x)=>n+x.weight,0);
-          for(const a of chosen){
-            const span=a.weight*unit/a.rep;
-            for(let r=0;r<a.rep;r++){
-              budget();const start=u+r*span;
-              if(a.children)generate(a.children,a.alt,start,span,turn*a.rep+r);
-              else if(!a.rest&&p.velocity>0&&start>=-1e-9&&start<cycles-1e-9){
-                const duration=span*p.clip;
-                if(start+duration>cycles+1e-7)fail("Note crosses the end. Extend the selection or shorten it.",p.at);
-                if(++events>8192)fail("More than 8192 notes",p.at);
-                part.notes.push({pitch:a.pitch,start:4*Math.max(0,start),duration:4*duration,
-                  velocity:Math.max(1,Math.round(p.velocity*127))});
+          const stride=steps??width, first=c*stride, limit=first+stride;
+          if(!Number.isSafeInteger(first)||!Number.isSafeInteger(limit))fail("Pattern phase overflow",p.at);
+          const unit=d/stride;
+          for(let turn=Math.floor(first/width);turn*width<limit;turn++){
+            let u=turn*width;
+            for(const a of seq){
+              budget();
+              if(u>=limit)break;
+              const span=a.weight*unit/a.rep;
+              if(u+a.weight>first)for(let r=0;r<a.rep;r++){
+                budget();
+                const start=t+((u-first)+r*a.weight/a.rep)*unit;
+                if(start>=hi-1e-10||start+span<=lo+1e-10)continue;
+                if(a.children){
+                  // ! copies a phrase, * accelerates it and advances alternations.
+                  const next=a.copy?turn:turn*a.rep+r;
+                  generate(a.children,a.steps,start,span,next,Math.max(lo,start),Math.min(hi,start+span));
+                }else if(!a.rest&&p.velocity>0&&start>=lo-1e-10&&start>=-1e-9&&start<cycles-1e-9){
+                  const duration=span*p.clip;
+                  if(start+duration>cycles+1e-7)fail("Note crosses the end. Extend the selection or shorten it.",p.at);
+                  if(++events>8192)fail("More than 8192 notes",p.at);
+                  part.notes.push({pitch:a.pitch,start:4*Math.max(0,start),duration:4*duration,
+                    velocity:Math.max(1,Math.round(p.velocity*127))});
+                }
               }
+              u+=a.weight;
             }
-            u+=unit*a.weight;
           }
         }
       }
       if(p.offset>=p.period)fail("late must be shorter than the pattern period",p.at);
-      for(let c=p.offset? -1:0;c*p.period+p.offset<cycles;c++)
-        generate(p.pattern,false,c*p.period+p.offset,p.period,c);
+      const offset=p.offset*parentPeriod;
+      for(let c=offset? -1:0;c*period+offset<cycles;c++)
+        generate(p.pattern,null,c*period+offset,period,c);
     }
     const tracks=root.children&&root.voice===undefined?root.children:[root];
     if(tracks.length>96)fail("Track limit exceeded");
     for(const item of tracks){
-      const part={notes:[]};expand(item,part,undefined);
+      const part={notes:[]};expand(item,part,undefined,item===root?1:root.period);
       part.notes.sort((a,b)=>a.start-b.start||a.pitch-b.pitch);
       parts.push(part);
     }
