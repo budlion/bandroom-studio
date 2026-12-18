@@ -317,12 +317,13 @@ struct Audition3 {
   }
 
   // Render all upstream history, then retain only a short context around the selected bars.
-  static func render(_ source: Opus, _ ideas: [Candidate3]) throws -> [Clip] {
+  static func render(_ source: Opus, _ ideas: [Candidate3], matchFiles: Bool = false) throws -> [Clip] {
     guard let scope = ideas.first?.selection, ideas.count <= 3,
       ideas.allSatisfy({ $0.selection == scope })
     else { throw Failure.invalid }
     try preflight(source, scope)
     var clips = [Clip]()
+    var windows = [Bounce3]()
     for s in [source] + ideas.map(\.score) {
       try Task.checkCancellation()
       let clock = s.clock
@@ -336,6 +337,7 @@ struct Audition3 {
       let lufs = try Meter3.integrated(l, r)
       let peak = 20 * log10(max(1e-8, Double(try max(Meter3.truePeak(l), Meter3.truePeak(r)))))
       let window = Bounce3(left: l, right: r, lufs: lufs, peakDB: peak)
+      if matchFiles { windows.append(window) }
       let wav = try window.wav(rate: 44100, bits: 24)
       // Compare the actual PCM delivered to the user. The encoder uses deterministic dither.
       let blocked: String?
@@ -355,11 +357,19 @@ struct Audition3 {
           seconds: Double(range.count) / 44100, blocked: blocked))
     }
     let quietest = clips.map(\.lufs).filter { $0 > -70 }.min() ?? -160
-    return clips.map {
-      let gain = $0.lufs <= -70 ? 1 : pow(10.0, (quietest - $0.lufs) / 20)
+    return try clips.enumerated().map { index, clip in
+      let gain = Float(clip.lufs <= -70 ? 1 : pow(10.0, (quietest - clip.lufs) / 20))
+      var wav = clip.wav
+      if matchFiles && gain != 1 {
+        let source = windows[index]
+        let matched = Bounce3(
+          left: source.left.map { $0 * gain }, right: source.right.map { $0 * gain },
+          lufs: quietest, peakDB: source.peakDB + 20 * log10(Double(gain)))
+        wav = try matched.wav(rate: 44100, bits: 24)
+      }
       return Clip(
-        wav: $0.wav, gain: Float(gain), lufs: $0.lufs, peak: $0.peak, seconds: $0.seconds,
-        blocked: $0.blocked)
+        wav: wav, gain: gain, lufs: clip.lufs, peak: clip.peak, seconds: clip.seconds,
+        blocked: clip.blocked)
     }
   }
 }

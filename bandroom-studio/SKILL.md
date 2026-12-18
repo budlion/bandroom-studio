@@ -5,9 +5,13 @@ description: 通过 Bandroom 3 原生应用进行摇滚、古典及中西混合�
 
 # Bandroom Studio 3
 
-把本目录 scripts/bandroom 的绝对路径记作 BR。公开版文档与 Skill 压缩包不含可执行程序。按仓库 README 在 Mac 上编译，或解压对应的 macOS 测试包。设置环境变量 BANDROOM_BIN 指向 Bandroom.app/Contents/MacOS/Bandroom 的绝对路径。离线编曲无需打开窗口。
+把本目录 scripts/bandroom 的绝对路径记作 BR。公开版文档与 Skill 压缩包不含可执行程序。按仓库 README 在 Mac 上编译，或解压对应的 macOS 包。设置环境变量 BANDROOM_BIN 指向 Bandroom.app/Contents/MacOS/Bandroom 的绝对路径。离线编曲无需打开窗口。
 
-处理 Strudel 时使用预览版 4 的 Mac CLI 或对应源码构建的版本。先读[制作台协议](references/production.md)，按有限语法导入，预览通过再写入新目录。交付时区分导入原文和重新生成的音符。切勿将外部 .strudel 文件当作 --js 执行。
+先用 `"$BR" capabilities` 核对 20 类动作及权限。若命令失败、schema 不为 1 或所需动作不存在，请停止并说明限制。清单不代表当前授权。受邀时只允许选区查询和单次提案，不能采纳、打开硬件或切换完整控制。
+
+离线可用 `"$BR" studio --classify "轻奏"` 检查规则，识别出单个方向后才用 --plan-text。否定、未知或多意图请求须先澄清。两份已验证的提案可用 --compare 在新目录生成等响试听。不要把试听当成采纳。示例及限制见[制作台协议](references/production.md)。
+
+处理 Strudel 时使用 3.0.0 的 Mac CLI 或对应源码构建的版本。先读[制作台协议](references/production.md)，按有限语法导入，预览通过再写入新目录。交付时区分导入原文和重新生成的音符。切勿将外部 .strudel 文件当作 --js 执行。
 
 给听众分享混音时用 `--only mix`。完整工程与 `--only audio` 都可能包含裁剪前的原始录音。对需要自然收尾的作品，可增加 `--tail 3`，以 audioSeconds 核对实际音频时长。
 

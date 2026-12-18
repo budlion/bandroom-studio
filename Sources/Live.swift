@@ -268,9 +268,11 @@
     {
       guard let action = msg["action"] as? String else { throw Problem("Missing action") }
       if proposalsOnly {
-        guard let desk = s.desk else { throw Problem("No active selection") }
+        guard AgentCapabilities3.invitationActions.contains(action), let desk = s.desk
+        else { throw Problem("Action unavailable in a proposal session") }
         return (try desk.proposeRemote(msg), nil)
       }
+      guard AgentCapabilities3.fullActions.contains(action) else { throw Problem("Unknown action") }
       if s.practice != nil && action != "status" {
         throw Problem("Stop the lesson before using live control")
       }
