@@ -228,7 +228,7 @@ struct MasterPanel3: View {
           #if os(macOS)
             HStack {
               Picker(
-                tr("混音回放", "Output"),
+                tr("音频输出", "Audio output"),
                 selection: Binding(
                   get: { d.device },
                   set: { id in
@@ -237,7 +237,10 @@ struct MasterPanel3: View {
                   })
               ) {
                 Text(tr("系统默认", "System default")).tag("")
-                ForEach(devices) { p in Text(p.name).tag(p.id) }
+                if !d.device.isEmpty && !devices.contains(where: { $0.id == d.device }) {
+                  Text(tr("设备未连接", "Device offline")).tag(d.device)
+                }
+                ForEach(devices) { p in Text(p.description).tag(p.id) }
               }
               Button {
                 refresh()

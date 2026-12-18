@@ -299,7 +299,11 @@ final class Mixer {
   }
 }
 final class Audio {
-  let engine = AVAudioEngine(), mix = Mixer()
+  private var engine = AVAudioEngine()
+  let mix = Mixer()
+  private var route: (AVAudioEngine) throws -> Void
+  private var outputUID = ""
+  private var routeGeneration = 0
 
   // The audio server may stall during device discovery or start. Only the worker
   // touches AVAudioEngine. A bounded wait on the first press preserves fast starts.
@@ -324,12 +328,36 @@ final class Audio {
     fallback = timer
     timer.resume()
   }
-  init() {
+  init(output: @escaping (AVAudioEngine) throws -> Void = { _ in }) {
+    route = output
     worker.async { [self] in prepare() }
+  }
+  // Called between performance sessions. Discard callbacks for a previous output.
+  func chooseOutput(_ uid: String, configure: @escaping (AVAudioEngine) throws -> Void) {
+    guard uid != outputUID else { return }
+    outputUID = uid
+    shutdown()
+    worker.async { [self] in
+      engine = AVAudioEngine()
+      attached = false
+      route = configure
+      prepare()
+    }
+  }
+  func shutdown() {
+    routeGeneration &+= 1
+    heartbeat?.cancel()
+    heartbeat = nil
+    fallback?.cancel()
+    fallback = nil
+    starting = false
+    online = false
+    worker.async { [self] in engine.stop() }
   }
   private func prepare() {
     guard !attached else { return }
     do {
+      try route(engine)
       try Self.attachSource(engine, mix)
       attached = true
     } catch { attached = false }
@@ -401,6 +429,7 @@ final class Audio {
   func start() throws {
     guard !online, !starting else { return }
     starting = true
+    let generation = routeGeneration
     let ready = DispatchSemaphore(value: 0)
     worker.async { [self] in
       var ok = false
@@ -420,7 +449,10 @@ final class Audio {
         }
       } catch { ok = false }
       let result = ok
-      DispatchQueue.main.async { [weak self] in self?.didStart(result) }
+      DispatchQueue.main.async { [weak self] in
+        guard let self, self.routeGeneration == generation else { return }
+        self.didStart(result)
+      }
       if result { ready.signal() }
     }
     if ready.wait(timeout: .now() + .milliseconds(30)) != .success { useSilentClock() }

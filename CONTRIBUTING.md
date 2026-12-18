@@ -40,6 +40,8 @@ When changing target settings or adding source files, update [project.yml](proje
 
 Run `python3 -I scripts/check-repository.py` from the checkout to validate links, scripts, samples and documentation. With qpdf installed it also checks PDF syntax. The Actions runner includes qpdf.
 
+Optional hardware diagnostics use exact device names from `"$BR" studio --devices`. Run `./Tests/check-modules.sh --hardware` to enumerate ports. Add `--probe-midi "PORT NAME"` to open and disconnect a specific MIDI source with monitoring and recording disabled. Use `--probe-output "DEVICE NAME"` to check the output of a stopped engine. The output check has an eight-second timeout. Neither check can establish latency or confirm audible playback. Keep the default CI job independent of connected hardware.
+
 Run `./Tests/studio3.sh --themes` on a Mac desktop to switch languages and cycle each desk through all nine palettes, including a compact layout. The test compares rendered pixels, restores the original palette and checks the score, cursor, selected track and undo history. To keep screenshots for inspection, set `DEST` to an empty temporary directory and add `--preview`. The hosted checks use simulated inputs and do not cover physical device latency.
 
 See [release builds and drafts](docs/RELEASING.md) for downloadable artifacts and tag handling.

@@ -8,7 +8,15 @@ struct Root3: View {
     Group {
       if s.producing { StudioView3(s: s, d: d) } else { Rack(s: s) }
     }.onAppear { s.desk = d }
-      .onChange(of: s.producing) { _, on in if on { s.stop() } else { d.stop() } }
+      .onChange(of: s.producing) { _, on in
+        if on {
+          s.stop()
+        } else {
+          d.stop()
+          let uid = d.device
+          s.audio.chooseOutput(uid) { try AudioPort3.route($0, to: uid) }
+        }
+      }
   }
 }
 
@@ -137,7 +145,8 @@ struct StudioView3: View {
     switch which {
     case .rig: RigSheet3(part: d.part, apply: d.apply)
     case .insert: InsertPanel3(part: d.part, apply: d.apply)
-    case .capture: CapturePanel3(score: d.score, selected: d.focus, at: d.at) { d.install($0) }
+    case .capture:
+      CapturePanel3(score: d.score, selected: d.focus, at: d.at, output: d.device) { d.install($0) }
     case .versions: Versions3(d: d)
     case .script: Script3(d: d)
     }

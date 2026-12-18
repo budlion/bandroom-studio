@@ -361,10 +361,12 @@ struct CapturePanel3: View {
   @Environment(\.scenePhase) private var phase
   @StateObject private var midi = Keyboard3()
   @StateObject private var recorder = Recorder3()
+  let output: String
   @State private var input = ""
   @State private var source: UInt32 = 0
   @State private var midiChannel = 0
   @State private var channels: Set<Int> = [0]
+  @State private var stereo = false
   @State private var page = 0
   @State private var monitor = false
   @State private var through = false
@@ -373,7 +375,8 @@ struct CapturePanel3: View {
   @State private var changed = false
   @State private var problem = ""
   @State private var leave = false
-  init(score: Opus, selected: UUID, at: Double, commit: @escaping (Opus) -> Void) {
+  init(score: Opus, selected: UUID, at: Double, output: String = "", commit: @escaping (Opus) -> Void) {
+    self.output = output
     _draft = State(initialValue: score)
     _selected = State(
       initialValue: score.parts.contains { $0.id == selected }
@@ -387,7 +390,15 @@ struct CapturePanel3: View {
   private var rig: GuitarRig { track.rigCues.last(where: { $0.beat <= at })?.rig ?? track.rig }
   private var remaining: Double { draft.duration - draft.clock.seconds(at) }
   private var engaged: Bool { midi.running || recorder.busy }
-  private var device: AudioPort3? { recorder.inputs.first(where: { $0.id == input }) }
+  private var midiActive: Bool { midi.connected || midi.connecting }
+  private var device: AudioPort3? {
+    input.isEmpty ? recorder.inputs.first : recorder.inputs.first(where: { $0.id == input })
+  }
+  private var inputCount: Int { device?.channels ?? (input.isEmpty ? 1 : 0) }
+  private var canRecord: Bool {
+    AudioPort3.supports(channels.sorted(), stereo: stereo, available: inputCount)
+      && remaining > 0 && available > 0
+  }
   private var available: Int {
     var total = draft.impulses.reduce(0) { $0 + $1.count }
     for p in draft.parts {
@@ -417,7 +428,7 @@ struct CapturePanel3: View {
             selection: $selected
           ) {
             ForEach(draft.parts) { p in Text(tr(p.name)).tag(p.id) }
-          }.disabled(engaged || midi.connected)
+          }.disabled(engaged || midiActive)
           if page == 0 { keyboard } else { microphone }
           if !takes.isEmpty { takeList }
         }.padding(.horizontal, 3).padding(.vertical, 8)
@@ -441,6 +452,7 @@ struct CapturePanel3: View {
     .tint(skin.accent)
     .interactiveDismissDisabled(engaged || changed)
     .onAppear {
+      midi.outputUID = output
       midi.scan()
       recorder.scan()
     }
@@ -448,15 +460,16 @@ struct CapturePanel3: View {
       midi.disconnect()
       problem = ""
     }
-    .onChange(of: input) { _, _ in channels = [0] }
+    .onChange(of: input) { _, _ in
+      stereo = false
+      channels = [0]
+      problem = ""
+    }
     .onChange(of: selected) { _, _ in midi.disconnect() }
-    .onChange(of: source) { _, _ in midi.disconnect() }
+    .onChange(of: source) { _, _ in if midiActive { midi.disconnect() } }
     .onChange(of: midiChannel) { _, _ in midi.disconnect() }
     .onChange(of: midi.ports.map(\.id)) { _, ids in
-      if !ids.contains(source) {
-        midi.disconnect()
-        source = ids.first ?? 0
-      }
+      if !ids.contains(source) { source = 0 }
     }
     .onChange(of: phase) { _, new in
       if new == .background {
@@ -465,7 +478,7 @@ struct CapturePanel3: View {
       }
     }
     .onDisappear {
-      midi.disconnect()
+      midi.shutdown()
       recorder.stop()
     }
     .confirmationDialog(
@@ -484,18 +497,21 @@ struct CapturePanel3: View {
       }
       Spacer()
       pad(tr("刷新", "Refresh"), "arrow.clockwise", false, 28) { midi.scan() }
-    }.disabled(midi.connected)
+    }.disabled(midiActive)
     HStack {
       Picker(tr("通道", "Channel"), selection: $midiChannel) {
         Text(tr("全部", "All")).tag(0)
         ForEach(1...16, id: \.self) { i in Text("CH \(i)").tag(i) }
-      }.disabled(midi.connected)
+      }.disabled(midiActive)
       Spacer()
+      if midi.connected {
+        pad(tr("全部松开", "All notes off"), "stop.circle", false, 28) { midi.panic() }
+      }
       pad(
-        midi.connected ? tr("断开", "Disconnect") : tr("连接", "Connect"), "cable.connector",
+        midi.connecting ? tr("取消", "Cancel") : (midi.connected ? tr("断开", "Disconnect") : tr("连接", "Connect")), "cable.connector",
         midi.connected
       ) {
-        if midi.connected { midi.disconnect() } else { midi.connect(source, track, midiChannel) }
+        if midiActive { midi.disconnect() } else { midi.connect(source, track, midiChannel) }
       }.disabled(source == 0 || track.instrument == 4 || midi.running)
     }
     Toggle(tr("监听内置音色", "Monitor built-in sounds"), isOn: $midi.monitor).onChange(of: midi.monitor)
@@ -519,8 +535,8 @@ struct CapturePanel3: View {
     } else if midi.ports.isEmpty {
       Text(
         tr(
-          "暂未发现输入端口。接入 USB 键盘或虚拟 MIDI 端口后点刷新。",
-          "No input ports found. Connect a USB keyboard or virtual MIDI port, then refresh.")
+          "未发现 MIDI 输入。连接 USB 键盘，或将键盘的 MIDI OUT 接到声卡的 MIDI IN。",
+          "Connect a USB keyboard or run MIDI OUT on the keyboard to MIDI IN on the interface.")
       ).foregroundStyle(.secondary)
     }
     Text(
@@ -554,21 +570,29 @@ struct CapturePanel3: View {
       HStack {
         Picker(tr("输入", "Input"), selection: $input) {
           Text(tr("系统默认", "System default")).tag("")
-          ForEach(recorder.inputs) { d in Text("\(d.name) · \(d.channels) ch").tag(d.id) }
+          if !input.isEmpty && device == nil {
+            Text(tr("设备未连接", "Device offline")).tag(input)
+          }
+          ForEach(recorder.inputs) { d in Text(d.description).tag(d.id) }
         }
         Spacer()
         pad(tr("刷新", "Refresh"), "arrow.clockwise", false, 28) {
-          input = ""
           recorder.scan()
         }
       }
-      let count = device?.channels ?? recorder.inputs.first?.channels ?? 1
-      Text(tr("录制通道  ·  每个通道独立成轨", "Recording channels · one track per input")).font(.subheadline)
-      LazyVGrid(columns: [GridItem(.adaptive(minimum: 58))], spacing: 6) {
-        ForEach(0..<count, id: \.self) { i in
-          pad("IN \(i+1)", "", channels.contains(i), 28) {
-            if channels.contains(i) { channels.remove(i) } else { channels.insert(i) }
-          }
+      channelPicker
+      if let device {
+        let selected = channels.sorted().compactMap { index -> String? in
+          guard device.labels.indices.contains(index), !device.labels[index].isEmpty else { return nil }
+          return "IN \(index + 1) · \(device.labels[index])"
+        }
+        if !selected.isEmpty {
+          Text(selected.joined(separator: "  /  ")).font(.caption).foregroundStyle(skin.accent)
+        }
+        if selected.contains(where: { $0.localizedCaseInsensitiveContains("loopback") }) {
+          Text(tr("回环通道可能录入电脑声音。请检查信号来源，避免重复监听。",
+            "Loopback can include system audio. Check the source and avoid monitoring it twice."))
+            .font(.caption).foregroundStyle(skin.accent)
         }
       }
       Toggle(tr("耳机监听", "Headphone monitoring"), isOn: $monitor)
@@ -576,8 +600,8 @@ struct CapturePanel3: View {
       Text(
         monitor
           ? tr(
-            "请先连接耳机，避免扬声器回授。录音保留干声。",
-            "Connect headphones first to avoid feedback. Audio is recorded dry.")
+            "请先连接耳机并关闭声卡直通监听。软件监听为单声道，录音保留所选通道的干声。",
+            "Use headphones and turn off direct monitoring on the interface. Software monitoring is mono. Recording keeps the selected channels dry.")
           : tr(
             "保留干声，启用蓝图后可在新轨继续调节。",
             "Records dry audio. You can edit the copied effects on the new track.")
@@ -601,13 +625,14 @@ struct CapturePanel3: View {
       .font(.caption.monospacedDigit())
     }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(
       skin.inset, in: RoundedRectangle(cornerRadius: skin.radius))
-    recordButton(recorder.busy, !channels.isEmpty && remaining > 0 && available > 0) {
+    recordButton(recorder.busy, canRecord) {
       if recorder.busy {
         recorder.stop()
         return
       }
       let list = channels.sorted()
-      guard draft.parts.count + list.count <= 96 else {
+      let paired = stereo
+      guard draft.parts.count + (paired ? 1 : list.count) <= 96 else {
         problem = tr(
           "工程最多 96 轨，请减少输入通道", "The project supports up to 96 tracks. Select fewer inputs.")
         return
@@ -616,11 +641,12 @@ struct CapturePanel3: View {
       problem = ""
       recorder.begin(
         input: input, channels: list, duration: remaining, bytes: available, monitor: monitor,
-        rig: board
+        rig: board, stereo: paired, output: output
       ) { files, seconds in
         var ids = [UUID]()
         for (channel, data) in zip(list, files) {
-          let name = "Take \(takes.count+1) · IN \(channel+1)"
+          let suffix = paired ? "–\(channel+2)" : ""
+          let name = "Take \(takes.count+1) · IN \(channel+1)\(suffix)"
           var p = Part3(name: name, instrument: 4)
           if let board { p.rig = board }
           p.clips = [Clip3(name: name, audio: data, start: at, duration: min(remaining, seconds))]
@@ -630,6 +656,46 @@ struct CapturePanel3: View {
         takes.append(ids)
         use(takes.count - 1)
         changed = true
+      }
+    }
+  }
+  @ViewBuilder private var channelPicker: some View {
+    if inputCount == 0 {
+      Text(tr("请重新连接所选声卡并刷新，或选择其他输入。", "Reconnect the interface and refresh, or select another input."))
+        .foregroundStyle(skin.accent)
+    } else {
+      Picker(tr("录制通道", "Recording channels"), selection: $stereo) {
+        Text(tr("独立单声道", "Separate mono")).tag(false)
+        Text(tr("立体声对", "Stereo pair")).tag(true).disabled(inputCount < 2)
+      }.pickerStyle(.segmented).onChange(of: stereo) { _, paired in
+        let first = channels.min() ?? 0
+        if paired {
+          let pair = AudioPort3.stereoPairs(inputCount).first { $0.contains(first) }
+          channels = Set(pair ?? [0, 1])
+        } else {
+          channels = [max(0, min(first, inputCount - 1))]
+        }
+      }
+      if stereo {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 96))], spacing: 6) {
+          ForEach(AudioPort3.stereoPairs(inputCount), id: \.self) { pair in
+            pad("IN \(pair[0]+1)–\(pair[1]+1)", "", Set(pair) == channels, 30) {
+              channels = Set(pair)
+            }
+          }
+        }
+        Text(tr("左右声道合录为一条立体声轨。", "Capture left and right on one stereo track."))
+          .font(.caption)
+      } else {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 62))], spacing: 6) {
+          ForEach(0..<inputCount, id: \.self) { i in
+            pad("IN \(i+1)", "", channels.contains(i), 30) {
+              if channels.contains(i) { channels.remove(i) } else { channels.insert(i) }
+            }
+          }
+        }
+        Text(tr("每个选中的输入独立成轨。", "Record each selected input to its own track."))
+          .font(.caption)
       }
     }
   }

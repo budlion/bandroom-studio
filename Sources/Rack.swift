@@ -750,7 +750,12 @@ struct Rack: View {
       .buttonStyle(.plain).menuStyle(.borderlessButton)
       .focusable().focusEffectDisabled().focused($focused)
       .onKeyPress(phases: [.down, .up], action: handleKey)
-      .onChange(of: focused) { _, on in if !on { releaseKeyboard() } }
+      .onChange(of: focused) { _, on in
+        if !on {
+          releaseKeyboard()
+          s.releaseMIDI()
+        }
+      }
       .onChange(of: s.sheet) { _, sheet in
         if sheet.isEmpty { focused = true } else { releaseKeyboard() }
       }

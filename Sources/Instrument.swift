@@ -1,5 +1,128 @@
 import SwiftUI
 
+#if os(macOS)
+  private struct StageOutput: View {
+    @ObservedObject var s: Studio
+    @ObservedObject var desk: Desk3
+    let devices: [AudioPort3]
+    var body: some View {
+      Picker(tr("音频输出", "Audio output"), selection: Binding(
+        get: { desk.device },
+        set: { uid in
+          guard uid != desk.device, !s.running, s.held.isEmpty else { return }
+          s.stop()
+          desk.device = uid
+          s.audio.chooseOutput(uid) { try AudioPort3.route($0, to: uid) }
+        })
+      ) {
+        Text(tr("系统默认", "System default")).tag("")
+        if !desk.device.isEmpty && !devices.contains(where: { $0.id == desk.device }) {
+          Text(tr("设备不可用", "Unavailable")).tag(desk.device)
+        }
+        ForEach(devices) { device in Text(device.name).tag(device.id) }
+      }.disabled(s.running || !s.held.isEmpty)
+    }
+  }
+#endif
+
+private struct PerformanceMIDI: View {
+  @ObservedObject var s: Studio
+  @Environment(\.scenePhase) private var phase
+  @StateObject private var input = Keyboard3()
+  @State private var showing = false
+  @State private var source: UInt32 = 0
+  @State private var channel = 0
+  @State private var outputs = [AudioPort3]()
+  private var engaged: Bool { input.connected || input.connecting }
+  private func refresh() {
+    input.scan()
+    #if os(macOS)
+      DispatchQueue.global(qos: .utility).async {
+        let ports = AudioPort3.list(outputs: true)
+        DispatchQueue.main.async { outputs = ports }
+      }
+    #endif
+  }
+  var body: some View {
+    pad("MIDI", s.midiPedals.isEmpty ? "cable.connector" : "pianokeys", input.connected, 28) {
+      refresh()
+      showing = true
+    }
+    .accessibilityLabel(tr("MIDI 键盘", "MIDI keyboard"))
+    .accessibilityValue(displayStatus(input.label))
+    .popover(isPresented: $showing) { settings }
+    .onChange(of: input.ports.map(\.id)) { _, ids in
+      if !ids.contains(source) { source = 0 }
+    }
+    .onChange(of: input.connected) { _, connected in
+      guard connected else { return }
+      do {
+        try s.audio.start()
+        s.silent = s.audio.silent
+      } catch {
+        input.disconnect()
+        s.alert = error.localizedDescription
+      }
+    }
+    .onChange(of: s.acceptsPerformanceMIDI) { _, active in
+      if !active && engaged {
+        input.panic()
+        s.releaseMIDI()
+      }
+    }
+    .onChange(of: phase) { _, state in
+      if state != .active {
+        showing = false
+        input.shutdown()
+      }
+    }
+    .onDisappear { input.shutdown() }
+  }
+  private var settings: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      HStack {
+        Text(tr("MIDI 键盘", "MIDI keyboard")).font(.headline)
+        Spacer()
+        Button(tr("完成", "Done")) { showing = false }
+      }
+      Picker(tr("输入", "Input"), selection: $source) {
+        Text(tr("选择 MIDI 端口", "Select MIDI port")).tag(UInt32(0))
+        ForEach(input.ports) { port in Text(port.name).tag(port.id) }
+      }.disabled(engaged)
+      Picker(tr("通道", "Channel"), selection: $channel) {
+        Text(tr("全部", "All")).tag(0)
+        ForEach(1...16, id: \.self) { ch in Text("CH \(ch)").tag(ch) }
+      }.disabled(engaged)
+      #if os(macOS)
+        if let desk = s.desk {
+          StageOutput(s: s, desk: desk, devices: outputs).disabled(engaged)
+        }
+      #endif
+      Text(input.ports.isEmpty
+        ? tr("连接键盘后刷新端口。", "Connect your keyboard and refresh the ports.")
+        : displayStatus(input.label)).font(.callout)
+      if !s.midiPedals.isEmpty {
+        Label(tr("延音踏板按下", "Sustain pedal down"), systemImage: "pianokeys")
+      }
+      HStack {
+        if engaged {
+          Button(tr("断开", "Disconnect")) { input.disconnect() }
+          Button(tr("全部松开", "All notes off")) {
+            input.panic()
+            s.releaseMIDI()
+          }
+        } else {
+          Button(tr("刷新", "Refresh")) { refresh() }
+          Button(tr("连接", "Connect")) {
+            s.bindPerformanceMIDI(input)
+            input.connect(source, Part3(name: s.name(s.track), instrument: s.track), channel)
+          }.disabled(source == 0)
+        }
+      }.buttonStyle(.bordered)
+    }.frame(width: 265).padding().presentationCompactAdaptation(.popover)
+  }
+}
+
 let shapes = [
   "C": "x32010", "D": "xx0232", "E": "022100", "F": "133211", "G": "320003", "A": "x02220",
   "B": "x24442", "Am": "x02210", "Bm": "x24432", "Dm": "xx0231", "Em": "022000", "C7": "x32310",
@@ -95,6 +218,7 @@ struct Instrument: View {
   }
   func toolbar(_ split: Bool) -> some View {
     HStack(spacing: 7) {
+      if t != 4 { PerformanceMIDI(s: s) }
       if t == 1 {
         pad(s.l("效果器", "Pedals"), "switch.2", s.showBoard, 27) { s.showBoard.toggle() }
       }

@@ -83,6 +83,76 @@ import SwiftUI
     try check(desk.score == source && desk.undo.count == depth, "undo the entire tempo ramp in one step")
   }
 
+  @MainActor private static func checkStageMIDI(_ check: (Bool, String) throws -> Void) throws {
+    // Drive the performance callback and pull samples from the stage mixer
+    // directly. No port scan, device connection or audio engine start.
+    let stage = Studio(restore: false)
+    stage.producing = false
+    stage.select(0, 0)
+    let input = Keyboard3()
+    stage.bindPerformanceMIDI(input)
+    func send(_ kind: Int, _ channel: Int, _ a: Int, _ b: Int = 0) {
+      input.event(mach_absolute_time(), kind, channel, a, b)
+    }
+    let count = stage.song.events.count
+    stage.velocity = 33
+    send(9, 0, 60, 111)
+    try check(!input.monitor && stage.held.count == 1 && stage.held.values.first?.v == 111
+      && stage.velocity == 33, "stage uses one MIDI voice and preserves hardware velocity")
+    var samples = [Float](repeating: 0, count: 4096)
+    samples.withUnsafeMutableBufferPointer { stage.audio.mix.fill($0) }
+    try check(samples.allSatisfy(\.isFinite) && samples.contains { abs($0) > 0.0001 },
+      "stage piano MIDI produces audio without a hardware output")
+    send(11, 0, 64, 127)
+    send(9, 0, 60, 0)
+    send(9, 1, 60, 84)
+    try check(stage.held.count == 2, "pedal sustain and overlapping notes on separate channels")
+    send(11, 0, 64, 0)
+    try check(stage.held.count == 1 && stage.held.values.first?.v == 84, "pedal release is scoped")
+    send(11, 1, 64, 90)
+    send(8, 1, 60)
+    send(9, 1, 60, 92)
+    send(11, 1, 121)
+    try check(stage.held.count == 1 && stage.held.values.first?.v == 92 && stage.midiPedals.isEmpty,
+      "controller reset releases sustained notes but keeps a retriggered key")
+    send(11, 1, 123)
+    send(9, 15, 108, 127)
+    send(11, 15, 120)
+    send(9, 0, 109, 99)
+    send(9, 0, 20, 99)
+    try check(stage.held.isEmpty, "stage all notes off, all sound off and piano range")
+    stage.held[-1] = Note(t: 0, n: 60, s: -1, d: 1)
+    send(9, 0, 60, 112)
+    send(11, 0, 64, 127)
+    input.onDisconnect?()
+    try check(stage.held.count == 1 && stage.held[-1] != nil && stage.midiPedals.isEmpty,
+      "MIDI disconnect preserves computer keys")
+    stage.releaseAll()
+    stage.sheet = "tone"
+    send(9, 0, 61, 78)
+    stage.sheet = ""
+    try check(stage.held.isEmpty && !stage.dirty && stage.song.events.count == count,
+      "monitoring never writes to the score or plays over a modal editor")
+    send(9, 0, 21, 70)
+    send(11, 0, 64, 127)
+    stage.select(3, 0)
+    try check(stage.held.isEmpty && stage.midiPedals.isEmpty, "track changes clear pedal and voices")
+    send(9, 9, 38, 72)
+    try check(stage.held.values.first?.n == 1, "stage drum kit translates MIDI key numbers")
+    stage.select(0, 0)
+    stage.rec = true
+    stage.limit = 16
+    stage.origin = stage.audio.mix.now
+    send(9, 0, 60, 72)
+    send(11, 0, 64, 127)
+    send(8, 0, 60)
+    stage.audio.mix.advance(to: stage.origin + sampleFrame(2 * stage.song.step))
+    send(11, 0, 64, 0)
+    stage.rec = false
+    try check(stage.song.events.count == count + 1 && stage.song.events.last?.v == 72
+      && stage.song.events.last?.d == 2, "explicit stage recording captures pedal length and velocity")
+  }
+
   @MainActor static func main() throws {
     func check(_ value: Bool, _ name: String) throws {
       if !value { throw OpusError("FAILED " + name) }
@@ -112,6 +182,7 @@ import SwiftUI
     try checkWAVTail(check)
     try checkPianoHints(check)
     try checkTempoBridge(check)
+    try checkStageMIDI(check)
     try check(
       d.score.noteCount == 1249 && d.score.parts.count == 13 && d.score.parts[0].zones.count == 16
         && !d.score.impulses[1].isEmpty, "demo media")

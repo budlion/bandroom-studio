@@ -61,6 +61,10 @@ final class Studio: ObservableObject {
   @Published var fret = 0
   @Published var shape = [0, 1, 0, 2, 3, -1]
   @Published var held = [Int: Note]()
+  // Reserve a block away from the computer-key offsets and live API IDs.
+  private static let midiKeys = -4096 ..< -2048
+  @Published private(set) var midiPedals = Set<Int>()
+  private var sustainedMIDI = Set<Int>()
   @Published var sheet = ""
   @Published var alert = ""
   @Published var notice = ""
@@ -399,14 +403,17 @@ final class Studio: ObservableObject {
       alert = error.localizedDescription
       return
     }
+    let strength = track == 3 ? 1.22 - 1.25 * abs(u - 0.5) : 0.55 + 0.7 * u
+    strike(key, n, clip(Int(Double(velocity) * strength), 1, 127), string, fret)
+  }
+  private func strike(_ key: Int, _ n: Int, _ strength: Int, _ string: Int?, _ fret: Int?) {
     let x = Double(audio.mix.now - origin) / (44100 * song.step)
     let lag = [1, 2, 6, 7].contains(track)
     let s =
       rec && x >= Double((queueStart) * 16) && x < Double(limit)
       ? clip(Int(lag ? floor(x) : x.rounded()), 0, limit - 1) : -1
-    let strength = track == 3 ? 1.22 - 1.25 * abs(u - 0.5) : 0.55 + 0.7 * u
     let e = Note(
-      t: track, n: n, s: s, d: 1, v: clip(Int(Double(velocity) * strength), 1, 127),
+      t: track, n: n, s: s, d: 1, v: strength,
       lag: lag && s >= 0 ? max(0, (x - Double(s)) * song.step) : 0, string: string, fret: fret)
     held[key] = e
     audio.mix.add(e, audio.mix.now, rate * 620, song, mic, Float(song.volume[track]))
@@ -414,7 +421,9 @@ final class Studio: ObservableObject {
   var queueStart = 0
   func release(_ key: Int) {
     guard var e = held.removeValue(forKey: key) else { return }
-    let tail = (strum && track == 1 || [6, 7].contains(track)) ? 37485 : sustain ? rate * 3 : 0
+    // The hardware pedal already defers note-off. Do not add the touch Hold delay.
+    let tail = Self.midiKeys.contains(key) ? 0
+      : (strum && track == 1 || [6, 7].contains(track)) ? 37485 : sustain ? rate * 3 : 0
     audio.mix.off(e.id, delay: tail)
     if rec && e.s >= 0 && song.events.count < 16384 {
       if e.t != 3 {
@@ -426,7 +435,61 @@ final class Studio: ObservableObject {
       dirty = true
     }
   }
-  func releaseAll() { for k in Array(held.keys) { release(k) } }
+  func releaseAll() {
+    midiPedals.removeAll()
+    sustainedMIDI.removeAll()
+    for k in Array(held.keys) { release(k) }
+  }
+  func bindPerformanceMIDI(_ input: Keyboard3) {
+    // Use the stage mixer for sound, recording and key highlights. The capture
+    // panel's independent monitor must not play another copy of each note.
+    input.monitor = false
+    input.onPerformance = { [weak self] kind, channel, a, b in
+      self?.performanceMIDI(kind, channel, a, b)
+    }
+    input.onDisconnect = { [weak self] in self?.releaseMIDI() }
+  }
+  func releaseMIDI() {
+    midiPedals.removeAll()
+    sustainedMIDI.removeAll()
+    for key in Array(held.keys) where Self.midiKeys.contains(key) { release(key) }
+  }
+  var acceptsPerformanceMIDI: Bool {
+    !producing && mode == 0 && track != 4 && sheet.isEmpty && alert.isEmpty
+      && !opening && !exporting && !busy
+  }
+  private func performanceMIDI(_ kind: Int, _ channel: Int, _ a: Int, _ b: Int) {
+    guard acceptsPerformanceMIDI else { return }
+    let first = Self.midiKeys.lowerBound + channel * 128
+    if kind == 11 {
+      guard [64, 120, 121, 123].contains(a) else { return }
+      if a == 64, b >= 64 {
+        midiPedals.insert(channel)
+        return
+      }
+      midiPedals.remove(channel)
+      let all = a == 120 || a == 123
+      for key in Array(held.keys) where (first..<(first + 128)).contains(key) {
+        if sustainedMIDI.remove(key) != nil || all { release(key) }
+      }
+      return
+    }
+    guard kind == 8 || kind == 9 else { return }
+    let key = first + a
+    if kind == 8 || b == 0 {
+      if held[key] != nil && midiPedals.contains(channel) {
+        sustainedMIDI.insert(key)
+      } else {
+        release(key)
+      }
+      return
+    }
+    let note = track == 3 ? drums.firstIndex(of: a) ?? -1 : a
+    guard (low[track]...high[track]).contains(note) else { return }
+    sustainedMIDI.remove(key)
+    release(key)
+    strike(key, note, b, nil, nil)
+  }
   func output(_ ext: String, _ t: Int? = nil) {
     stop()
     busy = true

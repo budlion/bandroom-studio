@@ -69,6 +69,7 @@ private final class Playback3: @unchecked Sendable {
         let p = try AVAudioPlayer(data: data)
         #if os(macOS)
           if !device.isEmpty {
+            _ = try AudioPort3.resolve(device, outputs: true)
             p.currentDevice = device
             guard p.currentDevice == device else { throw OpusError("所选设备不可用，请在母带面板重新选择") }
           }

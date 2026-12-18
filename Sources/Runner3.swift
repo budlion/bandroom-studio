@@ -5,7 +5,8 @@
       studio --from blank|demo|canon|jade|rock|FILE [--js FILE] [--expect SHA256]
              [--out NEW_DIRECTORY] [--stems all|0,1] [--rate 44100|48000|96000] [--bits 16|24|32]
              [--irA FILE] [--irB FILE] [--audio TRACK FILE BEAT] [--bank TRACK] [--zone TRACK FILE ROOT VELOCITY]
-             [--only project|audio|score|mix] [--tail SECONDS] [--au-list | --instruments]
+             [--only project|audio|score|mix] [--tail SECONDS] [--au-list | --instruments | --devices]
+      --devices     List audio inputs, outputs and MIDI sources without opening a recording session.
       --only mix    Write mix.wav alone. Incompatible with --stems.
       --only audio  Include the editable project, embedded media and report alongside the audio.
       --tail        Render 0–12 seconds of decay after the score (default 0, total at most 900).
@@ -58,6 +59,17 @@
           let file = try require()
           guard let q = Double(try require()), q.isFinite, q >= 0 else { throw Failure.invalid }
           assets.append(("audio", i, file, q, 0, 0))
+        case "--devices":
+          func ports(_ outputs: Bool) -> [[String: Any]] {
+            AudioPort3.list(outputs: outputs).map { p in
+              ["name": p.name, "channels": p.channels, "labels": p.labels, "rate": p.sampleRate]
+            }
+          }
+          try Commands.printJSON([
+            "audioInputs": ports(false), "audioOutputs": ports(true),
+            "midiSources": Port3.midi().map(\.name),
+          ] as [String: Any])
+          return
         case "--au-list", "--instruments":
           try Commands.printJSON(
             Plugins3.list(instrument: flag == "--instruments").map {
