@@ -81,3 +81,46 @@ Start by extracting the storage boundary and immutable render request where test
 | 发布 | 按[发布流程](RELEASING.md)校验三个压缩包与摘要。版本标签生成待审阅的草稿。公开发布、签名与硬件验证分别记录。 |
 
 优先把测试中暴露问题的存储逻辑和渲染请求从界面状态中分离。保留两个应用目标和共用的 Swift 源码。等构建耗时或引擎复用需求有明确证据时再评估拆包。
+
+## Hardware acceleration · 18 December 2026
+
+**Decision.** Keep Accelerate for audio processing. Keep a GPU command queue out of the real-time callback. There is no global hardware switch to enable. The Metal code below lives only in an optional test executable. The hardware assessment and the screen-size work add no new device requirement.
+
+### Measured cost per waveform overview, milliseconds
+
+Apple M4, macOS 27.3, Xcode 27.2, optimized Swift. Run from a source checkout on a Metal-capable Mac.
+
+```sh
+work=$(mktemp -d)
+xcrun swiftc -O Tests/WavePeakBench.swift -o "$work/peaks"
+for trial in 1 2 3
+do
+  "$work/peaks" > "$work/peaks-$trial.csv"
+done
+```
+
+| Mono samples at 44.1 kHz | Swift loop | Accelerate vDSP | Metal including input copy | Metal with input ready |
+| ---: | ---: | ---: | ---: | ---: |
+| 256 | 0.00033 | 0.00150 | 0.18263 | 0.18354 |
+| 1,024 | 0.00121 | 0.00558 | 0.19342 | 0.18883 |
+| 44,100 · 1 s | 0.03983 | 0.19883 | 0.18883 | 0.18442 |
+| 2,646,000 · 60 s | 0.83304 | 0.34604 | 0.68642 | 0.35696 |
+| 7,938,000 · 180 s | 3.17713 | 0.61171 | 1.75208 | 0.75633 |
+
+Each cell is the median of three process medians. Each process warms up once, rotates execution order and times nine runs with allocated buffers. The benchmark reproduces the zero-inclusive min/max bucket calculation in WaveEdit3 with up to 65,536 pairs. Every pair is checked for exact agreement on finite synthetic input after each pass. Both GPU paths include command encoding, submission and waiting. Only the copy column includes filling a shared Metal buffer. Compilation, file decoding, chunk boundaries, verification, drawing and audio I/O are outside the timer. This is a single kernel on one machine. It cannot predict frame rate, round-trip latency, energy use, or performance on Intel or iPhone. The small rows model peak extraction, not an entire audio callback.
+
+### Where acceleration pays
+
+| Path | Action and evidence to collect |
+| --- | --- |
+| Live instruments, MIDI, monitoring, guitar chains | Preserve the CPU path. At 48 kHz a 64-frame buffer lasts 1.33 ms, shared with the rest of the chain. Never wait on a GPU fence in the callback. Measure actual misses and p99 render times at 64/128/256 frames on the interface, including hot unplug and sustained notes. Consider [audio workgroups](https://developer.apple.com/documentation/audiotoolbox/understanding-audio-workgroups) only for additional real-time worker threads. |
+| Reverb, mastering and waveforms | Render3 already uses FFT and complex multiplication, Master3 uses gain, convolution and peak operations, WaveEdit3 uses [vDSP](https://developer.apple.com/documentation/accelerate/vdsp) reductions. For one-sample buckets, measure an inline CPU path including decoding before changing the app. |
+| Dense piano roll, waveform zoom and pedal graph | Measure dropped frames at 120 Hz and 60 Hz, idle energy and main-thread work at 32∶9 with playback running. Cull invisible objects and cache static geometry first. Prototype [Metal](https://developer.apple.com/documentation/metal) for spectrogram tiles or sustained dense redraws only if the drawing cost still misses the frame budget. Preserve SwiftUI controls and accessibility. |
+| Batch stems, long impulse responses | Profile the complete offline export. Try batched FFT only when many independent blocks can share buffers. Include transfers, cancellation, peak memory and cold starts. Compare the full output and tail to the CPU reference. |
+| Future local transcription, separation or pitch estimation | Compare [Core ML compute units](https://developer.apple.com/documentation/coreml/mlcomputeunits) independently per model and device. Retain CPU support and a way to cancel work. Current rule-based arranging, Strudel parsing, file I/O and MIDI events have no measured reason for GPU migration. |
+
+The offline baseline at commit `3a1f5cc` covered 14 cases and 132,898 blocks without a schedule-plus-fill budget miss. Device I/O was disabled. Real interface testing is tracked in [issue 6](https://github.com/budlion/bandroom-studio/issues/6).
+
+### 中文结论
+
+保留现有 CPU 向量化。M4 上三分钟单声道波形的峰值计算，vDSP 为 0.612 毫秒，Metal 加拷贝为 1.752 毫秒，预先装入缓冲区仍需 0.756 毫秒。短音频一个桶只有一个采样时，直接用 Swift 循环更快。以上只测峰值计算，没有计入文件解码、绘制和声卡往返。实时监听、MIDI 和吉他效果链应避免同步等待 GPU。优先在真机上测低缓冲下的丢帧和声音中断。未来频谱瀑布图、超宽屏密集重绘或大批量离线卷积可单独验证 Metal 的收益。音源分离、转谱等端侧模型可对比 Core ML 的计算设备选项。保留 CPU 路径和可取消操作。
