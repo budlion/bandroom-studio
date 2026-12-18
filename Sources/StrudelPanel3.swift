@@ -53,6 +53,10 @@ struct StrudelPanel3: View {
   @State private var token = UUID()
   @State private var render: Task<Void, Never>?
 
+  static func cycleLabel(_ value: Int) -> String {
+    tr("\(value) 周期", value == 1 ? "1 cycle" : "\(value) cycles")
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 9) {
       HStack {
@@ -77,7 +81,7 @@ struct StrudelPanel3: View {
       HStack {
         Stepper(tr("起始 \(bar + 1)", "Bar \(bar + 1)"), value: $bar, in: 0...max(0,d.score.bars.count-1))
         Spacer(minLength: 10)
-        Stepper(tr("\(cycles) 周期", "\(cycles) cycles"), value: $cycles, in: 1...64)
+        Stepper(Self.cycleLabel(cycles), value: $cycles, in: 1...64)
       }.font(.callout)
       Text(tr("兼容子集 · 每周期 4 个四分拍，跟随工程速度。", "Subset · 4 quarter notes per cycle at project tempo."))
         .font(.caption)
@@ -86,9 +90,10 @@ struct StrudelPanel3: View {
         VStack(alignment: .leading, spacing: 3) {
           if let take {
             let parts = take.project.parts.dropFirst(take.firstPart)
-            Text(tr("新增 \(parts.count) 轨 · \(parts.reduce(0) { $0 + $1.notes.count }) 音符",
-              "\(parts.count) new tracks · \(parts.reduce(0) { $0 + $1.notes.count }) notes")
-              + String(format: " · %.2f s", take.duration)).bold()
+            let notes = parts.reduce(0) { $0 + $1.notes.count }
+            let counts = tr("新增 \(parts.count) 轨 · \(notes) 音符",
+              "Tracks added \(parts.count) · Notes \(notes)")
+            Text(counts + String(format: " · %.2f s", take.duration)).bold()
             Text(parts.map { $0.name }.joined(separator: " / "))
           }
           Text(status.isEmpty ? tr("仅试听新增轨。写入后可一次撤销。", "Preview new tracks only. One undo removes the import.") : status)
