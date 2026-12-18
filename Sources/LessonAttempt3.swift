@@ -42,7 +42,7 @@ struct LessonAttempt3 {
     if lesson == .undo {
       scratch.change { $0.notes.append(Tone3(pitch: 61, start: 2, duration: 0.5)) }
     }
-    if lesson == .pedals || lesson == .mix { scratch.focus = baseline.parts[1].id }
+    if [.pedals, .compare, .mix, .pan].contains(lesson) { scratch.focus = baseline.parts[1].id }
     return scratch
   }
 
@@ -63,6 +63,7 @@ struct LessonAttempt3 {
       return original.isSubset(of: Set(piano.notes.map(\.id))) && piano.notes.contains { !original.contains($0.id) && $0.start >= 0 && $0.start < 4 }
     case .undo: return s == baseline && !d.redo.isEmpty
     case .mix: return guitar.volume < baseline.parts[1].volume
+    case .pan: return guitar.pan > 0 && piano.pan == 0
     case .tempo: return bar.bpm < 100 && bar.endBPM < 100
     case .automation: return !(piano.curves["volume"] ?? []).isEmpty
     case .tone: return piano.piano != baseline.parts[0].piano
@@ -72,6 +73,7 @@ struct LessonAttempt3 {
       return before.pedals.contains { old in
         rig.pedals.contains { $0.id == old.id && $0.values != old.values }
       }
+    case .compare: return !guitar.rigCues.isEmpty && piano == baseline.parts[0]
     case .strudel: return s.parts.count == 3 && s.strudelOriginal != nil && s.parts.dropFirst(2).contains { !$0.notes.isEmpty }
     case .record: return s.parts.count == 3 && s.strudelOriginal == nil && !s.parts[2].notes.isEmpty
     case .plugins:
