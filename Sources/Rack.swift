@@ -1108,6 +1108,7 @@ struct Rack: View {
     HStack(spacing: 5) {
       pad(s.l("制作台", "Studio"), "chevron.left", false, 32) { s.returnToStudio() }
         .accessibilityLabel(s.l("返回制作台", "Return to Studio"))
+        .accessibilityIdentifier("stage.studio")
         .accessibilityHint(s.l("自动保存演奏草稿，不改动制作台工程", "Save the draft and leave the Studio project unchanged"))
       if s.full {
         let title = tr(s.song.title)
@@ -1214,6 +1215,7 @@ struct Rack: View {
           Image(systemName: s.rec ? "stop.fill" : "record.circle").font(.title2).foregroundStyle(
             .red))
       }.accessibilityLabel(s.rec ? s.l("停止录音", "Stop recording") : s.l("录音", "Record"))
+        .accessibilityIdentifier(s.rec ? "stage.stop-recording" : "stage.record")
       if !short {
         pad("", "repeat", s.song.loop, 38) {
           s.song.loop.toggle()

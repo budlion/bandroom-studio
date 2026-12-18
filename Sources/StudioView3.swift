@@ -412,7 +412,7 @@ struct StudioView3: View {
     let title = s.l("乐器演奏", "Play instruments")
     return pad(compact ? s.l("乐器", "Instruments") : title, "pianokeys", true, 33) {
       s.openInstruments(d.part.instrument)
-    }.accessibilityLabel(title).help(title)
+    }.accessibilityLabel(title).help(title).accessibilityIdentifier("studio.instruments")
   }
   func clockText(_ sec: Double) -> String {
     String(format: "%02d:%02d", Int(sec) / 60, Int(sec) % 60)
