@@ -10,6 +10,99 @@ import SwiftUI
     let pieces = marked.components(separatedBy: "|")
     return StrudelGuide3.guide(pieces.joined(), NSRange(location: pieces[0].utf16.count, length: 0))
   }
+  static func compareRigs() throws {
+    let desk = Desk3(vault: nil)
+    var score = Opus()
+    score.bars = Array(repeating: Bar3(n: 2, bpm: 240, endBPM: 240), count: 6)
+    score.bars[2].endBPM = 180
+    let guitar = Part3(name: "Guitar", instrument: 1,
+      notes: [Tone3(pitch: 57, start: 2, duration: 3), Tone3(pitch: 61, start: 6, duration: 2)])
+    let samples = (0..<22050).map { Float(sin(Double($0) * 0.035) * 0.15) }
+    let dry = try Bounce3(left: samples, right: samples, lufs: -20, peakDB: -14)
+      .wav(rate: 44100, bits: 24)
+    var audio = Part3(name: "Dry recording", instrument: 4)
+    audio.clips = [Clip3(name: "Fixture", audio: dry, start: 2, duration: 0.5)]
+    score.parts = [guitar, audio]
+    let previous = RigCue3(beat: 0, rig: GuitarRig(source: .nylon))
+    score.parts[0].rigCues = [previous]
+    desk.install(score)
+    desk.seek(2)
+    let rev = desk.revision
+    func request(track: UUID = guitar.id, first: Int = 1, a: Int = 2, b: Int = 4) -> RigRequest3 {
+      RigRequest3(revision: rev, track: track, cursor: 2, first: first, a: a, b: b)
+    }
+    let scope = request()
+    var rendered = try scope.render(score)
+    let seconds = score.clock.times[5] - score.clock.times[1]
+    try check(rendered.clips.count == 3 &&
+      rendered.clips.allSatisfy { abs($0.seconds - seconds) < 1.0 / 44100 &&
+        $0.wav.starts(with: Data("RIFF".utf8)) && $0.gain > 0 && $0.gain <= 1 } &&
+      rendered.clips[1].wav != rendered.clips[2].wav &&
+      desk.revision == rev && desk.score == score,
+      "AUD-01 four bars follow a tempo ramp in three complete, uncommitted mixes")
+    let version = rendered.projects[1]
+    let cues = version.parts[0].rigCues
+    try check(cues.map(\.beat) == [0, 2, 10] && cues[1].rig.source == .nylon &&
+      cues[2].rig == previous.rig && version.parts[0].notes == guitar.notes &&
+      version.parts[1] == audio && version.master == score.master,
+      "Rig scenes preserve instrument source, accompaniment and original material")
+    let levels = rendered.clips.map { $0.lufs + 20 * log10(Double($0.gain)) }
+    try check(levels.allSatisfy { abs($0 - levels[0]) <= 0.5 },
+      "Audition gains bring all three mixes within 0.5 LU")
+    let direct = GuitarRig.presets.count - 1
+    let audioRequest = request(track: audio.id, a: direct)
+    var recorded = try audioRequest.render(score)
+    recorded.finished(1, successfully: true)
+    try check(recorded.clips[1].blocked != nil && !recorded.canKeep(1, for: audioRequest) &&
+      recorded.clips[2].blocked == nil && recorded.projects.allSatisfy {
+        $0.parts[1].clips == audio.clips && $0.parts[0] == score.parts[0]
+      }, "Recorded bytes survive both alternatives and unchanged audio cannot be kept")
+    let finalPhrase = try request(first: 3).projects(score)
+    try check(finalPhrase[1].parts[0].rigCues.map(\.beat) == [0, 6],
+      "A phrase ending with the song adds no out-of-range restore cue")
+    var boundary = score
+    let following = RigCue3(beat: 10, rig: .crunch)
+    boundary.parts[0].rigCues.append(following)
+    let retained = try scope.projects(boundary)
+    try check(retained[1].parts[0].rigCues.last == following &&
+      retained[1].parts[0].rigCues.count == 3,
+      "An existing scene immediately after the phrase wins")
+    for beat in [2.0, 8.5] {
+      var conflict = score
+      conflict.parts[0].rigCues.append(RigCue3(beat: beat, rig: .crunch))
+      try check((try? scope.projects(conflict)) == nil, "Never overwrite a scene at beat \(beat)")
+    }
+    var silent = score
+    silent.parts[1].solo = true
+    try check((try? scope.projects(silent)) == nil &&
+      (try? request(first: 5).projects(score)) == nil && (try? request(a: 4).projects(score)) == nil,
+      "Solo exclusions, empty bars and duplicate presets are rejected")
+    silent = score
+    silent.parts[0].au = "Untrusted"
+    try check((try? scope.render(silent)) == nil, "Reject Audio Units before opening them")
+    rendered.finished(1, successfully: false)
+    try check((try? rendered.apply(1, for: scope, to: desk)) == nil,
+      "Interrupted playback cannot commit")
+    rendered.finished(1, successfully: true)
+    desk.focus = audio.id
+    try check((try? rendered.apply(1, for: scope, to: desk)) == nil,
+      "A change of track invalidates adoption")
+    desk.focus = guitar.id
+    desk.seek(3)
+    try check((try? rendered.apply(1, for: scope, to: desk)) == nil,
+      "Moving the cursor prevents adoption of the old selection")
+    desk.seek(2)
+    try check((try? rendered.apply(1, for: request(a: 3), to: desk)) == nil &&
+      (try? rendered.apply(2, for: scope, to: desk)) == nil &&
+      (try? rendered.apply(1, for: request(first: 0), to: desk)) == nil && desk.score == score,
+      "Only the exact preset and phrase heard in full can be adopted")
+    try rendered.apply(1, for: scope, to: desk)
+    try check(desk.score == version && desk.revision != rev,
+      "Apply only the selected version without preview gain")
+    desk.history(false)
+    try check(desk.score == score && (try? rendered.apply(1, for: scope, to: desk)) == nil,
+      "One undo restores the score and rejects the stale comparison")
+  }
   static func rigLayouts() throws {
     let previous = StudioLanguage.shared.english
     defer { StudioLanguage.shared.english = previous }
@@ -94,6 +187,11 @@ import SwiftUI
       try render(Blueprint(s: studio), "EditorRig-\(width)", CGSize(width: width, height: height))
     }
     try check(studio.song.rig == before, "Blueprint layout leaves graph and positions unchanged")
+    desk.add(1)
+    for (width, height) in [(320, 540), (550, 440)] {
+      StudioLanguage.shared.english = width == 320
+      try render(RigCompare3(d: desk), "EditorCompare-\(width)", CGSize(width: width, height: height))
+    }
   }
   static func panelLayouts() throws {
     let previous = StudioLanguage.shared.english
@@ -165,6 +263,7 @@ import SwiftUI
   static func main() throws {
     let app = NSApplication.shared
     try rigLayouts()
+    try compareRigs()
     func suggestions(_ marked: String) -> [String] { guide(marked).choices.map(\.label) }
     try check(suggestions("no|").first == "note", "call completion")
     try check(suggestions("stack(\n  note(60), s(\"h|\"))") == ["hh", "ht"], "drum context")
