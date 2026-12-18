@@ -34,7 +34,7 @@ fi
 
 echo "Running CLI stress tests"
 binary="$scratch/build/Build/Products/Release/Bandroom.app/Contents/MacOS/Bandroom"
-python3 -I Tests/Stress3.py "$binary" "$scratch/stress.json"
+python3 -I Tests/Stress3.py "$binary" "${BANDROOM_REPORT:-$scratch/stress.json}"
 
 echo "Checking simulated input, MIDI, MusicXML and notation"
 DEST="$scratch/modules" bash Tests/check-modules.sh

@@ -1,22 +1,142 @@
-name: Build and test
+name: Build, test and deliver
 
-"on":
+on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
     branches: [main]
+  merge_group:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: bandroom-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
+  repository:
+    name: Check repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check tag ancestry
+        if: startsWith(github.ref, 'refs/tags/')
+        run: git merge-base --is-ancestor HEAD refs/remotes/origin/main
+      - name: Check workflow syntax
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/lint.tar.gz" \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/lint.tar.gz" | sha256sum -c -
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/lint.tar.gz" actionlint
+          "$RUNNER_TEMP/actionlint" -color -shellcheck="" -pyflakes=""
+      - name: Validate the sample bank, scripts, links and PDFs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qpdf
+          python3 -I scripts/check-repository.py
+
   verify:
+    name: Apple builds and offline tests
+    needs: repository
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build macOS and iOS Simulator targets and run offline tests
+      - name: Build both targets, stress-test and check rendering
+        env:
+          BANDROOM_REPORT: ${{ runner.temp }}/stress.json
         run: ./scripts/verify.sh --with-ios
+      - name: Retain performance and round-trip results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stress-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/stress.json
+          retention-days: 14
+          if-no-files-found: warn
+
+  package:
+    name: Build unsigned archives
+    needs: repository
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    outputs:
+      artifact: ${{ steps.build.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Package and render from the extracted app
+        id: build
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            series=$(awk -F'"' '/MARKETING_VERSION:/ {print $2; exit}' project.yml)
+            version="$series.0-dev.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+          fi
+          ./scripts/package.sh "$version" "$RUNNER_TEMP/dist"
+          echo "artifact=Bandroom-Studio-$version-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.build.outputs.artifact }}
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  delivery:
+    name: Verify downloaded archives
+    needs: [verify, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.package.outputs.artifact }}
+      - name: Verify all three ZIPs after transfer
+        run: |
+          test "$(find . -maxdepth 1 -name '*.zip' | wc -l)" -eq 3
+          sha256sum ./*.zip | sort | diff - <(sort SHA256SUMS)
+          for archive in ./*.zip; do unzip -tq "$archive"; done
+          {
+            echo "### Verified downloads"
+            echo 'Unsigned universal macOS, arm64 iOS Simulator, documentation and agent skill.'
+            echo ' '
+            sed 's/^/    /' SHA256SUMS
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  draft:
+    name: Create a draft for a version tag
+    needs: [delivery, package]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.package.outputs.artifact }}
+      - name: Stage a draft without publishing or replacing a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum ./*.zip | sort | diff - <(sort SHA256SUMS)
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --draft --verify-tag --generate-notes "${flags[@]}" \
+            --title "Bandroom Studio $GITHUB_REF_NAME" \
+            --notes "Unsigned test builds for macOS (arm64 and x86_64) and iOS Simulator (arm64). Includes the user guides and agent skill. Check SHA256SUMS before use." \
+            ./*.zip SHA256SUMS

@@ -20,10 +20,12 @@ __pycache__/
 *.bandroom
 **/scripts/runtime-path
 /AgentRuntime/
+/dist/
 /exports/
 /takes/
 .env
 .env.*
+*.p8
 *.p12
 *.mobileprovision
 *.cer

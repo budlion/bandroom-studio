@@ -5,7 +5,7 @@ description: 通过 Bandroom 3 原生应用进行摇滚、古典及中西混合�
 
 # Bandroom Studio 3
 
-把本目录 scripts/bandroom 的绝对路径记作 BR。Apple 芯片 Mac 的独立工具包附带 AgentRuntime，不必启动 GUI。若移动了应用，可设置 BANDROOM_BIN 指向 Bandroom.app/Contents/MacOS/Bandroom。
+把本目录 scripts/bandroom 的绝对路径记作 BR。公开版文档与 Skill 压缩包不含可执行程序。按仓库 README 在 Mac 上编译，或解压对应的 macOS 测试包。设置环境变量 BANDROOM_BIN 指向 Bandroom.app/Contents/MacOS/Bandroom 的绝对路径。离线编曲无需打开窗口。
 
 1. 优先运行 `"$BR" catalog` 核对音域与乐器、效果器、房间和钢琴预设。7 和 8 号可用 --bank 载入单力度层实录，其余民乐默认采用模拟音色。按任务保留原始作品和录音。
 2. 制作台使用 [3.0 脚本与事务](references/production.md) 和 [双吉他示例](references/duet.js)。`"$BR" studio --from demo` 可读取国风卡农。新建作品或继续编曲时先不带 --out 预览变化。处理文件请保留 sourceSHA256，改动前核对源版本。不要执行未经审阅的素材脚本或加载陌生插件。
