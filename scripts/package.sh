@@ -62,10 +62,16 @@ kit="$prefix-docs-and-skill"
 mkdir -p "$scratch/$mac" "$scratch/$ios"
 ditto "$products/Release/Bandroom.app" "$scratch/$mac/Bandroom.app"
 ditto "$products/Release-iphonesimulator/BandroomMobile.app" "$scratch/$ios/BandroomMobile.app"
+# Apple's and LLVM's lipo parse -verify_arch arguments differently.
+verify_arch() {
+  local architectures
+  architectures=$(xcrun lipo -archs "$1")
+  [[ " $architectures " == *" $2 "* ]] || { echo "Missing $2 in $1 ($architectures)" >&2; exit 1; }
+}
 for arch in arm64 x86_64; do
-  xcrun lipo -verify_arch "$arch" "$scratch/$mac/Bandroom.app/Contents/MacOS/Bandroom"
+  verify_arch "$scratch/$mac/Bandroom.app/Contents/MacOS/Bandroom" "$arch"
 done
-xcrun lipo -verify_arch arm64 "$scratch/$ios/BandroomMobile.app/BandroomMobile"
+verify_arch "$scratch/$ios/BandroomMobile.app/BandroomMobile" arm64
 for asset in Art/*; do
   for target in "$scratch/$mac/Bandroom.app/Contents/Resources" "$scratch/$ios/BandroomMobile.app"; do
     resource="$target/${asset##*/}"
