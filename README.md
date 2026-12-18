@@ -94,4 +94,4 @@ Run `./scripts/verify.sh --with-ios` for the [CI checks](.github/workflows/ci.ym
 
 ## Licensing
 
-The original code and documentation use the [MIT license](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for the FluidR3-derived bank, the recorded instruments, the Detmold impulse response, abcjs, sprintf and Acorn. Preserve their credits when redistributing the assets. The reference handbook and its extracted artwork are excluded.
+The original code, documentation and artwork are licensed under the [Apache License, Version 2.0](LICENSE). Section 3 covers the patent grant. See [NOTICE](NOTICE) for attribution. See [third-party notices](THIRD_PARTY_NOTICES.md) for the FluidR3-derived bank, the recorded instruments, the Detmold impulse response, abcjs, sprintf and Acorn. Preserve their credits when redistributing the assets. The reference handbook and its extracted artwork are excluded.

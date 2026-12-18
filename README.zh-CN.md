@@ -94,4 +94,4 @@ studio.curve(violin, "expression", [[0, 0.45], [3, 1]], "smooth")
 
 ## 许可
 
-原创代码与文档采用 [MIT](LICENSE)。FluidR3 音库、民族乐器录音、德特莫尔德音乐厅响应、abcjs、sprintf 与 Acorn 沿用原许可，详见[第三方声明](THIRD_PARTY_NOTICES.md)。分发素材时请保留署名。公开版不包含参考手册及其提取图片。
+原创代码、文档与美术资源采用 [Apache License 2.0](LICENSE)，第 3 条说明专利授权。署名见 [NOTICE](NOTICE)。FluidR3 音库、民族乐器录音、德特莫尔德音乐厅响应、abcjs、sprintf 与 Acorn 沿用原许可，详见[第三方声明](THIRD_PARTY_NOTICES.md)。分发素材时请保留署名。公开版不包含参考手册及其提取图片。

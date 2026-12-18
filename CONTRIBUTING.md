@@ -41,4 +41,4 @@ When changing target settings or adding source files, update [project.yml](proje
 - Target `main`. Describe the user-visible change, link any related issue and list the checks you ran.
 - Add a regression test for a bug fix. For UI changes, include a screenshot at the affected window or device size.
 - Keep builds, local sessions and personal Xcode settings out of the patch.
-- Contribute source under the [MIT license](LICENSE). For new samples, artwork or third-party code, include the source, license and required credits alongside the files.
+- Contribute source under the [Apache License, Version 2.0](LICENSE). For new samples, artwork or third-party code, include the source, license and required credits alongside the files.
