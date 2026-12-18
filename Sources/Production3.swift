@@ -72,6 +72,7 @@ extension Opus {
     switch ext.lowercased() {
     case "mid", "midi": return try Exchange3.readMIDI(data).checked()
     case "xml", "musicxml": return try Exchange3.readXML(data).checked()
+    case "strudel": return try Strudel3.read(data)
     case "abc":
       return try Opus.from(
         ScoreScript.run(String(decoding: data, as: UTF8.self), on: Song(), abc: true)
@@ -159,6 +160,7 @@ extension Opus {
     }
     var refs = [Data: Data]()
     var masked = self
+    masked.strudelOriginal = nil
     masked.mapAssets { d in
       if d.isEmpty { return d }
       let key = Data(UUID().uuidString.utf8)
@@ -171,7 +173,7 @@ extension Opus {
     try bind("presets", e.encode(GuitarRig.presets.map { $0.2 }))
     try bind("rooms", e.encode(Hall.presets.map { $0.2 }))
     try bind("defaultPart", e.encode(Part3(name: "", instrument: 0)))
-    for name in ["production", "syntax", "guard"] {
+    for name in ["production", "strudel", "syntax", "guard"] {
       guard let url = Bundle.main.url(forResource: name, withExtension: "js") else {
         throw OpusError("缺少脚本资源 " + name)
       }
@@ -182,6 +184,7 @@ extension Opus {
       json.utf8.count <= 64_000_000
     else { throw Failure.invalid }
     var next = try JSONDecoder().decode(Opus.self, from: Data(json.utf8))
+    next.strudelOriginal = strudelOriginal
     try next.mapAssets { key in
       if key.isEmpty { return key }
       guard let media = refs[key] else { throw OpusError("脚本引用的音频不存在") }

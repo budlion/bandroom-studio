@@ -12,7 +12,7 @@
 
 无 --out 时返回校验结果、轨道清单、源文件 SHA256 与变化摘要。hash 取第一次预览的 sourceSHA256，内置模板没有文件哈希。写出时核对源文件且目标目录必须不存在。默认得到 project.json、mix.wav、report.json、score.mid、score.musicxml 及 staff / number / tab 三种 HTML。--only project、audio、score 分别保留纯工程、工程加混音、工程加谱面。--stems all 逐轨独奏，保留推子、空间、侧链和母带，不能用相加重构原混音。WAV 采样率有 44100、48000、96000，位深 16、24、32 浮点。
 
---from 接受 blank、demo（烟雨渡·江月）、rock、canon、jade、stars、classical、两版工程 JSON、MIDI、未压缩的 MusicXML 和 ABC。旧版 band.* JavaScript 用 render 运行后，从 song.json 导入制作台。
+--from 接受 blank、demo（烟雨渡·江月）、rock、canon、jade、stars、classical、两版工程 JSON、MIDI、未压缩的 MusicXML、ABC 和 .strudel。旧版 band.* JavaScript 用 render 运行后，从 song.json 导入制作台。
 
 分享试听用 `--only mix`，新目录只有 mix.wav，与 `--stems` 互斥。此模式的终端摘要也不含轨名和源哈希，先用普通预览取得 sourceSHA256。音频输出用 `--tail 0…12` 保留尾音，支持小数秒，默认 0。时长字段 seconds 是谱面时长，tailSeconds 是请求值，audioSeconds 是输出时长。录音在谱尾截止，混音与分轨等长，总时长不超过 900 秒。
 
@@ -71,3 +71,19 @@ src=frozen/project.json
 1. 读取 {"action":"studioStatus"} 中的 revision 和轨序。读取局部用 {"action":"studioTrack","revision":"…","track":0}，接口不返回录音、IR、采样字节。
 2. 用 {"action":"studioPreview","revision":"…","edits":[{"op":"mix","track":0,"channel":"pan","value":-0.4}]} 查看变化。确认任务授权覆盖改动范围后保持 edits 和 revision 不变，改用 studioApply。遇到冲突先重读，再计算差异。每次最多 512 条修改，批量撤销用新 revision 调用 studioUndo，另有 studioRedo、studioSave、studioPlay（可加 at 拍）和 studioStop。
 3. op 有 mix、clone、add、rename、title、curve、note、erase、rig、room、master、bar。note 传入含 id 的完整音符对象，erase 用 id，curve 传 channel 和 points 数组，每点有 beat、value、shape。其余复杂设置优先离线脚本。接口不接受远程 JavaScript。
+
+## Strudel 有限周期
+
+使用与此说明同版本的应用。CLI 与制作台共用解析器。先预览并检查目标工程的 sourceSHA256。--expect 只保护 --from 所指定的文件，另存一份固定的待插入脚本，防止预览后文件变化。
+
+```sh
+"$BR" studio --from pattern.strudel --cycles 4 --only project --out take
+"$BR" studio --from take/project.json --strudel extra.strudel --cycles 1 --start-bar 0
+"$BR" studio --from take/project.json --strudel extra.strudel --cycles 1 --start-bar 0 --expect "$hash" --only project --out next
+"$BR" studio --from next/project.json --only strudel-source --out source
+"$BR" studio --from next/project.json --only strudel --out notes
+```
+
+原文 original.strudel 是最近一次文件导入前的字节，可能含注释。notes.strudel 是当前工程的音符与力度，最多 2,048 个音符，要求恒速 4/4、普通奏法且无空轨和音频片段。它不含混音、自动化、效果器或采样。保留 JSON 工程，分享音频时用 --only mix。缺少原文、音色不支持、速度冲突或超界时会拒绝，不能宣称完整兼容。可征得用户同意后改用 MIDI。
+
+每周期四个四分拍。允许 1–64 周期，导入最多 8,192 音符。例子为 `note("d4 ~ [f#4 a4] <e4 g4>").s("piano")`。经审阅的制作台 JS 可调用 `studio.importStrudel(source, cycles, bar)` 追加新轨，或 `studio.exportStrudel()` 取当前音符文本。JS 路径不改写保存的原文。不要通过只允许选区提案的通道执行代码。

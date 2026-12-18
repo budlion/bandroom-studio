@@ -29,6 +29,8 @@ struct Script3: View {
   @ObservedObject var d: Desk3
   @Environment(\.studioSkin) private var skin
   @Environment(\.dismiss) var dismiss
+  @State private var strudel = false
+  @State private var pattern = Strudel3.example
   @State private var code = """
     // \(tr("第 1 轨，8 拍渐强", "Track 1, crescendo over 8 beats"))
     const p = studio.part(0)
@@ -45,11 +47,14 @@ struct Script3: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 13) {
       HStack {
-        Text(tr("制作脚本  /  JavaScript", "Score script  /  JavaScript")).font(.title3.bold())
-          .foregroundStyle(skin.accent)
+        Picker(tr("脚本", "Script"), selection: $strudel) {
+          Text("JavaScript").tag(false)
+          Text("Strudel").tag(true)
+        }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 290).disabled(busy)
         Spacer()
         Button(tr("关闭", "Close")) { dismiss() }
       }
+      if strudel { StrudelPanel3(d: d, code: $pattern) } else {
       Text(tr("音轨与小节从 0 开始，时间以四分拍计。", "Tracks and bars start at 0. One beat is a quarter note."))
         .font(.caption).foregroundStyle(.secondary)
       TextEditor(text: $code).font(.system(size: 14, design: .monospaced)).autocorrectionDisabled()
@@ -74,7 +79,8 @@ struct Script3: View {
           dismiss()
         }.disabled(proposal == nil || busy)
       }
-    }.padding(20).frame(idealWidth: 750, idealHeight: 570).background(
+      }
+    }.padding(16).frame(idealWidth: 750, idealHeight: 570).background(
       skin == .classic ? rgb(0x1d2521) : skin.panel)
   }
   func preview() {

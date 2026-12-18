@@ -185,6 +185,8 @@ struct Part3: Codable, Equatable, Identifiable {
 }
 struct Opus: Codable, Equatable {
   var version = 3
+  // Last imported source. It is inert and remains independent of subsequent note edits.
+  var strudelOriginal: Data?
   var id = UUID()
   var title = "未命名作品"
   var bars = Array(repeating: Bar3(), count: 8)
@@ -278,6 +280,10 @@ struct Opus: Codable, Equatable {
   func checked() throws -> Opus {
     func require(_ value: Bool, _ message: String) throws {
       if !value { throw OpusError(message) }
+    }
+    if let source = strudelOriginal {
+      try require(source.count <= 262144 && String(data: source, encoding: .utf8) != nil,
+        "Invalid Strudel source")
     }
     try require(version == 3 && !title.isEmpty && title.utf8.count <= 1024, "工程版本或曲名不正确")
     try require(bars.allSatisfy { $0.keySignature?.valid != false }, "Invalid key signature")

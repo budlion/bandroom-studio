@@ -6,6 +6,9 @@
              [--out NEW_DIRECTORY] [--stems all|0,1] [--rate 44100|48000|96000] [--bits 16|24|32]
              [--irA FILE] [--irB FILE] [--audio TRACK FILE BEAT] [--bank TRACK] [--zone TRACK FILE ROOT VELOCITY]
              [--only project|audio|score|mix] [--tail SECONDS] [--au-list | --instruments | --devices]
+      studio --from FILE.strudel [--cycles 1..64] [--only project|mix] [--out NEW]
+      studio --from PROJECT.json --strudel FILE [--cycles N] [--start-bar ZERO_BASED]
+      studio --from PROJECT.json --only strudel|strudel-source --out NEW
       --devices     List audio inputs, outputs and MIDI sources without opening a recording session.
       --only mix    Write mix.wav alone. Incompatible with --stems.
       --only audio  Include the editable project, embedded media and report alongside the audio.
@@ -18,6 +21,7 @@
     static func execute(_ args: [String]) throws {
       var source = "blank"
       var code: String?
+      var patternFile: String?, cycles: Int?, startBar: Int?
       var out: String?
       var digest: String?
       var stems = ""
@@ -42,6 +46,15 @@
       while let flag = a.next() {
         switch flag {
         case "--from": source = try require()
+        case "--strudel":
+          guard patternFile == nil else { throw OpusError(usage) }
+          patternFile = try require()
+        case "--cycles":
+          guard cycles == nil else { throw OpusError(usage) }
+          cycles = try number()
+        case "--start-bar":
+          guard startBar == nil else { throw OpusError(usage) }
+          startBar = try number()
         case "--remix": remix = true
         case "--scope":
           guard selection == nil else { throw OpusError(usage) }
@@ -56,7 +69,7 @@
         case "--bits": bits = try number()
         case "--only":
           let mode = try require()
-          guard only == nil, ["project", "audio", "score", "mix"].contains(mode)
+          guard only == nil, ["project", "audio", "score", "mix", "strudel", "strudel-source"].contains(mode)
           else { throw OpusError(usage) }
           only = mode
         case "--tail":
@@ -99,6 +112,13 @@
         }
       }
       let mixOnly = only == "mix"
+      let patternInput = URL(fileURLWithPath: source).pathExtension.lowercased() == "strudel"
+      let patternOutput = only == "strudel" || only == "strudel-source"
+      guard cycles == nil || patternInput || patternFile != nil, startBar == nil || patternFile != nil,
+        !(patternInput && patternFile != nil),
+        patternFile == nil || (code == nil && selection == nil && patch == nil && plan == nil),
+        !patternOutput || (stems.isEmpty && !remix && assets.isEmpty)
+      else { throw OpusError(usage) }
       let writesAudio = only == nil || only == "audio" || mixOnly
       guard [44100, 48000, 96000].contains(rate), [16, 24, 32].contains(bits),
         tail == nil || writesAudio, !mixOnly || stems.isEmpty,
@@ -118,9 +138,9 @@
         old = try Opus.from(Commands.project(source)).checked()
         initial = nil
       default:
-        let bytes = try Files3.read(url)
+        let bytes = try patternInput ? Strudel3.bytes(url) : Files3.read(url)
         initial = bytes
-        old = try Opus.open(bytes, ext: url.pathExtension)
+        old = try patternInput ? Strudel3.read(bytes, cycles: cycles) : Opus.open(bytes, ext: url.pathExtension)
       }
       let hash = initial.map { Files3.hash($0) } ?? ""
       guard digest == nil || (!hash.isEmpty && digest == hash) else {
@@ -160,6 +180,10 @@
         else { throw OpusError(usage) }
         s = suggestion.score
       }
+      if let patternFile {
+        s = try Strudel3.read(Strudel3.bytes(URL(fileURLWithPath: patternFile)),
+          cycles: cycles, into: s, bar: startBar ?? 0)
+      }
       if let code { s = try s.scripted(String(decoding: Commands.bytes(code), as: UTF8.self)) }
       for x in assets {
         guard s.parts.indices.contains(x.i), x.q <= s.length else { throw Failure.invalid }
@@ -197,6 +221,12 @@
           ] as [String: Any]
         }
       }
+      let pattern = try patternOutput ? Strudel3.export(s, original: only == "strudel-source") : nil
+      if let pattern {
+        report["strudelBytes"] = pattern.count
+        report["exportMode"] = only
+        report["scope"] = only == "strudel" ? "Notes and velocity only. No audio, mix or effects." : "Original import, before edits."
+      }
       guard let out else {
         try Commands.printJSON(report)
         return
@@ -211,7 +241,9 @@
       func save(_ name: String, _ data: Data) throws {
         try data.write(to: tmp.appendingPathComponent(name), options: .atomic)
       }
-      if !mixOnly { try save("project.json", s.data3()) }
+      if let pattern {
+        try save(only == "strudel-source" ? "original.strudel" : "notes.strudel", pattern)
+      } else if !mixOnly { try save("project.json", s.data3()) }
       if only == nil || only == "score" {
         for key in ["mid", "musicxml", "staff", "number", "tab"] {
           let file = ["mid", "musicxml"].contains(key) ? "score." + key : key + ".html"
