@@ -1,28 +1,39 @@
 # Bandroom Studio release notes
 
-## Unreleased
+## Preview 4
 
-These changes are available in source builds. The Preview 3 downloads are unchanged.
+**3.0.0-preview.4** · 18 December 2026 · [Downloads](https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0-preview.4) · [简体中文](#预览版-4) · [Compare with Preview 3](https://github.com/budlion/bandroom-studio/compare/v3.0.0-preview.3...v3.0.0-preview.4)
+
+Open **Studio → Project → Script editor → Strudel**. Load [Canon.strudel](Examples/Canon.strudel) in eight bars of 4/4 at 96 BPM. For a different tempo, remove `setcpm(24);` from the draft. Preview the three parts, listen, then choose **Add tracks**. One undo removes the new tracks together.
 
 - **Landscape and ultrawide layouts** — Keep transport visible on short screens, work on notes beside the mixer on wide desktops and open pedal controls without crowding the fretboard. Large windows can fit 88 keys or 24 frets. The Strudel editor moves its tools beside the code when space permits.
-
 - **Performance desk** — Stop recording to keep a recovery draft. Save directly in the full-screen instrument view. Returning to Studio leaves the production project untouched. Track exports retain the original track name if you switch tracks during rendering.
 - **Small screens** — Use **More** for extra tools, tap the bar number to jump or zoom, and choose **Focus** to give the piano more room. Tap a pedal in the blueprint overview to zoom in.
 - **AI Arrange** — Compare takes from the same bar. The editor asks for clarification when it detects a negative or conflicting request. It flags muted selections, Audio Units and oversized previews, and blocks silent or identical renders from acceptance.
-- **Strudel** — [Preview finite patterns](docs/Strudel.md) in the script editor, audition new tracks in isolation and add them with one undo point. The Mac CLI can read and write `.strudel` files. This subset uses local instruments and does not run arbitrary JavaScript.
-
+- **Strudel** — Use syntax highlighting and suggestions to [edit finite patterns](docs/Strudel.md), audition new tracks in isolation and add them with one undo point. The Mac CLI can read and write `.strudel` files. This subset uses local instruments and does not run arbitrary JavaScript.
 - **Recovery and delivery** — Oversized projects fail before backup rotation. The merge checks now retain test evidence, compare documentation changes and validate the extracted Skill and examples.
 
-### 尚未发布
+### Downloads and limits
 
-以下变更需从源码构建。预览版 3 的下载包保持不变。
+The macOS 14+ download is a universal build for Apple silicon and Intel. It has no Developer ID signature or notarization. macOS may block it. The iOS download targets the arm64 Simulator and cannot be installed on a phone. The documentation kit contains the current guides, earlier PDF snapshots, examples and the agent Skill. Verify the three ZIPs with `shasum -a 256 -c SHA256SUMS` in their download directory.
+
+Strudel import reads finite patterns as data. Export preserves the imported source or generates a new pattern for supported notes. See [format limits](docs/Strudel.md) before exchanging projects. Keep a copy of your project before trying the preview. Physical audio interfaces, MIDI reconnection, touch and VoiceOver still need device checks.
+
+### 预览版 4
+
+**3.0.0-preview.4** · 2026 年 12 月 18 日 · [下载](https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0-preview.4) · [与预览版 3 对比](https://github.com/budlion/bandroom-studio/compare/v3.0.0-preview.3...v3.0.0-preview.4)
+
+在留有八小节、4/4 拍、速度为 96 BPM 的工程中打开「制作台 → 工程 → 脚本编曲 → Strudel」，载入 [Canon.strudel](Examples/Canon.strudel)。如需跟随其他速度，先在草稿中删除 `setcpm(24);`。预览和试听三个声部，再点「写入新轨」。撤销一次可移除这三条新轨。
+
+- **横屏与超宽屏**　手机横屏保留播放控制，吉他效果器可单独打开。超宽屏可并排编辑音符和混音，空间足够时能同时显示 88 键或 24 品。Strudel 编辑器在横屏时可把工具移到右侧。
 
 - **演奏台**　停止录音后保留恢复草稿，全屏也能手动保存。返回制作台时，制作台工程保持原样。分轨渲染中切换音轨，导出文件仍沿用原轨名称。
 - **小屏操作**　「更多」收纳次要工具。点小节号可跳转或缩放，钢琴「专注」模式为琴键腾出空间。在蓝图全图点节点即可放大编辑。
 - **AI 编曲**　可从同一小节对比不同版本。检测到否定或冲突时会请你澄清，选轨静音、含 Audio Units 或试听超时长时会提示。近乎无声或与原版音频相同的方案无法采纳。
-- **Strudel**　在脚本编辑器中[预览有限周期的乐句](docs/Strudel.md)，单听新增轨道，写入后可一步撤销。Mac 命令行支持读写 `.strudel`。当前子集使用本地音源，不执行任意 JavaScript。
-
+- **Strudel**　脚本编辑器支持语法高亮和补全，可[预览有限周期的乐句](docs/Strudel.md)，单听新增轨道，写入后可一步撤销。Mac 命令行支持读写 `.strudel`。当前子集使用本地音源，不执行任意 JavaScript。
 - **恢复与交付**　编码后超过上限的工程会在轮换备份前停止保存。合并检查保留回归结果，核对文档更新并验证解压后的 Skill 和示例。
+
+Mac 通用包支持 macOS 14 及以上，未使用 Developer ID 签名或公证，系统可能阻止打开。iOS 包仅适用于 arm64 模拟器。文档包内含本版中英说明、较早版本的 PDF、示例和 Skill。使用前请备份工程，在下载目录用 `shasum -a 256 -c SHA256SUMS` 核对三个压缩包。外置声卡、MIDI 重连、触控与读屏仍需真机验收。
 
 [English guide](docs/Studio-Guide.md) · [中文使用说明](docs/Getting-Started.zh-CN.md) · [Engineering review](docs/Engineering-Review.md) · [Verification](docs/Verification.md)
 

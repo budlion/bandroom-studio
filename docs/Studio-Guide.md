@@ -10,7 +10,7 @@ Press **Space** to play or stop a project on the Mac. Use **ZH** or **EN** in th
 
 Both PDF guides use the same page numbers. Start on page 3 to export your first mix, page 10 to route two guitars, page 12 to blend room and hall reverb, or page 17 to preview and apply agent edits. The architecture report covers project data, timing, signal flow, recovery and test coverage.
 
-The PDFs are earlier snapshots. This guide also covers [unreleased changes](../RELEASE_NOTES.md#unreleased) in source builds. Preview 3 users can skip the sections marked **From source**.
+This guide covers [Preview 4](../RELEASE_NOTES.md#preview-4). The PDF guides show an earlier interface. For Strudel, recording recovery and landscape layouts, use this page.
 
 ## Listen and explore
 
@@ -35,7 +35,7 @@ Choose **Play instruments** at the top right or under **Tone & FX**. You land on
 - **Notes → Bar edits** previews multi-track quantization, repeats and key changes. Repeats require equal beat lengths and copy whole notes with new IDs. Audio, automation and crossing sustains stay put. MIDI and MusicXML preserve major/minor declarations at barlines.
 - **Loop** repeats a bar range from the cached mix, with a hard cut and no overlapping tails. Edits clear the loop. Exports keep the entire song. **Versions** shows project and backup sizes.
 
-### From source · Arrange across a wide screen
+### Arrange across a wide screen
 
 On a wide desktop, Studio places the mixer beside the editor. The split starts at 1,500 × 640 usable points and an aspect ratio of at least 2.05. Choose **Single pane** for more room to edit, then **Split mixer** to bring the channels back. Changing the layout leaves the project and playhead alone.
 
@@ -43,7 +43,7 @@ On a short landscape screen, choose **Tracks**, **Mixer** or **Editor** in the t
 
 The piano starts with two rows on compact screens. Use **Single** or **Double** to switch and hold the row button for **Auto**. The regular keyboard fits all 88 keys in 1,716 usable points. Large mode keeps a 25-note range. A wide guitar can display up to 24 frets.
 
-### From source · Record and find your way back
+### Record and find your way back
 
 - On a narrow screen choose **Instruments**. When playback and recording are stopped, **Focus** gives the full-screen piano more room. Choose **Controls** to bring the controls back. Look under the piano’s **More** (…) for key hints and practice.
 - Stop recording to queue a recovery draft. Use the down-arrow save button to update the saved performance. **Studio** checks the draft before leaving. If saving fails, stay on the performance desk and retry. Reopening that style restores the draft first. To bring the whole song across, choose **Project → Copy current song from the performance desk**. This saves a version of the current project and opens the performance in its place. To record notes directly into the production project, use **Record → MIDI keyboard** there.
@@ -57,7 +57,7 @@ The piano starts with two rows on compact screens. Use **Single** or **Double** 
 
 Local rules work offline. Optional requests can select space, call and response, a softer touch or a crescendo. On supported devices with an available Apple on-device model, opt in to classify the request text only. The app identifies the planner actually used.
 
-**From source** · Check the bars and tracks first. An empty circle marks an available track. A lock marks a track you cannot select. Type one positive request, such as “softer”, or leave the field empty to use the picker. If the app asks you to clarify, rephrase or choose **Clear text and use the picker**.
+Check the bars and tracks first. An empty circle marks an available track. A lock marks a track you cannot select. Type one positive request, such as “softer”, or leave the field empty to use the picker. If the app asks you to clarify, rephrase or choose **Clear text and use the picker**.
 
 Set **Compare at bar**, select a take and press **Listen from this bar**. Switch takes and press it again. These short comparisons do not qualify a take for acceptance. Choose **Listen in full** for the take you want to keep, or listen to its exact exported WAV and confirm.
 
@@ -65,7 +65,7 @@ If preview is blocked, check mute, solo and faders. Remove Audio Units in a copy
 
 On Mac, **Invite a local agent** opens a separate five-minute, one-proposal session. Any process under your account can read the authorized note data while it is open. The session cannot run scripts, play, save or apply. Keep full local control off during this handoff. See the [proposal protocol](../bandroom-studio/references/production.md) and [evaluation plan](https://github.com/budlion/bandroom-studio/issues/7).
 
-### From source · Turn a Strudel pattern into tracks
+### Turn a Strudel pattern into tracks
 
 Open **Project → Script editor · JS / Strudel → Strudel**. Try the included example. Set **Bar** to 1 and **cycles** to 2 in a project with at least eight quarter notes available.
 
@@ -148,7 +148,7 @@ For a listening copy, `--only mix` creates just `mix.wav`. Use **Master → WAV 
 
 For remixing, run `"$BR" studio --from rock --only audio --remix --tail 3 --out exports/remix`. The `remix/` subdirectory includes aligned stereo 44.1 kHz float32 dry stems, shared A/B wet returns, a pre-master reference and a manifest. Sum the dry files and both returns at unity gain to compare with the reference. Do not include the reference or mastered mix in the sum. Use a new destination. The project and manifest can include private material.
 
-**From source** · Save the example above as `phrase.strudel`. Try either command with a fresh output folder. The second starts at bar 5 because the CLI counts from zero.
+Save the example above as `phrase.strudel`. Try either command with a fresh output folder. The second starts at bar 5 because the CLI counts from zero.
 
 ```sh
 "$BR" studio --from phrase.strudel --cycles 2 --only mix --out exports/pattern

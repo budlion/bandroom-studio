@@ -4,7 +4,7 @@
 
 ## Play a pattern
 
-Build the current source. In **Studio → Project → Script editor → Strudel**, type `no`, tap the **note** suggestion and edit the quoted notes. The keyboard, pointer and suggestion strip all use the same selection. This example plays a melody over drums.
+In Preview 4, open **Studio → Project → Script editor → Strudel**. Type `no`, tap the **note** suggestion and edit the quoted notes. The keyboard, pointer and suggestion strip all use the same selection. This example plays a melody over drums.
 
 ```js
 stack(
@@ -53,7 +53,7 @@ The last command previews a change without writing. Append `--expect SHA256 --on
 
 ## 简体中文
 
-从源码构建，进入**制作台 → 工程 → 脚本编曲 → Strudel**。输入 `no` 选择 `note` 补全，或粘贴上面的钢琴和鼓示例。选两个周期和留有足够空间的起始小节，依次点**预览、试听、写入新轨**。试听只渲染新增轨，最长 90 秒。工程、脚本、起点或周期数改变后要重新预览。一次撤销可移除本次导入。工程里已有独奏轨时，写入后可能听不到新轨。
+在预览版 4 中进入**制作台 → 工程 → 脚本编曲 → Strudel**。输入 `no` 选择 `note` 补全，或粘贴上面的钢琴和鼓示例。选两个周期和留有足够空间的起始小节，依次点**预览、试听、写入新轨**。试听只渲染新增轨，最长 90 秒。工程、脚本、起点或周期数改变后要重新预览。一次撤销可移除本次导入。工程里已有独奏轨时，写入后可能听不到新轨。
 
 编辑器按上下文提示函数、音色、鼓件和参数，输入法组词期间暂停补全。超过 32,768 个 UTF-16 单元时暂停全文着色，超出的区域也暂停实时提示。**打开文件**会替换草稿。关闭前请用**导出**保存。可以导出草稿、上次导入原文、当前工程的音符或新增轨试听 WAV。原文可能含私密注释，工程会保存这份原文，修改音符不会改写它。
 
