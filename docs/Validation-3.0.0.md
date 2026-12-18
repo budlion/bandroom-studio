@@ -36,3 +36,7 @@ The save queue stays independent of playback. The writer hashes already validate
 ## Distribution
 
 The Mac ZIP targets Apple silicon and Intel, without Developer ID signing or notarization. The arm64 Simulator ZIP cannot run on an iPhone. A GitHub release does not provide TestFlight or App Store distribution. See the [finite Strudel boundary](Strudel-Live-Decision.md) for the live runtime decision.
+
+## Timing and navigation
+
+The [MIDI clock prototype](MIDI-Clock.md) used an in-memory receiver. It delivered 258,000 pulses across 1,000 loops. It does not drive hardware. Control selection in the pedal editor was checked in both languages at 320 × 540 and 667 × 318 points. The 13 cables joining 12 identical pedals and the endpoints each have distinct names.

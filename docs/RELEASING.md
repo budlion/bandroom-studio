@@ -47,3 +47,5 @@ After reviewing the target commit on `main`, push a new tag in the form `vMAJOR.
 Only the tag-push job has repository write access. It uses the built-in workflow token to stage a draft and leaves existing releases in place. The draft job never runs on a pull request, branch push or manual run. Review the notes, platform labels, credits and checksums, then publish from Releases when ready. If a transfer failed midway, inspect the existing draft before retrying.
 
 The workflow does not publish to TestFlight or the App Store. Keep signing identities and profiles out of the repository. The [contribution guide](../CONTRIBUTING.md) lists the component checks.
+
+For a release candidate, set `BANDROOM_GATE_VERSION=3.0.0` (substitute the intended tag without the v) on `scripts/merge-gate.sh`. Its packages folder then holds the exact named archives produced in the final stage. Ordinary merge runs default to a development version.
