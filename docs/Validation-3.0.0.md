@@ -11,7 +11,7 @@
 | [Agent contract](Agent-Capabilities.md) | 20 workflows, 39 JavaScript methods, 26 full-control actions, 13 edits and two invitation actions. One four-way offline comparison measured −30.8 LUFS per clip with an independent meter. The result does not predict other mixes. |
 | [Device checks](../Tests/Devices3Test.swift) | M4 and KeyLab 49 inputs connected and disconnected with recording and monitoring off. The stopped engine routed to four M4 outputs. Both players advanced while sending silence to M4. The first 256 or more Stage frames arrived 102 ms after setup began in one trial. This includes startup and is not round-trip latency. Apple delay and reverb processed synthetic input offline. |
 | [Project I/O](../Tests/project-bench.sh) | Four 180-second mono clips produced an 84.7 MB project. Median save and rotation across five warm edits measured 173 ms, with a 138–335 ms range. Preview 4's earlier median on this machine was 219 ms. Disk load varied. An experimental file clone was slower and was discarded. |
-| [Lifecycle test](../Tests/Mobile/StageLifecycle.swift) | The app and UI tests compiled against the Simulator SDK. Use the separate simulator job for runtime results. This Mac has no installed simulator runtime. |
+| [Lifecycle test](../Tests/Mobile/StageLifecycle.swift) | The first iPhone Air run on iOS 26.5 passed recording, rotation and resume. Frame review caught an abbreviated bar number and a cropped landscape capture. The follow-up uses a numeric fallback and captures the full screen. The local Mac has the SDK only. See the simulator job for runtime evidence. |
 
 ## Repeat and inspect
 

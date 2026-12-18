@@ -25,6 +25,8 @@ Play with a computer keyboard or touch controls on the [performance desk](images
 
 Choose piano on the performance desk and enable [Key hints](images/PianoHints.png) to see physical key labels. Use Z and X to change the computer keyboard octave. K and Q play the same note.
 
+With very large text, the bar picker can show the number alone. Tap it to jump to another bar. Tap the status or info button beside the selected track to read the full meter values and messages.
+
 ## Record into an arrangement
 
 1. Move the playhead to the entry point. Select **Play instruments**, record a phrase and stop. Return to **Studio**.
