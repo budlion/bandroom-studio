@@ -104,6 +104,24 @@ struct BlueprintViewport3 {
   }
 }
 
+/// The same pedal type can appear twelve times. Use the visible node numbers
+/// for keyboard navigation and spoken controls instead of exposing UUIDs.
+struct BlueprintLabels3 {
+  let rig: GuitarRig
+  let english: Bool
+
+  func node(_ id: String) -> String {
+    if id == "in" { return english ? "Input" : "输入" }
+    if id == "out" { return english ? "Output" : "输出" }
+    guard let index = rig.pedals.firstIndex(where: { $0.id.uuidString == id }) else { return "" }
+    return "\(index + 1) · " + rig.pedals[index].kind.title(english)
+  }
+
+  func cable(_ wire: Cable) -> String {
+    node(wire.from) + (english ? " to " : " 到 ") + node(wire.to)
+  }
+}
+
 private struct Jack: Equatable {
   var id: String
   var send: Bool
@@ -134,6 +152,7 @@ struct Blueprint: View {
   private var zoom: CGFloat { camera.zoom }
   private var pan: CGPoint { camera.pan }
   private var rig: GuitarRig { s.song.rig }
+  private var labels: BlueprintLabels3 { BlueprintLabels3(rig: rig, english: s.enMode) }
   private var ids: [String] { ["in"] + rig.pedals.map { $0.id.uuidString } + ["out"] }
   private var mint: Color { skin == .classic ? rgb(0x68ddce) : skin.track(2) }
   private var receive: Color {
@@ -375,7 +394,9 @@ struct Blueprint: View {
     let tint = item == nil ? skin.accent : skin.track(max(0, index - 1))
     let label = title(id)
     let short = item == nil && s.enMode && box.width * zoom < 46
-    let caption = short ? (id == "in" ? "IN" : "OUT") : label
+    let numbered = item != nil && box.height * zoom <= 51
+      && rig.pedals.filter { $0.kind == item?.kind }.count > 1
+    let caption = short ? (id == "in" ? "IN" : "OUT") : (numbered ? "\(index) " : "") + label
     return Button {
       focus(id)
     } label: {
@@ -393,7 +414,7 @@ struct Blueprint: View {
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(tint, lineWidth: 1.4))
         .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
     }.buttonStyle(StudioPress3()).position(screen(id)).zIndex(1)
-      .accessibilityLabel(l("放大编辑", "Zoom to edit") + " " + label)
+      .accessibilityLabel(l("放大编辑", "Zoom to edit") + " " + labels.node(id))
   }
 
   private func controls(compact: Bool, landscapeWidth: CGFloat? = nil) -> some View {
@@ -497,20 +518,36 @@ struct Blueprint: View {
       }
       Spacer(minLength: 0)
       Menu {
+        // Canvas strokes have no accessible hit targets. Expose the same
+        // selection and editor for keyboard, VoiceOver and precise touch.
+        if !rig.edges.isEmpty {
+          Menu(l("选择连线", "Select cable")) {
+            ForEach(rig.edges, id: \.endpoints) { wire in
+              Button {
+                clear()
+                edge = rig.edges.first { $0.endpoints == wire.endpoints }
+              } label: {
+                let name = labels.cable(wire)
+                Text(wire.mute ? name + l(" · 已静音", " · Muted") : name)
+              }
+            }
+          }
+          Divider()
+        }
         ForEach(ids, id: \.self) { id in
-          let index = ids.firstIndex(of: id) ?? 0
-          let prefix = id == "in" || id == "out" ? "" : "\(index) · "
-          Button(prefix + title(id)) { focus(id) }
+          Button(labels.node(id)) { focus(id) }
         }
       } label: {
         Label("\(rig.pedals.count)/12", systemImage: "scope").monospacedDigit()
           .foregroundStyle(skin.accent).frame(minHeight: 32)
-      }.fixedSize().accessibilityLabel(l("定位节点", "Focus a node")).help(l("定位节点", "Focus a node"))
+      }.fixedSize().accessibilityLabel(l("定位节点或选择连线", "Focus a node or select a cable"))
+        .help(l("定位节点或选择连线", "Focus a node or select a cable"))
     }.font(.caption).lineLimit(2).frame(height: 34)
   }
   private func cableControls(_ wire: Cable) -> some View {
     HStack(spacing: 8) {
-      Text(title(wire.from) + " → " + title(wire.to)).foregroundStyle(skin.accent)
+      Text(labels.node(wire.from) + " → " + labels.node(wire.to)).foregroundStyle(skin.accent)
+        .accessibilityLabel(labels.cable(wire))
       pad(
         wire.mute ? l("取消静音", "Unmute") : l("静音", "Mute"),
         wire.mute ? "speaker.slash.fill" : "speaker.wave.2", wire.mute, 28
@@ -525,6 +562,7 @@ struct Blueprint: View {
         adjustingCable = editing
       }
       .tint(skin.accent).frame(width: 155).accessibilityLabel(l("连线增益", "Cable gain"))
+        .accessibilityValue(String(format: "%+.1f dB", wire.gainDB))
       Text(String(format: "%+.1f dB", wire.gainDB)).monospacedDigit()
         .frame(width: 67, alignment: .trailing)
       pad("0 dB", "arrow.counterclockwise", false, 28) {
@@ -757,11 +795,17 @@ struct Blueprint: View {
             }
           }
       )
-      .accessibilityLabel(title(pin.id) + " " + (pin.send ? l("输出", "Output") : l("输入", "Input")))
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(labels.node(pin.id) + " " + (pin.send ? l("输出", "Output") : l("输入", "Input")))
+      .accessibilityValue(picked == pin ? l("已选择", "Selected")
+        : hit ? l("已连接", "Connected") : l("未连接", "Unconnected"))
       .accessibilityAddTraits(.isButton)
       .accessibilityAction {
         if let old = picked, old.send != pin.send { join(old, pin) }
-        else { picked = picked == pin ? nil : pin }
+        else {
+          edge = nil
+          picked = picked == pin ? nil : pin
+        }
       }
       .position(port(pin)).zIndex(8)
   }
@@ -839,7 +883,7 @@ struct Blueprint: View {
               skin.isLight ? Color.white : .black.opacity(skin == .classic ? 0.4 : 0.75),
               in: Circle())
         }
-        .accessibilityLabel(p.kind.title(s.enMode) + " " + l("电源", "Power"))
+        .accessibilityLabel(labels.node(id) + " " + l("电源", "Power"))
         .accessibilityValue(p.on ? l("开", "On") : l("关", "Off"))
         HStack(spacing: 4) {
           Text(String(format: "%02d", index + 1)).font(.caption2.monospacedDigit()).opacity(0.7)
@@ -853,14 +897,14 @@ struct Blueprint: View {
         } label: {
           Image(systemName: "xmark").font(.caption.bold()).frame(width: 26, height: 32)
             .contentShape(Rectangle())
-        }.accessibilityLabel(l("移除", "Remove") + " " + p.kind.title(s.enMode))
+        }.accessibilityLabel(l("移除", "Remove") + " " + labels.node(id))
       }.padding(.horizontal, 7).foregroundStyle(
         skin == .classic ? Color.primary : (skin.isLight ? skin.onAccent : skin.base)
       )
       .background(paint)
       HStack(spacing: 2) {
         ForEach(0..<3, id: \.self) { i in
-          PatchDial(pedal: p, index: i, english: s.enMode, begin: remember) { value in
+          PatchDial(pedal: p, index: i, english: s.enMode, node: labels.node(id), begin: remember) { value in
             guard let n = rig.pedals.firstIndex(where: { $0.id == p.id }) else { return }
             s.song.rig.pedals[n].values[i] = value
           }
@@ -890,6 +934,7 @@ private struct PatchDial: View {
   let pedal: Pedal
   let index: Int
   let english: Bool
+  let node: String
   let begin: () -> Void
   let set: (Double) -> Void
   @State private var start: Double?
@@ -927,7 +972,7 @@ private struct PatchDial: View {
         set(pedal.kind.defaults[index])
       }
       .accessibilityElement(children: .ignore)
-      .accessibilityLabel(pedal.kind.labels(english)[index])
+      .accessibilityLabel(node + " " + pedal.kind.labels(english)[index])
       .accessibilityValue(pedal.kind.display(index, x))
       .accessibilityAdjustableAction { direction in
         let next = clip(x + (direction == .increment ? 0.01 : -0.01), 0, 1)
