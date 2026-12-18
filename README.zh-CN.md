@@ -1,6 +1,6 @@
 # Bandroom Studio
 
-[English](README.md) · **简体中文** · [贡献指南](CONTRIBUTING.md) · [许可](LICENSE)
+[English](README.md) · **简体中文** · [贡献指南](CONTRIBUTING.md) · [Apache 2.0 许可](LICENSE) · [![构建与测试](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml)
 
 用弦乐写一段卡农，让两把电吉他通过不同效果链轮奏，再加上二胡和古筝的问答。Bandroom Studio 是面向 Mac、iPhone 和 iPad 的本地音乐工作台，基于 SwiftUI 开发。Mac 命令行工具与制作台共享工程格式和离线渲染引擎。
 
@@ -10,6 +10,12 @@
 
 制作台使用简体中文，演奏台也提供英文界面。本项目独立开发，与参考手册的原发行方没有隶属关系。
 
+## 文档
+
+[中文使用手册](docs/pdf/Bandroom-Studio-Guide-zh-CN.pdf) · [English user guide](docs/pdf/Bandroom-Studio-Guide-en.pdf) · [系统架构报告](docs/pdf/Bandroom-Studio-Architecture-zh-CN.pdf)
+
+两本 PDF 手册的页码一致。第 3 页从示范曲开始导出，第 10 页讲解双吉他并联，第 12 页介绍两路混响与实测音乐厅，第 17 页演示如何让 Agent 预览并提交修改。架构报告介绍工程模型、时间映射、信号路径、恢复机制与测试范围。
+
 ## 先听两首卡农
 
 以下是本机渲染的 30 秒片段。两首作品均取材于帕赫贝尔《D 大调卡农》。
@@ -18,6 +24,8 @@
 | --- | --- | --- |
 | 烟雨渡 · 江月 | [室内乐与中国乐器](docs/audio/Jiangyue.mp3) | 打开内置示范曲，在「空间」中分别试听 A 路场景与 B 路实测音乐厅。 |
 | 双弦回声 | [古典摇滚](docs/audio/Twin.mp3) | 在摇滚卡农上运行 [Twin.js](Examples/Twin.js)，观察第二把吉他的高八度应答与独立声像。 |
+
+在[演奏台](docs/images/Stage.png)用电脑键盘或触控演奏。10 种键盘音色包括古典三角钢琴、现代明亮钢琴和电钢琴。也可以选手风琴、口琴、琵琶、二胡和古筝。在制作台为同一乐器建立多条独立音轨，编排[效果器蓝图](docs/images/Blueprint.png)和[自动化曲线](docs/images/Automation.png)。
 
 ## 编译与启动
 

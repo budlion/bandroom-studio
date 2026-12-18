@@ -1,6 +1,6 @@
 # Bandroom Studio
 
-**English** · [简体中文](README.zh-CN.md) · [Contributing](CONTRIBUTING.md) · [License](LICENSE)
+**English** · [简体中文](README.zh-CN.md) · [Contributing](CONTRIBUTING.md) · [Apache 2.0](LICENSE) · [![Build and test](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml)
 
 Arrange a string section, put two electric guitars through different pedal chains, or score a dialogue between erhu and guzheng. Bandroom Studio is a local-first SwiftUI music workstation for macOS, iPhone and iPad. The Mac command line renders the same project files as the production desk.
 
@@ -10,6 +10,12 @@ Arrange a string section, put two electric guitars through different pedal chain
 
 The production desk currently uses Chinese labels. The performance desk also offers English. The project is an independent implementation and has no affiliation with the publisher of the original handbook.
 
+## Documentation
+
+[User guide in English](docs/pdf/Bandroom-Studio-Guide-en.pdf) · [中文使用手册](docs/pdf/Bandroom-Studio-Guide-zh-CN.pdf) · [Architecture report in Chinese](docs/pdf/Bandroom-Studio-Architecture-zh-CN.pdf)
+
+Both PDF guides use the same page numbers. Start on page 3 to export your first mix, page 10 to route two guitars, page 12 to blend room and hall reverb, or page 17 to preview and apply agent edits. The architecture report covers project data, timing, signal flow, recovery and test coverage.
+
 ## Listen and explore
 
 These 30-second excerpts were rendered locally with the included sounds. Both arrangements draw on Pachelbel's Canon in D.
@@ -18,6 +24,8 @@ These 30-second excerpts were rendered locally with the included sounds. Both ar
 | --- | --- | --- |
 | **Jiangyue** · 烟雨渡 · 江月 | [Chamber and Chinese instruments](docs/audio/Jiangyue.mp3) | Open the built-in demo. Compare the scene changes on return A with the measured hall response on B. |
 | **Twin Echoes** · 双弦回声 | [Rock ensemble](docs/audio/Twin.mp3) | Run [Twin.js](Examples/Twin.js) on the rock canon. Listen for the second guitar's high answer and its independent automation. |
+
+Play with a computer keyboard or touch controls on the [performance desk](docs/images/Stage.png). Choose from ten keyboard voices including concert grand, bright grand and electric pianos, or try accordion, harmonica, pipa, erhu and guzheng. On the production desk you can layer several tracks of the same instrument, each with its own [pedal routing](docs/images/BlueprintEN.png) and [automation](docs/images/Automation.png).
 
 ## Build and run
 
