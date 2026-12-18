@@ -56,9 +56,12 @@ let kit: [[Double]] = [
 ]
 func keys(_ notes: [Int], _ w: CGFloat, _ h: CGFloat, _ split: Bool) -> [Zone] {
   var zones = [Zone]()
-  let rows = split ? [Array(notes.suffix(24)), Array(notes.prefix(24))] : [notes]
+  let cut = notes.count / 2
+  // Two one-octave manuals share the middle pitch, like the physical K/Q aliases.
+  let rows = split ? [Array(notes.dropFirst(cut)), Array(notes.prefix(notes.count - cut))] : [notes]
   for (j, row) in rows.enumerated() {
     let whites = row.filter { !black($0) }
+    guard !whites.isEmpty else { continue }
     let a = w / Double(whites.count)
     let b = h / Double(rows.count)
     let y = b * Double(j)

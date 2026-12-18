@@ -132,8 +132,6 @@ struct Panel: View {
       ScriptPanel(s: s)
     } else if s.sheet == "reverb" {
       ReverbPanel(s: s)
-    } else if s.sheet == "blueprint" {
-      Blueprint(s: s)
     } else if s.sheet == "scenes" {
       ScenePanel(s: s)
     } else if s.sheet == "library" {

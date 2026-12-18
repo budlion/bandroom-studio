@@ -2,7 +2,7 @@ name: Build, test and deliver
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/ai-studio']
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -159,6 +159,10 @@ jobs:
         run: |
           sha256sum ./*.zip | sort | diff - <(sort SHA256SUMS)
           flags=()
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists. Keeping its notes, files and publication status."
+            exit 0
+          fi
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --draft --verify-tag --generate-notes "${flags[@]}" \

@@ -10,6 +10,10 @@
       --only mix    Write mix.wav alone. Incompatible with --stems.
       --only audio  Include the editable project, embedded media and report alongside the audio.
       --tail        Render 0–12 seconds of decay after the score (default 0, total at most 900).
+      --remix       Add dry stems, A/B returns and premaster at 44.1 kHz float32. No --stems or --only mix.
+      studio --from PROJECT.json --scope FIRST COUNT TRACKS (zero-based, e.g. 48 4 2,5)
+             [--context | --plan space|reply|soften|swell | --proposal PATCH.json]
+             [--only mix --out NEW | --accept-proposal ID --only project --out NEW]
       """
     static func execute(_ args: [String]) throws {
       var source = "blank"
@@ -17,6 +21,10 @@
       var out: String?
       var digest: String?
       var stems = ""
+      var remix = false
+      var selection: (Int, Int, String)?
+      var plan, patch, accepted: String?
+      var context = false
       var rate = 44100
       var bits = 24
       var only: String?
@@ -34,6 +42,14 @@
       while let flag = a.next() {
         switch flag {
         case "--from": source = try require()
+        case "--remix": remix = true
+        case "--scope":
+          guard selection == nil else { throw OpusError(usage) }
+          selection = try (number(), number(), require())
+        case "--plan": plan = try require()
+        case "--context": context = true
+        case "--proposal": patch = try require()
+        case "--accept-proposal": accepted = try require()
         case "--js": code = try require()
         case "--expect": digest = try require()
         case "--rate": rate = try number()
@@ -85,7 +101,8 @@
       let mixOnly = only == "mix"
       let writesAudio = only == nil || only == "audio" || mixOnly
       guard [44100, 48000, 96000].contains(rate), [16, 24, 32].contains(bits),
-        tail == nil || writesAudio, !mixOnly || stems.isEmpty
+        tail == nil || writesAudio, !mixOnly || stems.isEmpty,
+        !remix || (writesAudio && !mixOnly && stems.isEmpty)
       else { throw OpusError(usage) }
       let old: Opus
       let url = URL(fileURLWithPath: source)
@@ -110,6 +127,39 @@
         throw OpusError("版本冲突，重新读取源文件后再应用")
       }
       var s = old
+      if context || plan != nil || patch != nil || accepted != nil || selection != nil {
+        guard let (first, count, tracks) = selection, let initial, url.pathExtension.lowercased() == "json",
+          code == nil, assets.isEmpty, !remix, stems.isEmpty,
+          [context, plan != nil, patch != nil].filter({ $0 }).count == 1
+        else { throw OpusError(usage) }
+        // A frozen project already has stable IDs. Do not convert templates at proposal time.
+        s = try Opus.read(initial)
+        let ids = try tracks.components(separatedBy: ",").map { t -> UUID in
+          guard let i = Int(t), s.parts.indices.contains(i) else { throw OpusError(usage) }
+          return s.parts[i].id
+        }
+        let scope = try Selection3(s, base: hash, first: first, count: count, tracks: Set(ids))
+        if context || plan != nil {
+          guard out == nil, only == nil, accepted == nil else { throw OpusError(usage) }
+          if let plan, let method = Idea3(rawValue: plan) {
+            let idea = try method.plan(s, in: scope)
+            try Commands.printJSON(JSONSerialization.jsonObject(with: JSONEncoder().encode(idea.proposal)))
+          } else if context {
+            try Commands.printJSON(scope.context(s))
+          } else { throw OpusError(usage) }
+          return
+        }
+        guard let patch else { throw OpusError(usage) }
+        let suggestion = try Candidate3(s, scope, NoteProposal3.parse(Commands.bytes(patch)), name: "Proposal")
+        if out == nil, accepted == nil, only == nil {
+          try Commands.printJSON(suggestion.summary())
+          return
+        }
+        guard out != nil, (only == "project" && accepted == suggestion.id)
+          || (mixOnly && accepted == nil && s.parts.allSatisfy({ $0.au == nil && $0.auInstrument == nil }))
+        else { throw OpusError(usage) }
+        s = suggestion.score
+      }
       if let code { s = try s.scripted(String(decoding: Commands.bytes(code), as: UTF8.self)) }
       for x in assets {
         guard s.parts.indices.contains(x.i), x.q <= s.length else { throw Failure.invalid }
@@ -170,7 +220,9 @@
       }
       if writesAudio {
         func writeWave(_ id: UUID?, _ file: String) throws {
-          let bounce = try Render3.render(s, solo: id, tail: tail ?? 0)
+          let bounce = remix && id == nil
+            ? try Render3.remix(s, to: tmp.appendingPathComponent("remix", isDirectory: true), tail: tail ?? 0)
+            : try Render3.render(s, solo: id, tail: tail ?? 0)
           try save(file, bounce.wav(rate: rate, bits: bits))
           if id == nil {
             report["LUFS"] = bounce.lufs.isFinite ? bounce.lufs as Any : "silence"

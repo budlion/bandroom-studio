@@ -40,4 +40,6 @@ echo "Checking simulated input, MIDI, MusicXML and notation"
 DEST="$scratch/modules" bash Tests/check-modules.sh
 echo "Checking offline audio rendering"
 DEST="$scratch/render" bash Tests/render3.sh
+echo "Checking one-shot proposals, undo, routing permissions, recovery and playback loops"
+DEST="$scratch/ideas" bash Tests/ideas3.sh
 echo "All Bandroom Studio checks passed."

@@ -12,7 +12,9 @@ Both desks support English and Simplified Chinese. Use **ZH** or **EN** in the h
 
 ## Documentation
 
-[Preview release notes](RELEASE_NOTES.md) · [Development roadmap](https://github.com/budlion/bandroom-studio/issues/1)
+[Download public preview 2](https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0-preview.2) · [Preview release notes](RELEASE_NOTES.md) · [Development roadmap](https://github.com/budlion/bandroom-studio/issues/1)
+
+**Development branch.** The new instrument controls, resizable graph, practice and AI Arrange described below require a build of this branch. The public preview and its PDF manuals predate these changes.
 
 [User guide in English](docs/pdf/Bandroom-Studio-Guide-en.pdf) · [User guide in Chinese](docs/pdf/Bandroom-Studio-Guide-zh-CN.pdf) · [Architecture report in Chinese](docs/pdf/Bandroom-Studio-Architecture-zh-CN.pdf)
 
@@ -31,11 +33,31 @@ Play with a computer keyboard or touch controls on the [performance desk](docs/i
 
 Choose piano on the performance desk and enable [Key hints](docs/images/PianoHints.png) to see physical key labels. Use Z and X to change the computer keyboard octave. K and Q play the same note.
 
+## Play and arrange on this branch
+
+Choose **Play instruments** at the top right or under **Tone & FX**. You land on the instrument itself. Use **Library** to change instruments, **Studio** to return and the diagonal arrows to show the timeline. The performance desk has its own song. If the production instrument is already in that song it is selected automatically.
+
+- **Piano** → **Double** opens [two rows of large keys](docs/images/LargeKeys.png). The middle pitch is shared by both rows. Use the octave arrows to move across all 88 notes. **Smaller** shows four octaves, and **Larger** returns to two. The size of each layout is remembered separately.
+- **Piano** → **Practice** plays a three- to five-note phrase. Answer by pitch, ask for a hint, try it an octave higher or change the ending. Listen to both endings or export the answer as MIDI. Practice stays in memory. The lesson ignores timing and demo playback.
+- **Blueprint** fills the window on both desks. Drag the grid to pan. Use **Fit all**, the zoom controls or the Mac full-screen button. [Select a cable](docs/images/GraphWorkspace.png) to mute it or set its gain from −60 to +12 dB. A muted cable still counts toward the parallel mix divisor.
+- **Notes → Bar edits** previews multi-track quantization, repeats and key changes. Repeats require equal beat lengths and copy whole notes with new IDs. Audio, automation and crossing sustains stay put. MIDI and MusicXML preserve major/minor declarations at barlines.
+- **Loop** repeats a bar range from the cached mix, with a hard cut and no overlapping tails. Edits clear the loop. Exports keep the entire song. **Versions** shows project and backup sizes.
+
+### Audition a phrase with AI Arrange
+
+1. Open **Project → Demos → Jade Steps**. Choose [AI Arrange](docs/images/Arrange.png), then **Zheng & erhu · 49–52**. Unchecked tracks and notes crossing the selection are locked.
+2. Choose **More space** and press **Prepare alternatives**. A thins the guzheng. B moves the erhu into gaps in the flute line. The combined take has its own render because the parts share effects. Conflicting changes cannot be combined.
+3. Inspect the note changes, loudness and true peak. Listen to the original and the takes. Monitoring only attenuates. WAV exports retain the measured levels. Finish playback or confirm listening to that exact WAV externally before **Keep this take**. One undo restores the source. **Discard all** leaves the project untouched.
+
+Local rules work offline. Optional requests can select space, call and response, a softer touch or a crescendo. On supported devices with an available Apple on-device model, opt in to classify the request text only. The app identifies the planner actually used. Unsupported answers fall back to local rules. Audio Units are excluded from proposal playback. Selections including listening context must fit within 90 seconds.
+
+On Mac, **Invite a local agent** opens a separate five-minute, one-proposal session. Any process under your account can read the authorized note data while it is open. The session cannot run scripts, play, save or apply. Keep full local control off during this handoff. See the [proposal protocol](bandroom-studio/references/production.md) and [evaluation plan](https://github.com/budlion/bandroom-studio/issues/7).
+
 ## Connect an audio interface or MIDI keyboard
 
 1. On Mac, choose **Master → Audio output** on the production desk. Select the interface or keep the system default. This changes the app's stereo output without rewriting the system default. On iPhone and iPad, audio output follows the system route.
 2. For a guitar or line input, open **Record → Mic / interface**. Select the device, then **Separate mono** for individual tracks or **Stereo pair** for one linked track. On a MOTU M4, try IN 1 for guitar or IN 3–4 for a stereo line source. Extra channels labeled **Loopback** can carry sound from the computer. Check the driver's channel names before recording. Software monitoring sums to mono. The recorded stereo file keeps both channels.
-3. For live keys, open **Stage → Play → MIDI** on an instrument track. Select the keyboard's musical port and **All** or a channel, then **Connect**. For a five-pin cable, connect keyboard MIDI OUT to the interface MIDI IN and select the interface's MIDI source. A DAW control surface port may send different messages. Use **All notes off** to clear held voices. Reconnect explicitly after unplugging.
+3. For live keys, open **Play instruments → MIDI** on an instrument track. Select the keyboard's musical port and **All** or a channel, then **Connect**. For a five-pin cable, connect keyboard MIDI OUT to the interface MIDI IN and select the interface's MIDI source. A DAW control surface port may send different messages. Use **All notes off** to clear held voices. Reconnect explicitly after unplugging.
 4. To edit a performance as notes, use **Record → MIDI keyboard** on the production desk. Choose an instrument track, source and channel, then connect, record, stop and select **Add to project**. The recorder supports velocity, CC64 sustain, CC11 expression and pitch bend. Each track has one sustain curve. Use separate passes for independent pedal parts.
 
 On Mac, run `"$BR" studio --devices` for a read-only inventory of channel names, sample rates and MIDI sources. See [MOTU's M Series manual](https://cdn-data.motu.com/manuals/usb-c-audio/M_Series_User_Guide.pdf) and [Apple MIDI Studio](https://support.apple.com/guide/audio-midi-setup/ams1001/mac) for cabling and device discovery. Connection tests cover enumeration and port setup. See [preview limitations](RELEASE_NOTES.md#compatibility-and-limits) for hardware checks still pending.
@@ -64,7 +86,7 @@ open Bandroom.xcodeproj
 
 Select **Bandroom** for macOS or **BandroomMobile** for an iPhone or iPad simulator. For a physical device, select your signing team and a unique bundle identifier. XcodeGen is only needed when regenerating the project from [project.yml](project.yml).
 
-On first launch, click the ruler to choose a start point and press **Space**. Use **Project → Demos** to reopen a demo. Choose **Export → Project JSON** to save an editable copy. To play the on-screen instruments, open **Stage**. Return via its project menu and select **Project → Copy current song from the performance desk** to import that performance into the production desk.
+On first launch, click the ruler to choose a start point and press **Space**. Use **Project → Demos** to reopen a demo. Choose **Export → Project JSON** to save an editable copy. To import a performance, return via **Studio** and select **Project → Copy current song from the performance desk**.
 
 ## Render a project from the terminal
 
@@ -86,6 +108,8 @@ BR="$PWD/bandroom-studio/scripts/bandroom"
 Open `mix.wav` to listen or load `project.json` to keep editing. The default export also includes a JSON report, MIDI, MusicXML and printable HTML scores. Track exports keep the channel and master processing, so summing them will not necessarily recreate the mix.
 
 For a listening copy, `--only mix` creates just `mix.wav`. Use **Master → WAV tail** or `--tail` to let effects decay for up to 12 seconds after the final bar, within the 15-minute limit. With `--only audio` the folder also contains the editable project, including embedded media.
+
+For remixing, run `"$BR" studio --from rock --only audio --remix --tail 3 --out exports/remix`. The `remix/` subdirectory includes aligned stereo 44.1 kHz float32 dry stems, shared A/B wet returns, a pre-master reference and a manifest. Sum the dry files and both returns at unity gain to compare with the reference. Do not include the reference or mastered mix in the sum. Use a new destination. The project and manifest can include private material.
 
 ### Write your own part
 

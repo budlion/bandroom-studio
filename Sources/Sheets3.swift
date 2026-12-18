@@ -3,19 +3,24 @@ import SwiftUI
 struct RigSheet3: View {
   let part: Part3
   let apply: (Part3) -> Void
+  let close: () -> Void
   @StateObject private var local = Studio(restore: false)
-  @Environment(\.dismiss) var dismiss
+  @State private var ready = false
   var body: some View {
-    Blueprint(s: local).onAppear {
+    Group {
+      if ready { Blueprint(s: local) }
+      else { Color.clear }
+    }.onAppear {
       local.song.rig = part.rig
       local.song.automation = false
       local.sheet = "blueprint"
+      ready = true
     }.onChange(of: local.sheet) { _, value in
       if value.isEmpty {
         var p = part
         p.rig = local.song.rig
         apply(p)
-        dismiss()
+        close()
       }
     }.onDisappear { local.stop() }
   }
@@ -102,6 +107,9 @@ struct Versions3: View {
   @State private var note = tr(
     "选择一个版本，查看相对于当前工程的改动。", "Select a version to compare it with the current project.")
   @State private var item: URL?
+  private func sizeText(_ bytes: Int64) -> String {
+    ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+  }
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       HStack {
@@ -110,6 +118,11 @@ struct Versions3: View {
         pad(tr("保存快照", "Save snapshot"), "plus") { d.save(version: true) }
         Button(tr("关闭", "Close")) { dismiss() }
       }
+      let bytes = d.storage.values.reduce(0, +)
+      let saved = d.storage["current.json"] ?? 0
+      Text(tr("当前工程 ", "Current project ") + sizeText(saved) + "  ·  "
+        + tr("含所有备份 ", "Including all backups ") + sizeText(bytes))
+        .font(.caption.monospacedDigit()).onAppear { d.updateStorage() }
       List(d.versions, id: \.self) { file in
         Button {
           item = file
@@ -126,11 +139,17 @@ struct Versions3: View {
             note = tr(error.localizedDescription)
           }
         } label: {
-          Label(
+          HStack {
+            Label(
             file.lastPathComponent == "previous.json"
               ? tr("上次自动备份", "Previous autosave") : file.deletingPathExtension().lastPathComponent,
             systemImage: file == item ? "checkmark.circle.fill" : "music.note.list"
           ).foregroundStyle(file == item ? skin.accent : skin.text)
+            Spacer()
+            if let bytes = d.storage[file.lastPathComponent] {
+              Text(sizeText(bytes)).font(.caption.monospacedDigit())
+            }
+          }
         }.buttonStyle(.plain)
       }.overlay {
         if d.versions.isEmpty {

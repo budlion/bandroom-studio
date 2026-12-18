@@ -1,5 +1,84 @@
 import SwiftUI
 
+/// One transform for drawing, hit testing and dragging. Node coordinates are
+/// world points, while the grid, pointer and cable ports use screen points.
+struct BlueprintViewport3 {
+  var zoom: CGFloat = 1
+  var pan = CGPoint.zero
+  static let maximum: CGFloat = 3
+
+  func screen(_ point: CGPoint) -> CGPoint {
+    CGPoint(x: point.x * zoom + pan.x, y: point.y * zoom + pan.y)
+  }
+  func world(_ point: CGPoint) -> CGPoint {
+    CGPoint(x: (point.x - pan.x) / zoom, y: (point.y - pan.y) / zoom)
+  }
+  func zoomed(to scale: CGFloat, around anchor: CGPoint) -> Self {
+    let p = world(anchor)
+    let z = min(Self.maximum, max(0.001, scale))
+    return Self(zoom: z, pan: CGPoint(x: anchor.x - p.x * z, y: anchor.y - p.y * z))
+  }
+  static func fit(_ boxes: [CGRect], in size: CGSize) -> Self {
+    let bounds = boxes.reduce(CGRect.null) { $0.union($1) }
+    guard bounds.width > 0, bounds.height > 0, size.width > 0, size.height > 0 else {
+      return Self()
+    }
+    // Jacks and their hit areas stay a constant size at every zoom level.
+    let z = min(
+      1.2, max(1, size.width - 48) / bounds.width, max(1, size.height - 48) / bounds.height)
+    return Self(
+      zoom: z,
+      pan: CGPoint(x: size.width / 2 - bounds.midX * z, y: size.height / 2 - bounds.midY * z))
+  }
+  static func box(_ id: String, at p: CGPoint) -> CGRect {
+    let terminal = id == "in" || id == "out"
+    let w: CGFloat = terminal ? 108 : 188
+    let h: CGFloat = terminal ? 92 : 130
+    return CGRect(x: p.x - w / 2, y: p.y - h / 2, width: w, height: h)
+  }
+  static func layout(_ rig: GuitarRig, in size: CGSize) -> [String: CGPoint] {
+    let ids = ["in"] + rig.pedals.map { $0.id.uuidString } + ["out"]
+    if !rig.positions.isEmpty {
+      // Older projects may store only the nodes that were moved. Keep the
+      // original default positions of the other nodes in those projects.
+      var points = rig.positions.mapValues { CGPoint(x: $0.x, y: $0.y) }
+      for (i, id) in ids.enumerated() where points[id] == nil {
+        if id == "in" {
+          points[id] = .zero
+        } else if id == "out" {
+          points[id] = CGPoint(x: max(210, rig.pedals.count * 245 + 160), y: 0)
+        } else {
+          points[id] = CGPoint(x: 205 + 245 * (i - 1), y: ids.count < 5 ? 0 : i % 2 == 1 ? -90 : 90)
+        }
+      }
+      return points
+    }
+    // Wrap long chains across rows instead of shrinking their controls into
+    // a single line. Prefer fewer rows when both arrangements fit equally well.
+    var best = [String: CGPoint]()
+    var scale: CGFloat = 0
+    for columns in (1...ids.count).reversed() {
+      var points = [String: CGPoint]()
+      for start in stride(from: 0, to: ids.count, by: columns) {
+        let row = ids[start..<min(start + columns, ids.count)]
+        let width = row.reduce(CGFloat(0)) { $0 + box($1, at: .zero).width + 66 } - 66
+        var left = -width / 2
+        for id in row {
+          let w = box(id, at: .zero).width
+          points[id] = CGPoint(x: left + w / 2, y: CGFloat(start / columns) * 204)
+          left += w + 66
+        }
+      }
+      let candidate = fit(points.map { box($0.key, at: $0.value) }, in: size)
+      if candidate.zoom > scale {
+        best = points
+        scale = candidate.zoom
+      }
+    }
+    return best
+  }
+}
+
 private struct Jack: Equatable {
   var id: String
   var send: Bool
@@ -8,19 +87,22 @@ private struct Jack: Equatable {
 struct Blueprint: View {
   @Environment(\.studioSkin) private var skin
   @ObservedObject var s: Studio
-  @State private var zoom: CGFloat = 1
-  @State private var pan = CGPoint.zero
+  @State private var camera = BlueprintViewport3()
+  @State private var positions = [String: CGPoint]()
   @State private var panStart: CGPoint?
-  @State private var zoomStart: CGFloat?
+  @State private var zoomStart: BlueprintViewport3?
   @State private var moving: String?
   @State private var shift = CGSize.zero
   @State private var picked: Jack?
   @State private var lineEnd: CGPoint?
   @State private var edge: Cable?
+  @State private var adjustingCable = false
   @State private var notice = ""
   @State private var viewport = CGSize.zero
   @State private var redo = [GuitarRig]()
   @State private var history = [GuitarRig]()
+  private var zoom: CGFloat { camera.zoom }
+  private var pan: CGPoint { camera.pan }
   private var rig: GuitarRig { s.song.rig }
   private var ids: [String] { ["in"] + rig.pedals.map { $0.id.uuidString } + ["out"] }
   private var mint: Color { skin == .classic ? rgb(0x68ddce) : skin.track(2) }
@@ -34,56 +116,60 @@ struct Blueprint: View {
   }
   private let space = "BandroomPatchCanvas"
   private func l(_ zh: String, _ en: String) -> String { s.l(zh, en) }
-  private func radius(_ id: String) -> CGFloat { id == "in" || id == "out" ? 54 : 94 }
   private func world(_ id: String) -> CGPoint {
     if let p = rig.positions[id] { return CGPoint(x: p.x, y: p.y) }
-    if id == "in" { return .zero }
-    if id == "out" { return CGPoint(x: max(210, CGFloat(rig.pedals.count) * 245 + 160), y: 0) }
-    let i = rig.pedals.firstIndex { $0.id.uuidString == id } ?? 0
-    return CGPoint(x: 205 + 245 * Double(i), y: rig.pedals.count < 3 ? 0 : i % 2 == 0 ? -90 : 90)
+    return positions[id] ?? .zero
   }
   private func screen(_ id: String) -> CGPoint {
-    let p = world(id)
+    let p = camera.screen(world(id))
     let delta = moving == id ? shift : .zero
-    return CGPoint(x: p.x * zoom + pan.x + delta.width, y: p.y * zoom + pan.y + delta.height)
+    return CGPoint(x: p.x + delta.width, y: p.y + delta.height)
   }
   private func port(_ jack: Jack) -> CGPoint {
     let p = screen(jack.id)
-    return CGPoint(x: p.x + radius(jack.id) * zoom * (jack.send ? 1 : -1), y: p.y)
+    let radius = BlueprintViewport3.box(jack.id, at: .zero).width / 2
+    return CGPoint(x: p.x + radius * zoom * (jack.send ? 1 : -1), y: p.y)
   }
-  private func fit(_ width: CGSize, first: Bool = false) {
-    guard width.width > 0, width.height > 0 else { return }
-    let pts = ids.map(world)
-    let xs = pts.map { $0.x }
-    let ys = pts.map { $0.y }
-    let x1 = (xs.min() ?? 0) - 119
-    let x2 = (xs.max() ?? 0) + 119
-    let y1 = (ys.min() ?? 0) - 96
-    let y2 = (ys.max() ?? 0) + 96
-    let scale = min(width.width / (x2 - x1), width.height / (y2 - y1), 1.22)
-    zoom = max(first ? 0.68 : 0.07, scale)
-    let x = width.width / 2 - (x1 + x2) * zoom / 2
-    pan = CGPoint(x: first ? max(x, -x1 * zoom) : x, y: width.height / 2 - (y1 + y2) * zoom / 2)
+  private func fit(_ size: CGSize) {
+    guard size.width > 0, size.height > 0 else { return }
+    let points = BlueprintViewport3.layout(rig, in: size)
+    positions = points
+    camera = .fit(points.map { BlueprintViewport3.box($0.key, at: $0.value) }, in: size)
   }
   private func magnify(_ value: CGFloat) {
-    let z = clip(value, 0.07, 2.2)
-    let cx = viewport.width / 2
-    let cy = viewport.height / 2
-    pan = CGPoint(x: cx - (cx - pan.x) * z / zoom, y: cy - (cy - pan.y) * z / zoom)
-    zoom = z
+    camera = camera.zoomed(
+      to: value, around: CGPoint(x: viewport.width / 2, y: viewport.height / 2))
   }
 
   var body: some View {
     VStack(spacing: 8) {
       HStack {
         Image(systemName: "point.3.connected.trianglepath.dotted").foregroundStyle(mint)
-        Text(l("吉他效果器蓝图", "Guitar blueprint")).font(.headline).lineLimit(1)
+        Text(l("吉他效果器蓝图", "Guitar blueprint")).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
         Spacer()
+        #if os(macOS)
+          WindowZoom3()
+        #endif
         pad("", "arrow.uturn.backward", false, 30) { step(false) }.disabled(history.isEmpty)
         pad("", "arrow.uturn.forward", false, 30) { step(true) }.disabled(redo.isEmpty)
         pad(l("完成", "Done"), "", true, 30) { s.sheet = "" }
       }
-      controls.strip().frame(height: 38)
+      ViewThatFits(in: .horizontal) {
+        HStack {
+          controls(compact: false).fixedSize()
+          Spacer()
+          zoomControls.fixedSize()
+        }
+        HStack {
+          controls(compact: true).fixedSize()
+          Spacer()
+          zoomControls.fixedSize()
+        }
+        VStack(spacing: 6) {
+          controls(compact: true)
+          zoomControls
+        }
+      }
       GeometryReader { g in
         ZStack(alignment: .topLeading) {
           background
@@ -105,29 +191,31 @@ struct Blueprint: View {
             RoundedRectangle(cornerRadius: 9).stroke(skin.grid.opacity(0.18)).allowsHitTesting(
               false)
           )
-          .onAppear {
-            viewport = g.size
-            fit(g.size, first: true)
-          }
-          .onChange(of: g.size) { _, sz in
+          .onChange(of: g.size, initial: true) { _, sz in
             viewport = sz
-            fit(sz, first: true)
+            fit(sz)
           }
+          .onChange(of: ids) { _, _ in fit(g.size) }
           .simultaneousGesture(
-            MagnificationGesture().onChanged { factor in
-              if zoomStart == nil { zoomStart = zoom }
-              magnify((zoomStart ?? zoom) * factor)
+            MagnifyGesture().onChanged { value in
+              guard moving == nil, lineEnd == nil else { return }
+              let start = zoomStart ?? camera
+              zoomStart = start
+              panStart = nil
+              let anchor = CGPoint(
+                x: value.startAnchor.x * g.size.width, y: value.startAnchor.y * g.size.height)
+              camera = start.zoomed(to: start.zoom * value.magnification, around: anchor)
             }.onEnded { _ in zoomStart = nil })
       }
       footer
     }.padding(12).frame(
-      idealWidth: 1100, maxWidth: 1320, minHeight: 285, idealHeight: 700, maxHeight: 900
+      idealWidth: 1180, maxWidth: .infinity, minHeight: 285, idealHeight: 740, maxHeight: .infinity
     )
     .background(finish([0x282a2e, 0x141517], [skin.surface, skin.panel]))
     .preferredColorScheme(skin.scheme).buttonStyle(.plain)
   }
 
-  private var controls: some View {
+  private func controls(compact: Bool) -> some View {
     HStack(spacing: 6) {
       pad(l("试听", "Test"), "play.fill", true, 30) { s.auditionRig() }
       Menu {
@@ -137,38 +225,54 @@ struct Blueprint: View {
       } label: {
         face(l("添加节点", "Add node"), "plus", false, 30)
       }.fixedSize().disabled(rig.pedals.count >= 12)
-      pad(l("总旁通", "Bypass"), "power", rig.bypass, 30) {
+      pad(compact ? "" : l("总旁通", "Bypass"), "power", rig.bypass, 30) {
         var next = rig
         next.bypass.toggle()
         commit(next)
+      }.help(l("总旁通", "Bypass")).accessibilityLabel(l("总旁通", "Bypass"))
+      if compact {
+        Menu {
+          Button(l("整理布局", "Arrange")) { arrange() }
+          Button(l("并联示范", "Parallel demo")) { parallel() }
+          Button(l("恢复串联", "Serial")) { serial() }
+        } label: {
+          face("", "ellipsis", false, 30)
+        }.fixedSize().accessibilityLabel(l("布局和连线", "Layout and routing"))
+      } else {
+        pad(l("并联示范", "Parallel demo"), "arrow.triangle.branch", false, 30) { parallel() }
+        pad(l("恢复串联", "Serial"), "link", false, 30) { serial() }
+        pad(l("整理布局", "Arrange"), "square.grid.2x2", false, 30) { arrange() }
       }
-      pad(l("并联示范", "Parallel demo"), "arrow.triangle.branch", false, 30) {
-        commit(.parallel)
-        refit()
-      }
-      pad(l("恢复串联", "Serial"), "link", false, 30) {
-        var next = rig
-        next.serial()
-        commit(next)
-        refit()
-      }
-      pad(l("整理布局", "Arrange"), "square.grid.2x2", false, 30) { arrange() }
-      Divider().frame(height: 22)
-      pad("", "minus.magnifyingglass", false, 30) { magnify(zoom / 1.2) }
-      Button("\(Int((zoom*100).rounded()))%") { magnify(1) }.frame(width: 42).monospacedDigit()
-      pad("", "plus.magnifyingglass", false, 30) { magnify(zoom * 1.2) }
-      pad(l("全览", "Fit"), "viewfinder", false, 30) { fit(viewport) }
+    }
+  }
+  private func parallel() {
+    commit(.parallel)
+    refit()
+  }
+  private func serial() {
+    var next = rig
+    next.serial()
+    commit(next)
+    refit()
+  }
+  private var zoomControls: some View {
+    HStack(spacing: 6) {
+      pad("", "minus.magnifyingglass", false, 30) { magnify(zoom / 1.25) }
+        .disabled(zoom <= 0.1)
+        .help(l("缩小", "Zoom out")).accessibilityLabel(l("缩小", "Zoom out"))
+      Button(zoom < 0.01 ? "<1%" : "\(Int((zoom*100).rounded()))%") { magnify(1) }
+        .frame(width: 48, height: 30).monospacedDigit()
+        .help(l("恢复到 100%", "Reset zoom to 100%"))
+      pad("", "plus.magnifyingglass", false, 30) { magnify(max(0.1, zoom * 1.25)) }
+        .disabled(zoom >= BlueprintViewport3.maximum)
+        .help(l("放大", "Zoom in")).accessibilityLabel(l("放大", "Zoom in"))
+      pad(l("全图适配", "Fit all"), "viewfinder", false, 30) { fit(viewport) }
     }
   }
   private var footer: some View {
     HStack(spacing: 8) {
       if let wire = edge {
-        pad(l("断开", "Cut"), "scissors", true, 30) {
-          var next = rig
-          next.disconnect(wire)
-          commit(next)
-        }
-        Text(title(wire.from) + " → " + title(wire.to)).foregroundStyle(skin.accent)
+        cableControls(wire).strip()
       } else if let picked {
         pad(l("取消", "Cancel"), "xmark", false, 30) { clear() }
         Text(
@@ -183,8 +287,8 @@ struct Blueprint: View {
       } else {
         Text(
           l(
-            "拖动标题移动节点 · 拖线或依次点两端连接 · 点线断开 · 拖动空白平移",
-            "Drag a title to move. Drag or tap ports to patch. Select a cable to cut. Drag the grid to pan."
+            "拖动标题移动节点 · 拖线或依次点两端连接 · 点线设置增益、静音或断开 · 拖动空白平移",
+            "Drag a title to move. Drag or tap ports to patch. Select a cable for gain, mute or cut."
           )
         ).foregroundStyle(skin.isLight ? skin.muted : Color.secondary)
       }
@@ -193,9 +297,49 @@ struct Blueprint: View {
         .monospacedDigit()
     }.font(.caption).lineLimit(2).frame(height: 34)
   }
+  private func cableControls(_ wire: Cable) -> some View {
+    HStack(spacing: 8) {
+      Text(title(wire.from) + " → " + title(wire.to)).foregroundStyle(skin.accent)
+      pad(
+        wire.mute ? l("取消静音", "Unmute") : l("静音", "Mute"),
+        wire.mute ? "speaker.slash.fill" : "speaker.wave.2", wire.mute, 28
+      ) { changeCable(wire) { $0.mute.toggle() } }
+      Slider(
+        value: Binding(
+          get: { edge?.gainDB ?? wire.gainDB },
+          set: { value in changeCable(wire) { $0.gainDB = value } }),
+        in: Cable.range, step: 0.5
+      ) { editing in
+        if editing { remember() }
+        adjustingCable = editing
+      }
+      .tint(skin.accent).frame(width: 155).accessibilityLabel(l("连线增益", "Cable gain"))
+      Text(String(format: "%+.1f dB", wire.gainDB)).monospacedDigit()
+        .frame(width: 67, alignment: .trailing)
+      pad("0 dB", "arrow.counterclockwise", false, 28) {
+        changeCable(wire) { $0.gainDB = 0 }
+      }.disabled(wire.gainDB == 0)
+      pad(l("断开", "Cut"), "scissors", false, 28) {
+        var next = rig
+        next.disconnect(wire)
+        commit(next)
+      }
+    }
+  }
+  private func changeCable(_ wire: Cable, update: (inout Cable) -> Void) {
+    var links = rig.edges
+    guard let i = links.firstIndex(where: { $0.endpoints == wire.endpoints }) else { return }
+    update(&links[i])
+    guard links != rig.edges else { return }
+    if !adjustingCable { remember() }
+    s.song.rig.links = links
+    edge = links[i]
+  }
   private var connected: Bool {
     var seen: Set<String> = ["in"]
-    for _ in ids { for wire in rig.edges where seen.contains(wire.from) { seen.insert(wire.to) } }
+    for _ in ids {
+      for wire in rig.edges where !wire.mute && seen.contains(wire.from) { seen.insert(wire.to) }
+    }
     return seen.contains("out")
   }
   private func title(_ id: String) -> String {
@@ -207,6 +351,7 @@ struct Blueprint: View {
     picked = nil
     lineEnd = nil
     edge = nil
+    adjustingCable = false
     notice = ""
   }
   private func remember() {
@@ -230,27 +375,28 @@ struct Blueprint: View {
     s.song.rig = next
     refit()
   }
-  private func refit() { DispatchQueue.main.async { fit(viewport, first: true) } }
+  private func refit() { DispatchQueue.main.async { fit(viewport) } }
   private func add(_ kind: EffectKind) {
     guard rig.pedals.count < 12 else { return }
     var next = rig
     let p = Pedal(kind: kind)
     next.addPedal(p)
     if !rig.positions.isEmpty {
-      var pos = CGPoint(
-        x: (viewport.width / 2 - pan.x) / zoom, y: (viewport.height / 2 - pan.y) / zoom)
+      var pos = camera.world(CGPoint(x: viewport.width / 2, y: viewport.height / 2))
       while ids.contains(where: { abs(world($0).x - pos.x) < 212 && abs(world($0).y - pos.y) < 148 }
       ) { pos.y += 165 }
       next.positions[p.id.uuidString] = NodePoint(x: pos.x, y: pos.y)
     }
     commit(next)
-    DispatchQueue.main.async {
-      let p = world(p.id.uuidString)
-      pan = CGPoint(x: viewport.width / 2 - p.x * zoom, y: viewport.height / 2 - p.y * zoom)
-    }
   }
   private func arrange() {
     var next = rig
+    if rig.edges.map(\.endpoints) == rig.linear.map(\.endpoints) {
+      next.positions = [:]
+      commit(next)
+      refit()
+      return
+    }
     var ranks = ["in": 0]
     for _ in ids {
       for e in rig.edges { ranks[e.to] = max(ranks[e.to] ?? 1, (ranks[e.from] ?? 1) + 1) }
@@ -271,6 +417,20 @@ struct Blueprint: View {
     let d = max(42, min(150, abs(b.x - a.x) * 0.54))
     var path = Path()
     path.move(to: a)
+    if b.x < a.x && abs(b.y - a.y) > 130 * zoom {
+      // A wrap connects the right edge of one row to the left edge of
+      // the next. Keep its return run in the clear gap between rows.
+      let mid = (a.y + b.y) / 2
+      let bend = min(25, abs(b.y - a.y) / 4)
+      path.addCurve(
+        to: CGPoint(x: a.x, y: mid), control1: CGPoint(x: a.x + bend, y: a.y),
+        control2: CGPoint(x: a.x + bend, y: mid))
+      path.addLine(to: CGPoint(x: b.x, y: mid))
+      path.addCurve(
+        to: b, control1: CGPoint(x: b.x - bend, y: mid),
+        control2: CGPoint(x: b.x - bend, y: b.y))
+      return path
+    }
     path.addCurve(
       to: b, control1: CGPoint(x: a.x + d, y: a.y), control2: CGPoint(x: b.x - d, y: b.y))
     return path
@@ -312,7 +472,7 @@ struct Blueprint: View {
           colors: edge == wire ? [accent, highlight, accent] : cableColors)
         c.stroke(
           path, with: .linearGradient(gradient, startPoint: a, endPoint: b),
-          lineWidth: edge == wire ? 4 : 2.5)
+          style: StrokeStyle(lineWidth: edge == wire ? 4 : 2.5, dash: wire.mute ? [5, 6] : []))
       }
       if let jack = picked, let p = lineEnd {
         let start = port(jack)
@@ -322,11 +482,13 @@ struct Blueprint: View {
     }.contentShape(Rectangle()).gesture(
       DragGesture(minimumDistance: 0, coordinateSpace: .named(space))
         .onChanged { v in
+          guard zoomStart == nil else { return }
           if panStart == nil { panStart = pan }
           let start = panStart ?? pan
-          pan = CGPoint(x: start.x + v.translation.width, y: start.y + v.translation.height)
+          camera.pan = CGPoint(x: start.x + v.translation.width, y: start.y + v.translation.height)
         }.onEnded { v in
           panStart = nil
+          guard zoomStart == nil else { return }
           if hypot(v.translation.width, v.translation.height) < 4 {
             clear()
             edge = rig.edges.last(where: { wire in
@@ -358,10 +520,11 @@ struct Blueprint: View {
               lineEnd = nil
               let other = ids.filter { $0 != pin.id && $0 != (pin.send ? "in" : "out") }
                 .map { Jack(id: $0, send: !pin.send) }
-                .first {
-                  let q = port($0)
-                  return hypot(q.x - v.location.x, q.y - v.location.y) < 28
-                }
+                .compactMap { jack -> (Jack, CGFloat)? in
+                  let q = port(jack)
+                  let distance = hypot(q.x - v.location.x, q.y - v.location.y)
+                  return distance < 28 ? (jack, distance) : nil
+                }.min { $0.1 < $1.1 }?.0
               if let other { join(pin, other) } else { clear() }
             } else if let old = picked, old.send != pin.send {
               join(old, pin)
@@ -389,10 +552,16 @@ struct Blueprint: View {
         shift = v.translation
       }
       .onEnded { v in
-        let origin = world(id)
+        let start = camera.screen(world(id))
+        let end = camera.world(
+          CGPoint(x: start.x + v.translation.width, y: start.y + v.translation.height))
         var next = rig
-        next.positions[id] = NodePoint(
-          x: origin.x + v.translation.width / zoom, y: origin.y + v.translation.height / zoom)
+        // Pin the automatic layout on the first drag. Resizing must not move
+        // other nodes relative to the one that was just placed by hand.
+        if next.positions.isEmpty {
+          next.positions = positions.mapValues { NodePoint(x: $0.x, y: $0.y) }
+        }
+        next.positions[id] = NodePoint(x: end.x, y: end.y)
         moving = nil
         shift = .zero
         commit(next)

@@ -5,8 +5,29 @@ struct NodePoint: Codable, Hashable {
   var y: Double
 }
 struct Cable: Codable, Hashable {
+  static let range = -60.0...12.0
   var from: String
   var to: String
+  var gainDB = 0.0
+  var mute = false
+  var endpoints: [String] { [from, to] }
+}
+extension Cable {
+  private enum Keys: CodingKey { case from, to, gainDB, mute }
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: Keys.self)
+    from = try c.decode(String.self, forKey: .from)
+    to = try c.decode(String.self, forKey: .to)
+    gainDB = try c.decodeIfPresent(Double.self, forKey: .gainDB) ?? 0
+    mute = try c.decodeIfPresent(Bool.self, forKey: .mute) ?? false
+  }
+  func encode(to encoder: Encoder) throws {
+    var c = encoder.container(keyedBy: Keys.self)
+    try c.encode(from, forKey: .from)
+    try c.encode(to, forKey: .to)
+    if gainDB != 0 { try c.encode(gainDB, forKey: .gainDB) }
+    if mute { try c.encode(mute, forKey: .mute) }
+  }
 }
 struct RigScene: Identifiable, Codable {
   var id = UUID()
@@ -26,13 +47,14 @@ extension GuitarRig {
     let nodes = pedals.map { $0.id.uuidString }
     let keys = Set(["in", "out"] + nodes)
     let cables = edges
-    guard cables.count <= 91, Set(cables).count == cables.count,
+    guard cables.count <= 91, Set(cables.map(\.endpoints)).count == cables.count,
       positions.count <= keys.count,
       positions.allSatisfy({
         keys.contains($0.key) && abs($0.value.x) <= 100000 && abs($0.value.y) <= 100000
       }),
       cables.allSatisfy({
         keys.contains($0.from) && keys.contains($0.to) && $0.from != "out" && $0.to != "in"
+          && Cable.range.contains($0.gainDB)
       })
     else { return nil }
     var todo = nodes
@@ -54,14 +76,15 @@ extension GuitarRig {
     self = trial
     return true
   }
-  mutating func disconnect(_ edge: Cable) { links = edges.filter { $0 != edge } }
+  mutating func disconnect(_ edge: Cable) {
+    links = edges.filter { $0.endpoints != edge.endpoints }
+  }
   mutating func addPedal(_ pedal: Pedal) {
     guard pedals.count < 12 else { return }
     if var wires = links {
       let key = pedal.id.uuidString
       if let k = wires.firstIndex(where: { $0.to == "out" }) {
-        let before = wires.remove(at: k)
-        wires.append(Cable(from: before.from, to: key))
+        wires[k].to = key
         wires.append(Cable(from: key, to: "out"))
       }
       links = wires
@@ -74,8 +97,9 @@ extension GuitarRig {
       var kept = wires.filter { $0.to != key && $0.from != key }
       for a in wires where a.to == key {
         for b in wires where b.from == key {
-          let bridge = Cable(from: a.from, to: b.to)
-          if !kept.contains(bridge) { kept.append(bridge) }
+          guard !kept.contains(where: { $0.from == a.from && $0.to == b.to }) else { continue }
+          let db = min(Cable.range.upperBound, max(Cable.range.lowerBound, a.gainDB + b.gainDB))
+          kept.append(Cable(from: a.from, to: b.to, gainDB: db, mute: a.mute || b.mute))
         }
       }
       links = kept

@@ -224,6 +224,35 @@ struct Bounce3 {
     Int((Double(nativeFrames) * Double(rate) / 44100).rounded())
   }
 
+  // Shared by in-memory bounces and block-streamed remix tracks.
+  static func wavHeader(frames: Int, rate: Int, bits: Int) -> Data {
+    let floating = bits == 32
+    let stride = bits / 4
+    var data = Data(capacity: 58)
+    func word(_ value: Int, _ bytes: Int = 4) {
+      for i in 0..<bytes { data.append(UInt8(truncatingIfNeeded: value >> (8 * i))) }
+    }
+    data.append(contentsOf: "RIFF".utf8)
+    word(frames * stride + (floating ? 50 : 36))
+    data.append(contentsOf: "WAVEfmt ".utf8)
+    word(floating ? 18 : 16)
+    word(floating ? 3 : 1, 2)
+    word(2, 2)
+    word(rate)
+    word(stride * rate)
+    word(stride, 2)
+    word(bits, 2)
+    if floating {
+      word(0, 2)
+      data.append(contentsOf: "fact".utf8)
+      word(4)
+      word(frames)
+    }
+    data.append(contentsOf: "data".utf8)
+    word(frames * stride)
+    return data
+  }
+
   /// Little-endian stereo PCM16/24 or IEEE float32. Convert in bounded
   /// blocks so 96 kHz export needs no intermediate full-length sample arrays.
   func wav(rate: Int, bits: Int) throws -> Data {
@@ -233,39 +262,16 @@ struct Bounce3 {
     let frames = Self.wavFrames(left.count, rate: rate)
     let floating = bits == 32
     let stride = bits / 4
-    let header = floating ? 58 : 44
-    var file = Data(count: header + frames * stride)
+    let header = Self.wavHeader(frames: frames, rate: rate, bits: bits)
+    var file = Data(count: header.count + frames * stride)
     try file.withUnsafeMutableBytes { raw in
+      raw.copyBytes(from: header)
       let p = raw.bindMemory(to: UInt8.self)
-      var at = 0
-      func text(_ s: String) {
-        for b in s.utf8 {
-          p[at] = b
-          at += 1
-        }
-      }
+      var at = header.count
       func word(_ number: Int, _ bytes: Int = 4) {
         for i in 0..<bytes { p[at + i] = UInt8(truncatingIfNeeded: number >> (8 * i)) }
         at += bytes
       }
-      text("RIFF")
-      word(p.count - 8)
-      text("WAVEfmt ")
-      word(floating ? 18 : 16)
-      word(floating ? 3 : 1, 2)
-      word(2, 2)
-      word(rate)
-      word(stride * rate)
-      word(stride, 2)
-      word(bits, 2)
-      if floating {
-        word(0, 2)
-        text("fact")
-        word(4)
-        word(frames)
-      }
-      text("data")
-      word(frames * stride)
       // Seeded triangular dither makes repeated bounces bit-reproducible.
       var seed: UInt32 = 0x5f1c_3d7a
       @inline(__always) func random() -> Double {

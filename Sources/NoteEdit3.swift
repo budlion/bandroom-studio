@@ -4,6 +4,8 @@ import SwiftUI
 /// The view edits one draft during a pointer gesture and commits once on release.
 struct NoteEdit3: View {
   @Environment(\.studioSkin) private var skin
+  @EnvironmentObject private var desk: Desk3
+  @State private var rangeSheet: BarSelection3?
   let part: Part3, clock: BeatClock3, at: Double
   let apply: (Part3) -> Void
   @State private var grid = 4
@@ -19,7 +21,7 @@ struct NoteEdit3: View {
   @State private var info = ""
   @State private var drawLength = 2
   @State private var eraser = false
-  private static var grids: [(Int, String)] {
+  fileprivate static var grids: [(Int, String)] {
     [
       (1, "1/4"), (2, "1/8"), (3, tr("1/8 三连", "1/8 triplet")), (4, "1/16"),
       (6, tr("1/16 三连", "1/16 triplet")), (8, "1/32"),
@@ -181,6 +183,9 @@ struct NoteEdit3: View {
     }.onAppear { reset() }.onChange(of: part.id) { _, _ in reset() }
       .onChange(of: start) { _, _ in if page == nil { focus() } }
       .onDisappear { stop() }
+      .sheet(item: $rangeSheet) { selection in
+        BarEditor3(desk: desk, selection: selection)
+      }
       .alert(
         tr("音符编辑", "Note editor"),
         isPresented: Binding(get: { !info.isEmpty }, set: { if !$0 { info = "" } })
@@ -206,6 +211,12 @@ struct NoteEdit3: View {
           page = min(end, clock.length - span)
           focus()
         }.disabled(end >= clock.length)
+        pad(tr("小节编辑", "Bar edits"), "square.stack", false, 30) {
+          stop()
+          desk.stop()
+          rangeSheet = BarSelection3(id: desk.revision, score: desk.score,
+            bar: clock.bar(start), track: desk.index, grid: grid)
+        }
         Menu {
           ForEach(Self.grids.indices, id: \.self) { i in
             Button(Self.grids[i].1) { grid = Self.grids[i].0 }
@@ -497,6 +508,204 @@ struct NoteEdit3: View {
     }.frame(height: 164)
   }
 }
+private struct BarSelection3: Identifiable {
+  let id: UUID
+  let score: Opus
+  let bar: Int, track: Int, grid: Int
+}
+
+private struct BarEditor3: View {
+  private enum Mode { case quantize, repeatBars, key }
+  private struct Proposal: Identifiable {
+    let id = UUID()
+    let score: Opus
+    let summary: String
+  }
+  @Environment(\.dismiss) private var dismiss
+  @ObservedObject var desk: Desk3
+  let selection: BarSelection3
+  @State private var mode = Mode.quantize
+  @State private var first = 0
+  @State private var requested = 1
+  @State private var destination = 0
+  @State private var copies = 1
+  @State private var grid = 4
+  @State private var tracks = Set<Int>()
+  @State private var declare = false
+  @State private var minor = false
+  @State private var fifths = 0
+  @State private var proposal: Proposal?
+  @State private var warning = ""
+  private var score: Opus { selection.score }
+  private var count: Int { min(requested, score.bars.count - first) }
+  private var instruments: [Int] {
+    score.parts.indices.filter { score.parts[$0].instrument != 4 }
+  }
+  private var stale: Bool { selection.id != desk.revision }
+
+  var body: some View {
+    VStack(spacing: 12) {
+      Text(tr("小节编辑", "Bar edits")).font(.headline)
+      Picker(tr("操作", "Operation"), selection: $mode) {
+        Text(tr("量化起音", "Quantize")).tag(Mode.quantize)
+        Text(tr("重复乐句", "Repeat")).tag(Mode.repeatBars)
+        Text(tr("调号", "Key")).tag(Mode.key)
+      }.labelsHidden().pickerStyle(.segmented)
+      Form {
+        Section {
+          Stepper(tr("起始小节  \(first+1)", "Start bar  \(first+1)"), value: $first,
+            in: 0...(score.bars.count - 1))
+          if mode == .key { keyControls } else { phraseControls }
+        }
+        if mode != .key {
+          Section {
+            Button(tr("全选乐器轨", "Select all instrument tracks")) { tracks = Set(instruments) }
+            ForEach(instruments, id: \.self) { i in
+              Toggle("\(i+1)  " + tr(score.parts[i].name), isOn: Binding(
+                get: { tracks.contains(i) },
+                set: { active in
+                  if active { tracks.insert(i) } else { tracks.remove(i) }
+                }))
+            }
+          }
+        }
+      }.formStyle(.grouped)
+      if stale {
+        Text(tr("工程已更新，请重新打开小节编辑。", "The project changed. Reopen Bar edits."))
+      } else if !warning.isEmpty {
+        Text(warning).font(.callout).foregroundStyle(.orange)
+      }
+      HStack {
+        Button(tr("取消", "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+        Spacer()
+        Button(tr("检查改动", "Review changes")) { review() }
+          .disabled(stale || (mode != .key && tracks.isEmpty)).buttonStyle(.borderedProminent)
+      }
+    }.padding()
+    #if os(macOS)
+      .frame(width: 440, height: 540)
+    #endif
+    .onAppear {
+      first = selection.bar
+      grid = selection.grid
+      tracks = [selection.track]
+      loadKey()
+      suggestDestination()
+    }
+    .onChange(of: first) { _, _ in
+      loadKey()
+      suggestDestination()
+    }
+    .onChange(of: requested) { _, _ in suggestDestination() }
+    .onChange(of: mode) { _, _ in warning = "" }
+    .alert(item: $proposal) { draft in
+      Alert(title: Text(tr("确认改动", "Review changes")), message: Text(draft.summary),
+        primaryButton: .default(Text(tr("应用", "Apply"))) {
+          guard !stale else { return }
+          desk.install(draft.score)
+          dismiss()
+        }, secondaryButton: .cancel(Text(tr("返回", "Back"))))
+    }
+  }
+  private func suggestDestination() {
+    destination = first + count <= score.bars.count - count ? first + count : max(0, first - count)
+  }
+  @ViewBuilder private var phraseControls: some View {
+    Stepper(tr("小节数  \(count)", "Bar count  \(count)"),
+      value: Binding(get: { count }, set: { requested = $0 }), in: 1...(score.bars.count - first))
+    if mode == .quantize {
+      Picker(tr("网格", "Grid"), selection: $grid) {
+        ForEach(NoteEdit3.grids, id: \.0) { pair in Text(pair.1).tag(pair.0) }
+      }
+      Text(tr("仅移动起音，保留时值、力度和演奏延迟。",
+        "Move note starts only. Keep length, velocity and timing offsets.")).font(.caption)
+    } else {
+      Stepper(tr("目标小节  \(destination+1)", "Destination bar  \(destination+1)"),
+        value: $destination, in: 0...(score.bars.count - 1))
+      Stepper(tr("副本数  \(copies)", "Copies  \(copies)"), value: $copies, in: 1...score.bars.count)
+      Text(tr("每段须与原段等长，不覆盖已有音符。",
+        "Each copy must fit an equal beat span. Existing notes stay in place.")).font(.caption)
+    }
+    Text(tr("跳过跨选区边界的长音。录音、自动化与效果场景保持原样。",
+      "Skip notes that cross the selection edges. Keep audio, automation and effect scenes."))
+      .font(.caption).foregroundStyle(.secondary)
+  }
+  private func loadKey() {
+    let key = score.bars[first].keySignature
+    declare = key != nil
+    fifths = key?.fifths ?? 0
+    minor = key?.mode == "minor"
+  }
+  private func tonic(_ fifths: Int) -> String {
+    let major = ["C♭","G♭","D♭","A♭","E♭","B♭","F","C","G","D","A","E","B","F♯","C♯"]
+    let minors = ["A♭","E♭","B♭","F","C","G","D","A","E","B","F♯","C♯","G♯","D♯","A♯"]
+    return (minor ? minors : major)[fifths + 7]
+  }
+  @ViewBuilder private var keyControls: some View {
+    Toggle(tr("在本小节声明调号", "Declare a key at this bar"), isOn: $declare)
+    if declare {
+      Picker(tr("调式", "Mode"), selection: $minor) {
+        Text(tr("大调", "Major")).tag(false)
+        Text(tr("小调", "Minor")).tag(true)
+      }
+      Picker(tr("主音", "Tonic"), selection: $fifths) {
+        ForEach(-7...7, id: \.self) { i in
+          Text(tonic(i) + (i == 0 ? "" : "  \(abs(i))" + (i < 0 ? "♭" : "♯"))).tag(i)
+        }
+      }
+    }
+    Text(tr("调号适用于全曲所有声部，直到下一次转调。关闭会沿用前一调号。不会改变音高。",
+      "Applies to all parts until the next key change. Turn off to inherit the previous key. Pitches stay unchanged."))
+      .font(.caption).foregroundStyle(.secondary)
+  }
+  private func review() {
+    warning = ""
+    var draft = score
+    let summary: String
+    if mode == .key {
+      draft.bars[first].keySignature = declare
+        ? KeySignature3(fifths: fifths, mode: minor ? "minor" : "major") : nil
+      let value = declare
+        ? tonic(fifths) + (minor ? tr(" 小调", " minor") : tr(" 大调", " major"))
+        : tr("沿用前一调号", "Inherit previous key")
+      summary = tr("第 \(first+1) 小节 · \(value)", "Bar \(first+1) · \(value)")
+    } else {
+      let action: PhraseEdit3 = mode == .quantize
+        ? .quantize(grid: grid) : .repeatBars(destination: destination, copies: copies)
+      do {
+        let n = try draft.editBars(tracks: tracks.sorted(), firstBar: first, count: count, edit: action)
+        summary = mode == .quantize
+          ? tr("第 \(first+1)–\(first+count) 小节，移动 \(n) 个起音。",
+            "Move \(n) starts in bars \(first+1)–\(first+count).")
+          : tr("在第 \(destination+1)–\(destination+copies*count) 小节新增 \(n) 个音符。",
+            "Add \(n) notes in bars \(destination+1)–\(destination+copies*count).")
+      } catch PhraseError3.collision(let track, let key, let beat) {
+        let bar = score.clock.bar(beat) + 1
+        warning = tr("轨道 \(track+1) 第 \(bar) 小节的同音 \(key) 会重叠。",
+          "Overlapping pitch \(key) on track \(track+1) in bar \(bar).")
+        return
+      } catch PhraseError3.outside {
+        warning = tr("量化将超出选区，请调整网格或范围。", "A note would leave the selection. Adjust the grid or range.")
+        return
+      } catch PhraseError3.length {
+        warning = tr("目标区间与原段拍数不同。", "The target has a different beat count.")
+        return
+      } catch PhraseError3.limit {
+        warning = tr("已达音符上限。", "Note limit reached.")
+        return
+      } catch {
+        warning = tr("请在工程内选择与原段分开的目标区间。", "Choose a separate destination within the project.")
+        return
+      }
+    }
+    guard draft != score else {
+      warning = tr("没有需要改动的内容。", "No changes to apply.")
+      return
+    }
+    proposal = Proposal(score: draft, summary: summary)
+  }
+}
+
 private struct NoteFader3: View {
   @Environment(\.studioSkin) private var skin
   let title: String, value: Double, range: ClosedRange<Double>, step: Double,

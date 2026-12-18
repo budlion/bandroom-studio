@@ -14,6 +14,7 @@
     private var lockFD: Int32 = -1
     private var path = ""
     private var generation = UUID()
+    private var proposalsOnly = false
     private var key = 10_000
 
     private struct Problem: LocalizedError {
@@ -80,9 +81,12 @@
       }
     }
 
-    func start(_ s: Studio) throws {
+    func start(_ s: Studio, proposalsOnly: Bool = false) throws {
       guard Thread.isMainThread else { throw Problem("Start from the app UI") }
-      if listener != nil { return }
+      if listener != nil {
+        guard self.proposalsOnly == proposalsOnly && studio === s else { throw Problem("Close the other session first.") }
+        return
+      }
       let dir = try Self.directory(create: true)
       let file = dir + "/live.sock"
       // A held exclusive lock distinguishes a stale socket from another running copy.
@@ -124,11 +128,12 @@
               close(client)
               slots.signal()
             }
-            self?.serve(client, token)
+            self?.serve(client, token, proposalsOnly)
           }
         }
         source.setCancelHandler { close(server) }
         listener = source
+        self.proposalsOnly = proposalsOnly
         studio = s
         generation = token
         path = file
@@ -148,6 +153,8 @@
       }
       guard let active = listener else { return }
       generation = UUID()
+      if proposalsOnly { studio?.desk?.closeInvitation() }
+      proposalsOnly = false
       studio = nil
       listener = nil
       active.cancel()
@@ -224,7 +231,7 @@
       return try readMessage(fd, 6)
     }
 
-    private func serve(_ client: Int32, _ token: UUID) {
+    private func serve(_ client: Int32, _ token: UUID, _ restricted: Bool) {
       do {
         try Self.configure(client)
         try Self.verifyPeer(client)
@@ -232,7 +239,7 @@
       do {
         let command = try Self.readMessage(client, 2)
         var incoming: Song?
-        if command["action"] as? String == "apply" {
+        if !restricted && command["action"] as? String == "apply" {
           guard var fields = command["song"] as? Message, fields["voice"] == nil else {
             throw Problem("Expected a song without voice data")
           }
@@ -260,6 +267,13 @@
     private func perform(_ msg: Message, _ incoming: Song?, _ s: Studio) throws -> (Message, Song?)
     {
       guard let action = msg["action"] as? String else { throw Problem("Missing action") }
+      if proposalsOnly {
+        guard let desk = s.desk else { throw Problem("No active selection") }
+        return (try desk.proposeRemote(msg), nil)
+      }
+      if s.practice != nil && action != "status" {
+        throw Problem("Stop the lesson before using live control")
+      }
       func fields(_ allowed: String...) throws {
         guard Set(msg.keys).isSubset(of: Set(allowed + ["action"])) else {
           throw Problem("Unexpected command parameter")

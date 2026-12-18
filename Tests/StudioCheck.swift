@@ -153,6 +153,138 @@ import SwiftUI
       && stage.song.events.last?.d == 2, "explicit stage recording captures pedal length and velocity")
   }
 
+  @MainActor private static func checkBarEdits(_ check: (Bool, String) throws -> Void) throws {
+    var score = Opus()
+    score.bars = [Bar3(n: 7, d: 8), Bar3(n: 3), Bar3(n: 3), Bar3(n: 3)]
+    score.parts.append(Part3(name: "Strings", instrument: 9))
+    for i in score.parts.indices {
+      score.parts[i].notes = [Tone3(pitch: 62+i, start: 3.62, duration: 0.5, velocity: 66, lag: 0.03)]
+    }
+    let desk = Desk3(vault: nil)
+    desk.install(score)
+    let depth = desk.undo.count
+    var quantized = score
+    try quantized.editBars(tracks: [0, 1], firstBar: 1, count: 1, edit: .quantize(grid: 3))
+    let script = try score.scripted("studio.quantizeBars([0,1],1,1,3)")
+    try check(script == quantized, "bar quantization agrees across the editor and scripts")
+    desk.install(quantized)
+    try check(desk.undo.count == depth + 1, "multi-track quantize creates one edit")
+    desk.history(false)
+    try check(desk.score == score, "undo restores original timing and IDs")
+    var repeated = score
+    try repeated.editBars(tracks: [0, 1], firstBar: 1, count: 1,
+      edit: .repeatBars(destination: 2, copies: 2))
+    desk.install(repeated)
+    desk.history(false)
+    try check(desk.score == score && desk.undo.count == depth, "undo multi-track repeat in one step")
+    let generated = try score.scripted("""
+      studio.keySignature(0,-4,"minor")
+      studio.bar(0,120,120,7,8)
+      studio.repeatBars([0,1],1,1,2,2)
+      """)
+    try check(generated.parts.map { $0.notes.map(\.start) } == repeated.parts.map { $0.notes.map(\.start) }
+      && generated.bars[0].keySignature == KeySignature3(fifths: -4, mode: "minor"),
+      "script repeats and key changes retain the phrase timing and key declaration")
+    var occupied = score
+    occupied.parts[1].notes.append(Tone3(pitch: 63, start: 9.6, duration: 1))
+    let rejected = try occupied.scripted("try {studio.repeatBars([0,1],1,1,2,2)} catch(e) {}")
+    try check(rejected == occupied, "caught script collision leaves every track unchanged")
+    let cleared = try generated.scripted("studio.keySignature(0,null)")
+    try check(cleared.bars[0].keySignature == nil && cleared.parts == generated.parts,
+      "clearing a key declaration preserves pitches and events")
+  }
+
+  @MainActor private static func checkPractice(_ check: (Bool, String) throws -> Void) throws {
+    let original = try Song.jade()
+    for high in [false, true] {
+      let excerpt = original.events.filter { $0.t == (high ? 8 : 9) }
+        .sorted { $0.s < $1.s }.prefix(5).map(\.n)
+      for length in 3...5 {
+        var drill = Practice3()
+        drill.reset(length: length, high: high)
+        let keys = PerformanceKeys(track: 0).pianoHints(octave: drill.register)
+        try check(drill.pitches == Array(excerpt.prefix(length))
+          && drill.pitches.allSatisfy { keys[$0] != nil },
+          "Jade Steps \(length)-note phrase · \(high ? "erhu" : "violin") in keyboard range")
+      }
+    }
+    var drill = Practice3()
+    drill.play(65)
+    try check(drill.matched == 0 && drill.difference == 1 && drill.hint == nil,
+      "hints remain opt-in after a wrong note")
+    drill.adaptive = true
+    drill.requestHint("unrecognized")
+    try check(drill.hint == .direction && drill.illuminated == nil, "local fallback reveals direction only")
+    drill.play(67)
+    try check(drill.difference == -1 && drill.illuminated == 66, "second miss can reveal one note")
+    drill.hideHint()
+    try check(drill.illuminated == nil && drill.difference == nil, "hide removes the hint")
+    drill.play(66)
+    drill.requestHint()
+    drill.play(64)
+    try check(drill.matched == 2 && drill.hint == nil, "hints fade at the next note")
+    drill.reset(high: true)
+    try check(drill.matched == 0 && drill.next == 78, "octave challenge starts independently")
+    let stage = Studio(restore: false)
+    stage.producing = false
+    stage.select(0, 0)
+    let midi = Keyboard3()
+    stage.bindPerformanceMIDI(midi)
+    func send(_ n: Int, _ down: Bool) {
+      midi.event(mach_absolute_time(), down ? 9 : 8, 0, n, down ? 80 : 0)
+    }
+    let notes = stage.song.events.map(\.id)
+    stage.rec = true
+    stage.openPractice()
+    try check(stage.practice == nil, "cannot enter practice during recording")
+    stage.rec = false
+    stage.openPractice()
+    stage.start(true)
+    stage.queuePhrase(.original)
+    stage.hit(-1, 66)
+    stage.hit(1, 66)
+    send(66, true)
+    var samples = [Float](repeating: 0, count: 4096)
+    samples.withUnsafeMutableBufferPointer { stage.audio.mix.fill($0) }
+    try check(!stage.running && !stage.rec && stage.practice?.matched == 0
+      && stage.held.isEmpty && samples.contains { abs($0) > 0.0001 },
+      "demo audible but ignores touch, computer keys and MIDI")
+    stage.audio.mix.advance(to: sampleFrame(4))
+    RunLoop.current.run(until: Date().addingTimeInterval(0.10))
+    try check(stage.practiceTimer == nil && stage.practice?.playback == nil, "demo ends on mixer time")
+    stage.auditionKey(66, answer: false)
+    try check(stage.practice?.matched == 0 && stage.held.isEmpty
+      && AccessiblePiano3.label(72, key: "K/Q", english: true).contains("K or Q")
+      && AccessiblePiano3.label(66, key: "B", english: false).contains("升Fa"),
+      "VoiceOver pitch, solfege and aliases with unscored preview")
+    stage.auditionKey(66, answer: true)
+    send(64, true)
+    send(62, true)
+    try check(stage.practice?.matched == 2, "explicit accessible answer, MIDI and overlapping press")
+    send(64, false)
+    for n in [62, 61] { send(n, true); send(n, false) }
+    try check(stage.practice?.matched == 4, "complete the phrase with independent key presses")
+    stage.practice?.rewrite()
+    send(70, true)
+    send(70, false)
+    guard let reply = stage.practice else { throw Failure.invalid }
+    let exported = try Exchange3.readMIDI(reply.midi())
+    try check(reply.matched == 4 && exported.parts.flatMap(\.notes).map(\.pitch) == [66, 64, 62, 70],
+      "ungraded custom ending exports a separate MIDI phrase")
+    stage.practice?.rewrite(rest: true)
+    guard let rest = stage.practice else { throw Failure.invalid }
+    let quiet = try Exchange3.readMIDI(rest.midi())
+    try check(quiet.noteCount == 3 && rest.answer?.count == 4, "last-beat rest remains silent")
+    stage.queuePhrase(.answer)
+    stage.pausePractice()
+    stage.practice?.reset()
+    send(66, true)
+    stage.pausePractice(exit: true)
+    try check(stage.practice == nil && stage.held.isEmpty && stage.practiceTimer == nil
+      && stage.song.events.map(\.id) == notes && !stage.dirty && stage.undoStack.isEmpty,
+      "practice exit releases notes, clears the lesson and leaves the project untouched")
+  }
+
   @MainActor static func main() throws {
     func check(_ value: Bool, _ name: String) throws {
       if !value { throw OpusError("FAILED " + name) }
@@ -183,6 +315,8 @@ import SwiftUI
     try checkPianoHints(check)
     try checkTempoBridge(check)
     try checkStageMIDI(check)
+    try checkPractice(check)
+    try checkBarEdits(check)
     try check(
       d.score.noteCount == 1249 && d.score.parts.count == 13 && d.score.parts[0].zones.count == 16
         && !d.score.impulses[1].isEmpty, "demo media")
@@ -286,7 +420,7 @@ import SwiftUI
         let view = NSHostingView(rootView: scene.frame(width: width, height: height)
           .defaultAppStorage(prefs).preferredColorScheme(.dark))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
-          styleMask: [.borderless], backing: .buffered, defer: false)
+          styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.contentView = view
         // Prime native controls, fonts and SwiftUI's first layout. The first and
         // last reference frames must both follow a light-to-dark transition.
@@ -304,6 +438,10 @@ import SwiftUI
         for skin in palettes + [.classic] {
           settle(skin)
           guard prefs.string(forKey: StudioSkin.key) == skin.rawValue else { throw Failure.invalid }
+          try check(window.titlebarAppearsTransparent && window.titlebarSeparatorStyle == .none
+            && window.backgroundColor.usingColorSpace(.sRGB) == NSColor(skin.base).usingColorSpace(.sRGB)
+            && window.standardWindowButton(.closeButton) != nil,
+            label + " native window and title bar " + skin.rawValue)
           guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
             throw Failure.invalid
           }

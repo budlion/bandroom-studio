@@ -33,6 +33,8 @@ For a faster feedback cycle, run an individual check.
 | `./Tests/check-modules.sh` | Synthetic input, MIDI, MusicXML and printable scores |
 | `./Tests/render3.sh` | Offline mixing, sample playback, effects and WAV formats |
 | `./Tests/studio3.sh` | Studio edits, undo, scripting and session recovery on a Mac desktop |
+| `./Tests/ideas3.sh` | Proposal permissions over a private test socket, stale edits, audition, undo, recovery, loops, keyboard hit targets and graph geometry |
+| `./Tests/idea-bench.sh --output /tmp/bandroom-auditions --iterations 5` | Optional Jade Steps rule-planning and four-way render benchmark with measured raw and matched WAVs |
 
 When changing target settings or adding source files, update [project.yml](project.yml) as needed, run `xcodegen generate` and include the regenerated project in the same pull request. Ordinary builds use the checked-in project.
 

@@ -164,6 +164,10 @@ enum Exchange3 {
           (starts[i], 1, [255, 88, 4, UInt8(b.n), UInt8(b.d.trailingZeroBitCount), click, 8]))
       }
       if !b.label.isEmpty { meta.append((starts[i], 3, label(b.label, 6))) }
+      if let key = b.keySignature {
+        let sf = UInt8(bitPattern: Int8(key.fifths))
+        meta.append((starts[i], 1, [255, 89, 2, sf, key.mode == "minor" ? 1 : 0]))
+      }
       for (offset, rate) in tempoMap(b) {
         let us = Int((60_000_000 / rate).rounded())
         meta.append(
@@ -265,6 +269,7 @@ extension Exchange3 {
     var marks = [Int: String]()
     var tempo = [Int: Double]()
     var meters = [Int: (Int, Int)]()
+    var keys = [Int: KeySignature3]()
     var end = 0
     var noteCount = 0
     var eventCount = 0
@@ -331,6 +336,15 @@ extension Exchange3 {
               throw ExchangeError3()
             }
             meters[time] = (Int(fields[0]), 1 << Int(fields[1]))
+          }
+          if kind == 89 {
+            guard len == 2, let sf = payload.first, let mode = payload.last, mode <= 1 else {
+              throw ExchangeError3()
+            }
+            let key = KeySignature3(
+              fifths: Int(Int8(bitPattern: sf)), mode: mode == 1 ? "minor" : "major")
+            guard key.valid else { throw ExchangeError3() }
+            keys[time * 16] = key
           }
           continue
         }
@@ -424,7 +438,8 @@ extension Exchange3 {
         ti += 1
       }
       score.bars.append(
-        Bar3(n: n, d: d, bpm: startBPM, endBPM: bpm(rate), label: marks[pos / 16] ?? ""))
+        Bar3(n: n, d: d, bpm: startBPM, endBPM: bpm(rate), label: marks[pos / 16] ?? "",
+          keySignature: keys[pos]))
       pos = next
     }
     return try imported(score)
@@ -588,9 +603,15 @@ extension Exchange3 {
       for (j, bar) in score.bars.enumerated() {
         let width = starts[j + 1] - starts[j]
         out += "<measure number=\"\(j+1)\">"
-        if j == 0 || bar.n != score.bars[j - 1].n || bar.d != score.bars[j - 1].d {
-          out +=
-            "<attributes><divisions>960</divisions><time><beats>\(bar.n)</beats><beat-type>\(bar.d)</beat-type></time>"
+        let meter = j == 0 || bar.n != score.bars[j - 1].n || bar.d != score.bars[j - 1].d
+        if meter || bar.keySignature != nil {
+          out += "<attributes><divisions>960</divisions>"
+          if let key = bar.keySignature {
+            out += "<key><fifths>\(key.fifths)</fifths><mode>\(key.mode)</mode></key>"
+          }
+          if meter {
+            out += "<time><beats>\(bar.n)</beats><beat-type>\(bar.d)</beat-type></time>"
+          }
           if j == 0 { out += "<clef>\(clef)</clef>" }
           out += "</attributes>"
         }
@@ -813,6 +834,7 @@ private final class ScoreReader3: NSObject, XMLParserDelegate {
     var cursor = 0.0
     var previous = 0.0
     var mark = ""
+    var keySignature: KeySignature3?
     var tempos = [Double: Double]()
     if measure < score.bars.count {
       n = score.bars[measure].n
@@ -821,6 +843,17 @@ private final class ScoreReader3: NSObject, XMLParserDelegate {
     for e in m.children {
       switch e.name {
       case "attributes":
+        // Preserve major/minor declarations at measure boundaries. Notes already
+        // encode chromatic alterations, so this metadata never transposes them.
+        if cursor == 0, let key = e["key"], let fifths = key["fifths"] {
+          let mode = key["mode"]?.value ?? "major"
+          if mode == "major" || mode == "minor" {
+            guard let value = fifths.integer, (-7...7).contains(value) else {
+              throw ExchangeError3()
+            }
+            keySignature = KeySignature3(fifths: value, mode: mode)
+          }
+        }
         if let val = e["divisions"] {
           guard let v = val.number, v >= 1, v <= 10_000_000 else { throw ExchangeError3() }
           division = v
@@ -942,7 +975,8 @@ private final class ScoreReader3: NSObject, XMLParserDelegate {
     let begin = tempos[0] ?? currentTempo
     currentTempo = ordered.last?.value ?? begin
     if measure == score.bars.count {
-      score.bars.append(Bar3(n: n, d: d, bpm: begin, endBPM: currentTempo, label: mark))
+      score.bars.append(Bar3(n: n, d: d, bpm: begin, endBPM: currentTempo, label: mark,
+        keySignature: keySignature))
     } else {
       guard score.bars[measure].n == n, score.bars[measure].d == d else {
         throw ExchangeError3("不同声部的拍号不一致")
@@ -951,6 +985,8 @@ private final class ScoreReader3: NSObject, XMLParserDelegate {
         score.bars[measure].bpm = begin
         score.bars[measure].endBPM = currentTempo
       }
+      // The project has a global key map. Prefer the first part declaring one.
+      if score.bars[measure].keySignature == nil { score.bars[measure].keySignature = keySignature }
     }
     start += score.bars[measure].beats
     measure += 1

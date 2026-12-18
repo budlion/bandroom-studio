@@ -18,9 +18,38 @@
 
 Mac 上通过 `"$BR" studio --devices` 读取输入、输出及 MIDI 来源。只列设备，不会打开录音或启动播放。设备名称只用于本机选择，勿随工程发布。区分实体输入和 Loopback、键盘音符端口和 MCU/HUI 等控制端口。设备枚举成功不代表出声或录入已通过测试。
 
+重混使用 `--only audio --remix`，与 `--stems` 和 `--only mix` 互斥。新目录下的 remix/manifest.json 列出参与混音的轨道、dry 文件、两条混响返回和 premaster.wav。按单位增益相加 dry 与 returns 可还原母带前信号。这些文件始终采用双声道 44.1 kHz float32，外层 mix.wav 单独遵循 --rate 与 --bits。
+
+## 选区与提案协议
+
+由用户在 Mac 的「AI 编曲」选择小节与可写声部，并点「允许 5 分钟」。同一登录账户下的其他进程也能访问。仅有两个允许的调用。
+
+1. `"$BR" live '{"action":"studioProposalContext"}'` 获取 context，含 base、firstBar、start、end、bars、tracks。每轨提供 trackId、instrument、range、notes。未暴露标题、标签、轨名、音频、路径和插件参数。不要上传原始音符。
+2. 用 `"$BR" live` 发送 JSON 对象 `{"action":"studioPropose","proposal":{"v":1,"base":"原值","edits":[{"op":"erase","trackId":"对应轨 UUID","id":"对应音符 UUID"}]}}`。替换或新增时使用 op 为 note 的操作，另加完整 note 对象，必须包含 id、pitch、start、duration、velocity、style、lag、bend。两个 id 相同。沿用已有 UUID 替换，新增使用新 UUID。输入使用选区提供的绝对拍。新旧音符及延迟均须在范围内。
+
+每份 1 至 512 项，最大 1 MiB。禁止附加字段、冲突、越界和过期版本。一次只收一份，提交后或关闭窗口即失效。用户决定试听、采纳或放弃。此模式不提供写入、打开文件、脚本、保存或播放命令。
+
+离线复现实验时先冻结一次工程，模板每次加载会生成新的标识。下面脚本的第 2、5 轨来自当前 Jade 模板，使用前核对轨序。小节与轨道均从 0 开始。
+
+```sh
+"$BR" studio --from jade --only project --out frozen
+src=frozen/project.json
+"$BR" studio --from "$src" --scope 48 4 2,5 --context
+"$BR" studio --from "$src" --scope 48 4 2,5 --plan space > idea.json
+"$BR" studio --from "$src" --scope 48 4 2,5 --proposal idea.json
+"$BR" studio --from "$src" --scope 48 4 2,5 --proposal idea.json --only mix --out listen
+```
+
+方向为 space、reply、soften、swell。核对 changes 的 before 和 after。用户同意后才将已试听方案的 proposalId 存入 id，运行 `"$BR" studio --from "$src" --scope 48 4 2,5 --proposal idea.json --accept-proposal "$id" --only project --out accepted`。命令行校验文件哈希、范围和候选标识，无法证明用户实际听过。请勿将拥有任意 Shell 权限的代理视为受提案接口限制。
+
 ## JavaScript
 
 在隔离的 JavaScriptCore 中编辑工程副本，脚本只接触 JSON 与媒体代号。禁止把素材当脚本运行。没有文件与网络桥接，循环超时是协作式的。支持以下调用。
+
+- `studio.quantizeBars([0,1], 1, 1, 4)` 将指定轨道第二小节的起音量化到每四分拍 4 格。保留时值、力度和 lag。
+- `studio.repeatBars([0,1], 1, 1, 2, 2)` 从第三小节起重复两次第二小节，只复制完整音符并分配新 ID。源和目标总拍数须相同，碰撞时整体拒绝。
+- `studio.keySignature(0, -4, "minor")` 在第一小节写入四降号小调。`studio.keySignature(0, null)` 移除该处声明。调号不移调。
+- 旧脚本的 `band.routing` 连线可追加增益和静音参数 `[from,to,gainDB,mute]`，省略时为 0 dB 与 false。制作台连线使用同名 JSON 字段。范围 −60 至 +12 dB。
 
 - studio.add(乐器号或中英文名,轨名) 和 studio.clone(轨序,轨名) 返回新轨序。studio.part(i) 返回当前轨，等价于 score.parts[i]。可直接编辑数组、score.title 和 score.master。
 - studio.bar(小节,起速,末速,分子,分母,标记) 设小节。BPM 20–320。studio.at(小节,偏移拍) 计算绝对拍，先写小节再写音。三连音用 1/3。设置 score.bars.length 可缩短空白结尾，保留效果尾响所需时间。

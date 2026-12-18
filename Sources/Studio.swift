@@ -61,6 +61,8 @@ final class Studio: ObservableObject {
   @Published var fret = 0
   @Published var shape = [0, 1, 0, 2, 3, -1]
   @Published var held = [Int: Note]()
+  @Published var practice: Practice3?
+  var practiceTimer: Timer?
   // Reserve a block away from the computer-key offsets and live API IDs.
   private static let midiKeys = -4096 ..< -2048
   @Published private(set) var midiPedals = Set<Int>()
@@ -223,7 +225,15 @@ final class Studio: ObservableObject {
     dirty = true
     select(song.tracks.contains(track) ? track : 0, min(bar, song.bars - 1))
   }
+  func openInstruments(_ preferred: Int) {
+    let target = preferred != 4 && song.tracks.contains(preferred) ? preferred : (track == 4 ? 0 : track)
+    select(target, bar)
+    mode = 0
+    full = true
+    producing = false
+  }
   func select(_ t: Int, _ b: Int) {
+    pausePractice(exit: true)
     releaseAll()
     track = t
     bar = b
@@ -244,6 +254,7 @@ final class Studio: ObservableObject {
     start(false, audition: true)
   }
   func start(_ record: Bool = false, audition: Bool = false) {
+    guard practice == nil else { return }
     stop()
     previewHall = audition
     do {
@@ -346,6 +357,7 @@ final class Studio: ObservableObject {
   }
   var micBar = 0
   func voiceRecord() {
+    guard practice == nil else { return }
     if running {
       stop()
       return
@@ -364,6 +376,7 @@ final class Studio: ObservableObject {
     }
   }
   func stop() {
+    pausePractice(exit: true)
     timer?.invalidate()
     timer = nil
     releaseAll()
@@ -394,6 +407,7 @@ final class Studio: ObservableObject {
   }
   func hit(_ key: Int, _ n: Int, _ u: Double = 0.5, _ string: Int? = nil, _ fret: Int? = nil) {
     guard track != 4, (low[track]...high[track]).contains(n) else { return }
+    if practice != nil && (practice?.playback != nil || held[key] != nil) { return }
     if held[key]?.n == n && held[key]?.string == string { return }
     release(key)
     do {
@@ -407,6 +421,11 @@ final class Studio: ObservableObject {
     strike(key, n, clip(Int(Double(velocity) * strength), 1, 127), string, fret)
   }
   private func strike(_ key: Int, _ n: Int, _ strength: Int, _ string: Int?, _ fret: Int?) {
+    if practice != nil {
+      guard track == 0, !running, !rec, !exporting, practice?.playback == nil,
+        held.keys.allSatisfy(sustainedMIDI.contains) else { return }
+      practice?.play(n)
+    }
     let x = Double(audio.mix.now - origin) / (44100 * song.step)
     let lag = [1, 2, 6, 7].contains(track)
     let s =
@@ -422,7 +441,7 @@ final class Studio: ObservableObject {
   func release(_ key: Int) {
     guard var e = held.removeValue(forKey: key) else { return }
     // The hardware pedal already defers note-off. Do not add the touch Hold delay.
-    let tail = Self.midiKeys.contains(key) ? 0
+    let tail = practice != nil || Self.midiKeys.contains(key) ? 0
       : (strum && track == 1 || [6, 7].contains(track)) ? 37485 : sustain ? rate * 3 : 0
     audio.mix.off(e.id, delay: tail)
     if rec && e.s >= 0 && song.events.count < 16384 {

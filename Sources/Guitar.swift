@@ -335,7 +335,8 @@ extension GuitarRig {
 }
 final class GuitarBus {
   private struct PathNode {
-    let inputs: [Int], factor: Float, stage: Stage?
+    let inputs: [(offset: Int, gain: Float)]
+    let stage: Stage?
   }
   private var graph = [PathNode]()
   private var audio = [Float]()
@@ -343,10 +344,17 @@ final class GuitarBus {
     graph.removeAll(keepingCapacity: true)
     guard !rig.bypass, let links = rig.links, let order = rig.ordered() else { return }
     for name in order.dropFirst() {
-      let parents = links.filter { $0.to == name }.compactMap { order.firstIndex(of: $0.from) }
+      let parents = links.filter { $0.to == name }
+      // Keep the original fan-in normalization even when muting a branch.
+      // Bake the gains once so the audio callback only multiplies and sums.
+      let factor = 1 / sqrtf(Float(max(1, parents.count)))
+      var inputs: [(Int, Float)] = []
+      for wire in parents where !wire.mute {
+        guard let i = order.firstIndex(of: wire.from) else { continue }
+        inputs.append((i * 512, factor * Float(pow(10, wire.gainDB / 20))))
+      }
       let stage = stages.first { $0.pedal.id.uuidString == name }
-      graph.append(
-        PathNode(inputs: parents, factor: 1 / sqrtf(Float(max(1, parents.count))), stage: stage))
+      graph.append(PathNode(inputs: inputs, stage: stage))
     }
     let size = order.count * 512
     if audio.count < size { audio = [Float](repeating: 0, count: size) }
@@ -363,8 +371,7 @@ final class GuitarBus {
           let channel = UnsafeMutableBufferPointer(rebasing: pool[dest..<(dest + n)])
           channel.initialize(repeating: 0)
           for parent in node.inputs {
-            let base = parent * 512
-            for j in 0..<n { channel[j] += pool[base + j] * node.factor }
+            for j in 0..<n { channel[j] += pool[parent.offset + j] * parent.gain }
           }
           node.stage?.process(channel)
         }

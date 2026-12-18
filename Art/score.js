@@ -285,7 +285,11 @@ var band = (function () {
     if(edges === null) delete song.rig.links;
     else {
       check(Array.isArray(edges) && edges.length<=91,"连线数量超出范围");
-      song.rig.links=edges.map(pair=>({from:id(pair[0]),to:id(pair[1])}));
+      song.rig.links=edges.map(pair=>({
+        from:id(pair[0]),to:id(pair[1]),
+        gainDB:pair[2]===undefined?undefined:number(pair[2],-60,12,"连线增益"),
+        mute:pair[3]===undefined?undefined:flag(pair[3],"连线静音")
+      }));
     }
     return api;
   }

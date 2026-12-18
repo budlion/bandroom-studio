@@ -1,9 +1,17 @@
 import Foundation
 
+struct KeySignature3: Codable, Equatable {
+  var fifths: Int
+  var mode: String
+  var valid: Bool { (-7...7).contains(fifths) && (mode == "major" || mode == "minor") }
+}
+
 struct Bar3: Codable, Equatable {
   var n: Int = 4, d: Int = 4
   var bpm: Double = 96, endBPM: Double = 96
   var label: String = ""
+  // A declaration at this barline. nil leaves the preceding signature in force.
+  var keySignature: KeySignature3?
   var beats: Double { Double(n) * 4 / Double(max(1, d)) }
   var validMeter: Bool { (1...32).contains(n) && [1, 2, 4, 8, 16].contains(d) }
 }
@@ -272,6 +280,7 @@ struct Opus: Codable, Equatable {
       if !value { throw OpusError(message) }
     }
     try require(version == 3 && !title.isEmpty && title.utf8.count <= 1024, "工程版本或曲名不正确")
+    try require(bars.allSatisfy { $0.keySignature?.valid != false }, "Invalid key signature")
     try require(
       (1...512).contains(bars.count)
         && bars.allSatisfy {
@@ -356,6 +365,102 @@ struct Opus: Codable, Equatable {
     return try JSONDecoder().decode(Opus.self, from: bytes).checked()
   }
 }
+
+enum PhraseEdit3 {
+  case quantize(grid: Int)
+  case repeatBars(destination: Int, copies: Int)
+}
+
+enum PhraseError3: Error {
+  case range, tracks, target, length, outside, limit
+  case collision(track: Int, pitch: Int, beat: Double)
+}
+
+extension Opus {
+  /// Merge only whole notes. Sustains across the selection edges remain untouched.
+  /// Build all tracks first so even a late collision leaves the score unchanged.
+  @discardableResult
+  mutating func editBars(
+    tracks: [Int], firstBar: Int, count: Int, edit: PhraseEdit3
+  ) throws -> Int {
+    guard bars.indices.contains(firstBar), count > 0, count <= bars.count - firstBar
+    else { throw PhraseError3.range }
+    guard !tracks.isEmpty, Set(tracks).count == tracks.count,
+      tracks.allSatisfy({ parts.indices.contains($0) && parts[$0].instrument != 4 })
+    else { throw PhraseError3.tracks }
+    let map = clock
+    let start = map.start(of: firstBar)
+    let end = map.start(of: firstBar + count)
+    var offsets = [Double]()
+    switch edit {
+    case .quantize(let grid):
+      guard [1, 2, 3, 4, 6, 8, 12, 16].contains(grid) else { throw PhraseError3.range }
+    case .repeatBars(let destination, let copies):
+      guard bars.indices.contains(destination), copies > 0,
+        copies <= (bars.count - destination) / count,
+        destination >= firstBar + count || destination + copies * count <= firstBar
+      else { throw PhraseError3.target }
+      for copy in 0..<copies {
+        let base = destination + copy * count
+        let target = map.start(of: base)
+        guard map.start(of: base + count) - target == end - start
+        else { throw PhraseError3.length }
+        offsets.append(target - start)
+      }
+    }
+    let available = 100000 - noteCount
+    var pending = parts
+    var changed = 0
+    for track in tracks {
+      let original = parts[track].notes
+      var notes = original
+      var edited = Set<UUID>()
+      for (i, note) in original.enumerated() {
+        guard note.start >= start, note.start < end, note.start + note.duration <= end + 1e-9
+        else { continue }
+        switch edit {
+        case .quantize(let grid):
+          let base = map.start(of: map.bar(note.start))
+          let q = base + ((note.start - base) * Double(grid)).rounded() / Double(grid)
+          guard q < end, q + note.duration <= end + 1e-9 else { throw PhraseError3.outside }
+          if abs(q - note.start) > 1e-9 {
+            notes[i].start = q
+            edited.insert(note.id)
+          }
+        case .repeatBars:
+          guard offsets.count <= available - changed - edited.count else { throw PhraseError3.limit }
+          for delta in offsets {
+            var copy = note
+            copy.id = UUID()
+            copy.start += delta
+            notes.append(copy)
+            edited.insert(copy.id)
+          }
+        }
+      }
+      guard !edited.isEmpty else { continue }
+      // Sweep by onset. Ignore pre-existing overlaps between untouched notes.
+      var active = [Int: Double]()
+      var moved = [Int: Double]()
+      for note in notes.sorted(by: { $0.start < $1.start }) {
+        let touched = edited.contains(note.id)
+        let key = note.pitch
+        let prior = touched ? active[key] : moved[key]
+        if let prior, prior > note.start + 1e-9 {
+          throw PhraseError3.collision(track: track, pitch: key, beat: note.start)
+        }
+        let stop = note.start + note.duration
+        active[key] = max(active[key] ?? 0, stop)
+        if touched { moved[key] = stop }
+      }
+      pending[track].notes = notes
+      changed += edited.count
+    }
+    if changed > 0 { parts = pending }
+    return changed
+  }
+}
+
 struct OpusError: LocalizedError {
   let message: String
   init(_ message: String) { self.message = message }

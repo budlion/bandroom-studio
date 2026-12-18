@@ -273,7 +273,7 @@ private struct PanelButtonFace: View {
         color: .black, radius: 1, y: 1)
     } else {
       let isCandy = skin.isCandy
-      let shape = RoundedRectangle(cornerRadius: isCandy ? h / 2 : 7, style: .continuous)
+      let shape = RoundedRectangle(cornerRadius: isCandy ? h / 2 : 7, style: .circular)
       HStack(spacing: 5) {
         if !icon.isEmpty { Image(systemName: icon) }
         if !text.isEmpty { Text(text) }
@@ -283,15 +283,16 @@ private struct PanelButtonFace: View {
       .frame(minWidth: h, minHeight: h)
       .foregroundStyle(on ? skin.onAccent : skin.text)
       .background {
-        if skin.isLight { shape.fill(on ? skin.accent : skin.panel) } else { shape.fill(surface) }
+        Group {
+          if skin.isLight { shape.fill(on ? skin.accent : skin.panel) } else { shape.fill(surface) }
+        }.shadow(
+          color: skin.isLight ? skin.outline.opacity(0.26) : skin.base.opacity(0.55),
+          radius: 0.6, y: isCandy ? 1.5 : 1)
       }
       .overlay(
         shape.strokeBorder(
           (on ? Color.white : skin.outline).opacity(isCandy ? 0.7 : 0.42), lineWidth: 1.1)
       )
-      .shadow(
-        color: skin.isLight ? skin.outline.opacity(0.26) : skin.base.opacity(0.65), radius: 0,
-        y: isCandy ? 2 : 1)
     }
   }
 }
@@ -540,8 +541,9 @@ struct Rack: View {
   private var computerOctave: Binding<Int> {
     let key = PerformanceKeys(track: s.track)
     return Binding(
-      get: { registers[key.track] ?? key.suggested(s.oct) },
+      get: { s.practice?.register ?? registers[key.track] ?? key.suggested(s.oct) },
       set: { value in
+        guard s.practice == nil else { return }
         let octave = clip(value, key.lower, key.upper)
         registers[key.track] = octave
         if key.track == 0 {
@@ -566,7 +568,11 @@ struct Rack: View {
     guard s.sheet.isEmpty, event.modifiers.intersection([.command, .control, .option]).isEmpty
     else { return .ignored }
     if event.key == .space {
-      if event.phase == .down { play() }
+      if event.phase == .down {
+        if s.practice?.playback != nil { s.pausePractice() }
+        else if s.practice != nil { s.hearPhrase(.original) }
+        else { play() }
+      }
       return .handled
     }
     guard event.phase == .down else { return .ignored }
@@ -655,15 +661,18 @@ struct Rack: View {
   }
   private func stageControls(_ rows: Int, _ compact: Bool) -> some View {
     HStack(spacing: 5) {
+      if !compact { backToStudio }
       pad(
         "",
         s.full ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
       ) { s.full.toggle() }
+        .accessibilityLabel(s.full ? s.l("显示编曲区", "Show tracks") : s.l("放大乐器", "Expand instrument"))
       trackMenu(rows)
       if !compact { Text("\(s.bar+1)").foregroundStyle(.secondary) }
       Spacer()
       if s.full {
         if !compact {
+          libraryButton
           language
           SkinChooser(skin: $skin, english: s.enMode, compact: true)
         }
@@ -684,13 +693,25 @@ struct Rack: View {
   }
   private func stage(_ rows: Int, _ available: CGFloat, _ compact: Bool) -> some View {
     VStack(spacing: 7) {
-      stageControls(rows, compact)
-      if s.full && compact {
+      if compact && s.practice == nil {
         HStack {
-          transport.strip()
-          language
-          SkinChooser(skin: $skin, english: s.enMode, compact: true)
+          backToStudio
+          Spacer()
+          if s.full {
+            language
+            SkinChooser(skin: $skin, english: s.enMode, compact: true)
+            libraryButton
+          }
         }
+      }
+      if let lesson = s.practice {
+        PracticePanel3(s: s, lesson: lesson)
+          .simultaneousGesture(TapGesture().onEnded { focused = true })
+      } else {
+        stageControls(rows, compact)
+      }
+      if s.practice == nil && s.full && compact {
+        transport.strip()
       }
       if board {
         Pedalboard(s: s).frame(height: 182)
@@ -719,13 +740,15 @@ struct Rack: View {
       let chrome = (twoLines ? 111.0 : 64.0) + (w > 810 ? 68.0 : 108.0) + (short ? 41.0 : 0)
       let fullHeight = narrow ? 132.0 : 82.0
       let used: CGFloat = (s.full ? fullHeight : chrome + timeHeight + 88) + (board ? 189 : 0)
-      let available = max(board ? 185 : (s.full ? 210 : 292), g.size.height - used)
+      let available = max(board ? 185 : (s.full ? 210 : 292), g.size.height - used - (narrow ? 42 : 0))
       ScrollView(.vertical, showsIndicators: false) {
         VStack(spacing: 8) {
           audioStatus
-          top(w, rows, short, twoLines, narrow)
-          stage(rows, available, narrow)
-        }.frame(width: w).padding(.vertical, 11).frame(maxWidth: .infinity)
+          if s.practice == nil { top(w, rows, short, twoLines, narrow) }
+          stage(rows, s.practice == nil ? available : clip(g.size.height - 335, 214, 400), narrow)
+        }.frame(width: s.practice == nil ? w : min(960, w))
+          .padding(.vertical, 11)
+          .frame(maxWidth: .infinity, minHeight: s.practice == nil ? nil : g.size.height)
       }.onAppear {
         if g.size.height < 500 && g.size.width > g.size.height { s.full = true }
         focused = true
@@ -752,6 +775,7 @@ struct Rack: View {
       .onKeyPress(phases: [.down, .up], action: handleKey)
       .onChange(of: focused) { _, on in
         if !on {
+          s.pausePractice()
           releaseKeyboard()
           s.releaseMIDI()
         }
@@ -760,10 +784,25 @@ struct Rack: View {
         if sheet.isEmpty { focused = true } else { releaseKeyboard() }
       }
       .onChange(of: phase) { _, p in
-        if p != .active { s.releaseAll() }
+        if p != .active {
+          s.pausePractice()
+          s.releaseAll()
+        }
         if p == .background { s.stop() }
       }
-      .sheet(isPresented: Binding(get: { !s.sheet.isEmpty }, set: { if !$0 { s.sheet = "" } })) {
+      .onDisappear { s.pausePractice(exit: true) }
+      .onChange(of: s.mode) { _, mode in
+        if mode != 0 { s.pausePractice(exit: true) }
+      }
+      .disabled(s.sheet == "blueprint")
+      .accessibilityHidden(s.sheet == "blueprint")
+      .overlay {
+        if s.sheet == "blueprint" {
+          Blueprint(s: s).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(skin.base.ignoresSafeArea())
+        }
+      }
+      .sheet(isPresented: Binding(get: { !s.sheet.isEmpty && s.sheet != "blueprint" }, set: { if !$0 { s.sheet = "" } })) {
         Panel(s: s).preferredColorScheme(skin.scheme)
       }
       .alert(
@@ -803,6 +842,9 @@ struct Rack: View {
       .tint(skin == .classic ? nil : skin.accent)
       .environment(\.studioSkin, skin)
       .environment(\.colorScheme, skin.scheme)
+      #if os(macOS)
+        .background(WindowPalette3(skin: skin).allowsHitTesting(false))
+      #endif
   }
   func trackMenu(_ rows: Int) -> some View {
     Menu {
@@ -814,7 +856,7 @@ struct Rack: View {
         }
       }
     } label: {
-      Text(s.name(s.track) + " ﹀").bold().foregroundStyle(skin.track(s.track)).lineLimit(1)
+      Text(s.name(s.track)).bold().foregroundStyle(skin.track(s.track)).lineLimit(1)
         .minimumScaleFactor(0.75)
     }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: 125, alignment: .leading)
   }
@@ -926,9 +968,16 @@ struct Rack: View {
     pad(s.l("EN", "ZH"), "", false, 33) { s.enMode.toggle() }
       .accessibilityLabel(s.l("切换到英文", "Switch to Chinese"))
   }
+  var backToStudio: some View {
+    pad(s.l("制作台", "Studio"), "chevron.left", false, 32) { s.producing = true }
+      .accessibilityLabel(s.l("返回制作台", "Return to Studio"))
+  }
+  var libraryButton: some View {
+    pad(s.l("乐器库", "Library"), "plus.circle.fill", true, 35) { s.sheet = "library" }
+  }
   var files: some View {
     HStack(spacing: 5) {
-      pad(s.l("乐器库", "Library"), "plus.circle.fill", true, 35) { s.sheet = "library" }
+      libraryButton
       Menu {
         Button(s.l("返回制作台 3.0", "Production desk")) { s.producing = true }
         Button(s.l("脚本编曲 · ABC / JS", "Score editor · ABC / JS")) {

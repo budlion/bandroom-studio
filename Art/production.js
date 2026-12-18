@@ -6,6 +6,71 @@ function uuid() {
   }).toUpperCase();
 }
 function copy3(v){return JSON.parse(JSON.stringify(v))}
+// Keep the same half-open bar ranges and overlap rules as Opus.editBars.
+function editBars3(tracks,firstBar,count,grid,destination,copies){
+  if(!Array.isArray(tracks)||!tracks.length||new Set(tracks).size!==tracks.length||
+     tracks.some(i=>studio.part(i).instrument===4))throw Error("Select instrument tracks");
+  const n=score.bars.length;
+  if(!Number.isInteger(firstBar)||firstBar<0||!Number.isInteger(count)||count<1||
+     count>n-firstBar)throw Error("Invalid bar range");
+  const starts=[0];
+  for(const bar of score.bars)starts.push(starts[starts.length-1]+bar.n*4/bar.d);
+  const start=starts[firstBar],end=starts[firstBar+count],offsets=[];
+  if(grid!==null){
+    if(![1,2,3,4,6,8,12,16].includes(grid))throw Error("Invalid grid");
+  }else{
+    if(!Number.isInteger(destination)||destination<0||!Number.isInteger(copies)||copies<1||
+       copies>(n-destination)/count||(destination<firstBar+count&&destination+copies*count>firstBar))
+      throw Error("Choose a separate destination within the score");
+    for(let i=0;i<copies;i++){
+      const b=destination+i*count;
+      if(starts[b+count]-starts[b]!==end-start)throw Error("Unequal phrase lengths");
+      offsets.push(starts[b]-start);
+    }
+  }
+  const available=100000-score.parts.reduce((sum,p)=>sum+p.notes.length,0);
+  const pending=[];
+  let changed=0;
+  for(const i of tracks){
+    const part=studio.part(i),notes=part.notes.slice(),edited=new Set();
+    for(const [index,note] of part.notes.entries()){
+      if(note.start<start||note.start>=end||note.start+note.duration>end+1e-9)continue;
+      if(grid!==null){
+        let lo=firstBar,hi=firstBar+count;
+        while(hi-lo>1){
+          const mid=(lo+hi)>>1;
+          if(starts[mid]<=note.start)lo=mid;else hi=mid;
+        }
+        const base=starts[lo],q=base+Math.round((note.start-base)*grid)/grid;
+        if(q>=end||q+note.duration>end+1e-9)throw Error("Quantized note leaves selection");
+        if(Math.abs(q-note.start)>1e-9){
+          notes[index]={...note,start:q};
+          edited.add(notes[index]);
+        }
+      }else{
+        if(offsets.length>available-changed-edited.size)throw Error("Note limit reached");
+        for(const offset of offsets){
+          const copy={...note,id:uuid(),start:note.start+offset};
+          notes.push(copy);
+          edited.add(copy);
+        }
+      }
+    }
+    if(!edited.size)continue;
+    const active=new Map(),moved=new Map();
+    for(const note of notes.slice().sort((a,b)=>a.start-b.start)){
+      const key=note.pitch,touched=edited.has(note),stop=note.start+note.duration;
+      if((touched?active:moved).get(key)>note.start+1e-9)
+        throw Error("Overlapping pitch "+key+" on track "+i);
+      active.set(key,Math.max(active.get(key)||0,stop));
+      if(touched)moved.set(key,stop);
+    }
+    pending.push([part,notes]);
+    changed+=edited.size;
+  }
+  for(const [part,notes] of pending)part.notes=notes;
+  return changed;
+}
 const studio={
   part(i){ if (!Number.isInteger(i)||!score.parts[i]) throw Error("Unknown track "+i); return score.parts[i]; },
   add(t,name){
@@ -32,8 +97,26 @@ const studio={
   },
   bar(i,bpm,endBPM=bpm,n=4,d=4,label=""){
     if(!Number.isInteger(i)||i<0||i>=512)throw Error("Invalid bar");
-    while(score.bars.length<=i) score.bars.push(copy3(score.bars[score.bars.length-1]||{n:4,d:4,bpm:96,endBPM:96,label:""}));
-    score.bars[i]={bpm,endBPM,n,d,label};
+    while(score.bars.length<=i){
+      const next=copy3(score.bars[score.bars.length-1]||{n:4,d:4,bpm:96,endBPM:96,label:""});
+      delete next.keySignature;
+      score.bars.push(next);
+    }
+    score.bars[i]={...score.bars[i],bpm,endBPM,n,d,label};
+  },
+  keySignature(bar,fifths,mode="major"){
+    if(!Number.isInteger(bar)||!score.bars[bar])throw Error("Invalid bar");
+    if(fifths===null){delete score.bars[bar].keySignature;return;}
+    if(!Number.isInteger(fifths)||fifths< -7||fifths>7||!["major","minor"].includes(mode))
+      throw Error("Invalid key signature");
+    score.bars[bar].keySignature={fifths,mode};
+  },
+  quantizeBars(tracks,firstBar,count,grid=4){
+    if(grid===null)throw Error("Invalid grid");
+    return editBars3(tracks,firstBar,count,grid);
+  },
+  repeatBars(tracks,firstBar,count,destination,copies=1){
+    return editBars3(tracks,firstBar,count,null,destination,copies);
   },
   tempoRamp(firstBar,count,bpm,endBPM){
     if(!Number.isInteger(firstBar)||firstBar<0||!Number.isInteger(count)||count<1||

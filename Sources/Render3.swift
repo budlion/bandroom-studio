@@ -586,6 +586,90 @@ private final class Channel3 {
   }
 }
 
+// Each dry channel and each shared return gets the same time window. In remix
+// mode the current mix slice temporarily holds just one contribution. Keep its
+// running sum in a single scratch block, independent of song or track count.
+private final class RemixPackage3 {
+  private struct Manifest: Encodable {
+    struct Track: Encodable {
+      let index: Int
+      let id: UUID
+      let name: String
+      let file: String
+    }
+    let version = 1
+    let rate = 44100
+    let bits = 32
+    let format = "float32"
+    let channels = 2
+    let frames: Int
+    let tailSeconds: Double
+    let dry: [Track]
+    let returns = ["return-A.wav", "return-B.wav"]
+    let reference = "premaster.wav"
+  }
+
+  private let files: [FileHandle]
+  private var block = [Float](repeating: 0, count: block3 * 2)
+  private var sum = [Float](repeating: 0, count: block3 * 2)
+
+  init(_ directory: URL, score: Opus, mix: [Channel3], frames: Int, tail: Double) throws {
+    let dry: [Manifest.Track] = try mix.map { track in
+      guard let i = score.parts.firstIndex(where: { $0.id == track.p.id }) else {
+        throw Failure.invalid
+      }
+      return Manifest.Track(
+        index: i, id: track.p.id, name: track.p.name, file: String(format: "dry-%02d.wav", i))
+    }
+    let manifest = Manifest(frames: frames, tailSeconds: tail, dry: dry)
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
+    try encoder.encode(manifest).write(to: directory.appendingPathComponent("manifest.json"))
+    let header = Bounce3.wavHeader(frames: frames, rate: manifest.rate, bits: manifest.bits)
+    let names = dry.map(\.file) + manifest.returns + [manifest.reference]
+    files = try names.map { name in
+      let url = directory.appendingPathComponent(name)
+      try header.write(to: url, options: .withoutOverwriting)
+      let handle = try FileHandle(forWritingTo: url)
+      try handle.seekToEnd()
+      return handle
+    }
+  }
+
+  private func write(_ slot: Int, _ data: [Float], _ frames: Int) throws {
+    try data.withUnsafeBytes { raw in
+      try files[slot].write(contentsOf: Data(raw.prefix(frames * 8)))
+    }
+  }
+  func collect(_ slot: Int, _ first: Int, _ frames: Int, _ l: inout [Float], _ r: inout [Float])
+    throws
+  {
+    for i in 0..<frames {
+      let x = l[first + i]
+      let y = r[first + i]
+      guard x.isFinite && y.isFinite else { throw Failure.invalid }
+      block[2 * i] = x
+      block[2 * i + 1] = y
+      sum[2 * i] += x
+      sum[2 * i + 1] += y
+      l[first + i] = 0
+      r[first + i] = 0
+    }
+    try write(slot, block, frames)
+  }
+  func restore(_ first: Int, _ frames: Int, _ l: inout [Float], _ r: inout [Float]) throws {
+    try write(files.count - 1, sum, frames)
+    for i in 0..<frames {
+      l[first + i] = sum[2 * i]
+      r[first + i] = sum[2 * i + 1]
+    }
+    sum.withUnsafeMutableBufferPointer { $0.update(repeating: 0) }
+  }
+  func close() throws {
+    for file in files { try file.close() }
+  }
+}
+
 enum Render3 {
   static let maxTailSeconds = 12
 
@@ -600,6 +684,29 @@ enum Render3 {
 
   static func render(
     _ score: Opus, solo: UUID? = nil, tail: Double = 0, progress: ((Double) -> Void)? = nil
+  ) throws -> Bounce3 {
+    try bounce(score, solo: solo, tail: tail, directory: nil, progress: progress)
+  }
+
+  /// Export native 44.1 kHz, float32 premaster components and return the usual
+  /// mastered bounce from the same pass, including any stateful plug-ins.
+  static func remix(_ score: Opus, to directory: URL, tail: Double = 0) throws -> Bounce3 {
+    let fm = FileManager.default
+    guard !fm.fileExists(atPath: directory.path) else {
+      throw OpusError("输出目录已存在，请指定新目录")
+    }
+    let stage = directory.deletingLastPathComponent().appendingPathComponent(
+      "Bandroom-Remixing-" + UUID().uuidString, isDirectory: true)
+    try fm.createDirectory(at: stage, withIntermediateDirectories: false)
+    defer { try? fm.removeItem(at: stage) }
+    let result = try bounce(score, solo: nil, tail: tail, directory: stage, progress: nil)
+    try Task.checkCancellation()
+    try fm.moveItem(at: stage, to: directory)
+    return result
+  }
+
+  private static func bounce(
+    _ score: Opus, solo: UUID?, tail: Double, directory: URL?, progress: ((Double) -> Void)?
   ) throws -> Bounce3 {
     _ = try score.checked()
     let clock = score.clock
@@ -632,6 +739,9 @@ enum Render3 {
     }
     let index = Dictionary(uniqueKeysWithValues: tracks.map { ($0.p.id, $0) })
     let mix = tracks.filter(\.audible)
+    let package = try directory.map {
+      try RemixPackage3($0, score: score, mix: mix, frames: count, tail: tail)
+    }
     var left = [Float](repeating: 0, count: count)
     var right = [Float](repeating: 0, count: count)
     progress?(0.04)
@@ -640,18 +750,23 @@ enum Render3 {
       try Task.checkCancellation()
       let frames = min(block3, count - first)
       for channel in tracks { try channel.fill(frames) }
-      for channel in mix {
+      for (i, channel) in mix.enumerated() {
         let key = channel.p.sidechain.flatMap { index[$0] }
         channel.mix(first, key: key, &left, &right, &a.send, &b.send)
+        try package?.collect(i, first, frames, &left, &right)
       }
       a.add(first, frames, &left, &right)
+      try package?.collect(mix.count, first, frames, &left, &right)
       b.add(first, frames, &left, &right)
+      try package?.collect(mix.count + 1, first, frames, &left, &right)
+      try package?.restore(first, frames, &left, &right)
       let done = 0.04 + 0.84 * Double(first + frames) / Double(count)
       if done - last >= 0.01 {
         progress?(done)
         last = done
       }
     }
+    try package?.close()
     let meter = try score.master.finish(&left, &right, progress)
     progress?(1)
     return Bounce3(left: left, right: right, lufs: meter.lufs, peakDB: meter.peakDB)

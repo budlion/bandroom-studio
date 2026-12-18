@@ -10,7 +10,7 @@ import SwiftUI
         get: { desk.device },
         set: { uid in
           guard uid != desk.device, !s.running, s.held.isEmpty else { return }
-          s.stop()
+          if s.practice == nil { s.stop() } else { s.pausePractice() }
           desk.device = uid
           s.audio.chooseOutput(uid) { try AudioPort3.route($0, to: uid) }
         })
@@ -66,6 +66,12 @@ private struct PerformanceMIDI: View {
     }
     .onChange(of: s.acceptsPerformanceMIDI) { _, active in
       if !active && engaged {
+        input.panic()
+        s.releaseMIDI()
+      }
+    }
+    .onChange(of: s.practice != nil) { _, _ in
+      if engaged {
         input.panic()
         s.releaseMIDI()
       }
@@ -128,9 +134,22 @@ let shapes = [
   "B": "x24442", "Am": "x02210", "Bm": "x24432", "Dm": "xx0231", "Em": "022000", "C7": "x32310",
   "G7": "320001", "A7": "x02020", "D7": "xx0212", "E7": "020100",
 ]
+enum PianoWindow3 {
+  static func notes(octave: Int, window: Int, large: Bool) -> [Int] {
+    if large {
+      let first = clip(octave * 12, 21, 84)
+      return Array(first...(first + 24))
+    }
+    let start = [21, 24, 36, 48, 60, 61][clip(window, 0, 5)]
+    return Array(start..<(start + 48))
+  }
+}
+
 struct Instrument: View {
   static let keyHintsPreference = "bandroom.piano.keyHints"
   @AppStorage(Instrument.keyHintsPreference) private var showKeyHints = false
+  @AppStorage("bandroom.piano.doubleLarge") private var doubleLarge = true
+  @AppStorage("bandroom.piano.singleLarge") private var singleLarge = false
   @ObservedObject var s: Studio
   @Environment(\.studioSkin) private var skin
   @Binding var computerOctave: Int
@@ -138,20 +157,27 @@ struct Instrument: View {
   var classical: Bool { s.song.genre == .classical }
   var electric: Bool { t == 1 && (s.song.rig.source == .electric || s.song.rig.source == .muted) }
   var pluck: Bool { s.strings && [6, 7].contains(t) }
-  var notes: [Int] {
-    let a = [21, 24, 36, 48, 60, 61][clip(s.oct, 0, 5)]
-    if t == 0 { return Array(a..<a + 48) }
+  private func notes(_ split: Bool) -> [Int] {
+    if let lesson = s.practice, t == 0 {
+      return Array((lesson.register * 12)...(lesson.register * 12 + 24))
+    }
+    if t == 0 {
+      return PianoWindow3.notes(octave: computerOctave, window: s.oct, large: split ? doubleLarge : singleLarge)
+    }
     return (low[t]...high[t]).filter {
       !pluck || (t == 6 ? !black($0) : [2, 4, 6, 9, 11].contains($0 % 12))
     }
   }
   var body: some View {
     GeometryReader { g in
-      let wide = g.size.width > 770 && g.size.height >= 286
+      let wide = s.practice == nil && g.size.width > 770 && g.size.height >= 286
       let w = g.size.width - (wide ? 198 : 0)
-      let split = t == 0 && (s.split ?? (w < 750))
+      let split = s.practice == nil && t == 0 && (s.split ?? (w < 750))
       VStack(alignment: .leading, spacing: 6) {
-        toolbar(split).strip()
+        if s.practice == nil && t == 0 && g.size.width < 760 {
+          pianoSize(split).strip()
+        }
+        toolbar(split, showSize: g.size.width >= 760).strip()
         HStack(spacing: 8) {
           GeometryReader { box in
             let h = box.size.height
@@ -168,7 +194,7 @@ struct Instrument: View {
             .clipShape(RoundedRectangle(cornerRadius: skin.isCandy ? 14 : 8))
           if wide { Dials(s: s).frame(width: 190) }
         }
-        if g.size.height > 243 && t != 4 {
+        if g.size.height > 243 && t != 4 && s.practice == nil {
           Text(t == 3 ? s.l("鼓组 · A S D F G H J K Q W E", "Kit · A S D F G H J K Q W E") : keyHint)
             .font(.caption2).foregroundStyle(.secondary).lineLimit(1).fixedSize().strip()
         }
@@ -216,20 +242,53 @@ struct Instrument: View {
     s.oct = clip(s.oct + direction, 0, 5)
     computerOctave = PerformanceKeys(track: 0).suggested(s.oct)
   }
-  func toolbar(_ split: Bool) -> some View {
+  private func pianoSize(_ split: Bool) -> some View {
+    let large = split ? doubleLarge : singleLarge
+    let range = notes(split)
+    return HStack(spacing: 5) {
+      pad(split ? s.l("单排", "Single") : s.l("双排", "Double"), "rectangle.split.1x2", false, 28) {
+        s.releaseAll()
+        s.split = !split
+      }.contextMenu { Button(s.l("自动", "Auto")) { s.releaseAll(); s.split = nil } }
+      pad(large ? s.l("缩小", "Smaller") : s.l("放大", "Larger"),
+          large ? "minus.magnifyingglass" : "plus.magnifyingglass", false, 28) {
+        s.releaseAll()
+        if split { doubleLarge.toggle() } else { singleLarge.toggle() }
+      }.accessibilityLabel(large ? s.l("缩小琴键", "Smaller keys") : s.l("放大琴键", "Larger keys"))
+      pad("", "chevron.left", false, 28) {
+        s.releaseAll()
+        if large { computerOctave -= 1 } else { movePiano(-1) }
+      }.disabled(large ? computerOctave <= PerformanceKeys(track: 0).lower : s.oct == 0)
+        .accessibilityLabel(s.l("降低八度", "Lower octave"))
+      Text(pitch(range.first!) + "–" + pitch(range.last!)).font(.caption).monospacedDigit().fixedSize()
+      pad("", "chevron.right", false, 28) {
+        s.releaseAll()
+        if large { computerOctave += 1 } else { movePiano(1) }
+      }.disabled(large ? computerOctave >= PerformanceKeys(track: 0).upper : s.oct == 5)
+        .accessibilityLabel(s.l("升高八度", "Higher octave"))
+    }
+  }
+  func toolbar(_ split: Bool, showSize: Bool) -> some View {
     HStack(spacing: 7) {
       if t != 4 { PerformanceMIDI(s: s) }
       if t == 1 {
         pad(s.l("效果器", "Pedals"), "switch.2", s.showBoard, 27) { s.showBoard.toggle() }
       }
       if t == 0 {
-        pianoSelector
+        if s.practice == nil {
+          pianoSelector
+          if showSize { pianoSize(split) }
+          pad(s.l("练一句", "Practice"), "ear", false, 28) { s.openPractice() }
+            .disabled(s.rec || s.running)
+        }
         let label = s.l("在钢琴上显示电脑键位", "Show computer keys on the piano")
-        pad(s.l("电脑键位", "Key hints"), showKeyHints ? "checkmark" : "keyboard", showKeyHints, 28) {
-          showKeyHints.toggle()
+        let visible = s.practice?.showKeys ?? showKeyHints
+        pad(s.l("电脑键位", "Key hints"), visible ? "checkmark" : "keyboard", visible, 28) {
+          if s.practice == nil { showKeyHints.toggle() }
+          else { s.practice?.showKeys.toggle() }
         }
         .accessibilityLabel(label)
-        .accessibilityValue(showKeyHints ? s.l("开", "On") : s.l("关", "Off"))
+        .accessibilityValue(visible ? s.l("开", "On") : s.l("关", "Off"))
         .help(label)
       } else {
         Text(
@@ -244,63 +303,65 @@ struct Instrument: View {
             design: skin.isCandy ? .rounded : classical ? .serif : .default)
         ).foregroundStyle(skin.accent)
       }
-      if t == 0 {
-        pad("", "minus", false, 25) { movePiano(-1) }.disabled(s.oct == 0)
-        Text(pitch(notes.first!) + " – " + pitch(notes.last!)).font(.caption)
-        pad("", "plus", false, 25) { movePiano(1) }.disabled(s.oct == 5)
-        pad(split ? s.l("单排", "Single") : s.l("双排", "Double"), "", false, 25) { s.split = !split }
-          .contextMenu { Button("Auto") { s.split = nil } }
+      if let lesson = s.practice {
+        Text(pitch(lesson.register * 12) + " – " + pitch(lesson.register * 12 + 24)).font(.caption)
+      } else {
+        instrumentOptions
       }
-      if [6, 7].contains(t) {
-        pad(pluck ? s.l("键盘", "Keys") : s.l("弦列", "Strings"), "", false, 25) { s.strings.toggle() }
-      }
-      if t == 1 {
-        pad(s.strum ? s.l("指板", "Frets") : s.l("扫弦", "Strum"), "", s.strum, 25) { s.strum.toggle() }
-      }
-      if t == 1 && s.strum {
-        Menu {
-          ForEach(shapes.keys.sorted(), id: \.self) { name in
-            Button(name) { s.shape = shapes[name]!.reversed().map { Int(String($0)) ?? -1 } }
-          }
-        } label: {
-          face(s.l("和弦", "Chord"), "chevron.down", false, 25)
-        }.fixedSize()
-        ForEach(0..<6, id: \.self) { i in
-          Menu {
-            ForEach(-1...24, id: \.self) { j in Button(j < 0 ? "×" : "\(j)") { s.shape[i] = j } }
-          } label: {
-            Text(s.shape[i] < 0 ? "×" : "\(s.shape[i])").foregroundStyle(skin.accent)
-          }.fixedSize()
-        }
-      }
-      if t == 1 || t == 2 {
-        Menu {
-          ForEach(1...24, id: \.self) { i in Button("\(i)") { s.fret = i - 1 } }
-        } label: {
-          face(s.l("起始品 ", "Fret ") + "\(s.fret+1)", "", false, 25)
-        }.fixedSize()
-      } else if t != 3 && t != 4 {
-        pad("", "magnifyingglass", s.magnify, 25) { s.magnify.toggle() }
-        pad(s.l("延音", "Hold"), "", s.sustain, 25) { s.sustain.toggle() }
-      }
-      if t != 3 && t != 4 { keyControls }
-      if t != 4 {
-        Text(s.l("力度", "Velocity")).font(.caption)
-        Fader(
-          value: Binding(
-            get: { Double(s.velocity) / 127 }, set: { s.velocity = max(1, Int($0 * 127)) })
-        ).frame(width: 92)
-        Text("\(s.velocity)").monospacedDigit().foregroundStyle(skin.accent)
-      }
-      pad("", "slider.horizontal.3", false, 25) { s.sheet = "tone" }
     }
   }
+  @ViewBuilder private var instrumentOptions: some View {
+    if [6, 7].contains(t) {
+      pad(pluck ? s.l("键盘", "Keys") : s.l("弦列", "Strings"), "", false, 25) { s.strings.toggle() }
+    }
+    if t == 1 {
+      pad(s.strum ? s.l("指板", "Frets") : s.l("扫弦", "Strum"), "", s.strum, 25) { s.strum.toggle() }
+    }
+    if t == 1 && s.strum {
+      Menu {
+        ForEach(shapes.keys.sorted(), id: \.self) { name in
+          Button(name) { s.shape = shapes[name]!.reversed().map { Int(String($0)) ?? -1 } }
+        }
+      } label: {
+        face(s.l("和弦", "Chord"), "chevron.down", false, 25)
+      }.fixedSize()
+      ForEach(0..<6, id: \.self) { i in
+        Menu {
+          ForEach(-1...24, id: \.self) { j in Button(j < 0 ? "×" : "\(j)") { s.shape[i] = j } }
+        } label: {
+          Text(s.shape[i] < 0 ? "×" : "\(s.shape[i])").foregroundStyle(skin.accent)
+        }.fixedSize()
+      }
+    }
+    if t == 1 || t == 2 {
+      Menu {
+        ForEach(1...24, id: \.self) { i in Button("\(i)") { s.fret = i - 1 } }
+      } label: {
+        face(s.l("起始品 ", "Fret ") + "\(s.fret+1)", "", false, 25)
+      }.fixedSize()
+    } else if t != 3 && t != 4 {
+      if t != 0 { pad("", "magnifyingglass", s.magnify, 25) { s.magnify.toggle() } }
+      pad(s.l("延音", "Hold"), "", s.sustain, 25) { s.sustain.toggle() }
+    }
+    if t != 3 && t != 4 { keyControls }
+    if t != 4 {
+      Text(s.l("力度", "Velocity")).font(.caption)
+      Fader(
+        value: Binding(
+          get: { Double(s.velocity) / 127 }, set: { s.velocity = max(1, Int($0 * 127)) })
+      ).frame(width: 92)
+      Text("\(s.velocity)").monospacedDigit().foregroundStyle(skin.accent)
+    }
+    pad("", "slider.horizontal.3", false, 25) { s.sheet = "tone" }
+  }
   func keyboard(_ w: CGFloat, _ h: CGFloat, _ split: Bool) -> some View {
-    let hints = showKeyHints ? PerformanceKeys(track: t).pianoHints(octave: computerOctave) : [:]
-    let top = h * (t == 0 ? 0.24 : pluck ? 0.46 : 0.41)
+    let notes = notes(split)
+    let mapping = PerformanceKeys(track: t).pianoHints(octave: computerOctave)
+    let hints = (s.practice?.showKeys ?? showKeyHints) ? mapping : [:]
+    let top = t == 0 && split ? (h < 230 ? 0 : min(82, h * 0.15)) : h * (t == 0 ? 0.24 : pluck ? 0.46 : 0.41)
     let height = h - top
     let count = max(1, pluck ? notes.count : notes.filter { !black($0) }.count / (split ? 2 : 1))
-    let width = max(w, CGFloat(count) * (s.magnify ? 51 : pluck ? 15 : 23))
+    let width = max(w, CGFloat(count) * (s.practice != nil ? 20 : t == 0 ? 23 : s.magnify ? 51 : pluck ? 15 : 23))
     let zones =
       pluck
       ? notes.enumerated().map {
@@ -312,7 +373,9 @@ struct Instrument: View {
     return ScrollViewReader { proxy in
       ScrollView(.horizontal, showsIndicators: false) {
         VStack(spacing: 0) {
-          if skin.isCandy {
+          if top == 0 {
+            EmptyView()
+          } else if skin.isCandy {
             CandyStaff(title: s.name(t), note: s.held.values.map(\.n).filter { $0 >= 0 }.max())
               .frame(width: width, height: top)
           } else if [0, 5, 6, 7, 9].contains(t) {
@@ -336,7 +399,7 @@ struct Instrument: View {
             for z in zones {
               let r = z.rect
               let n = z.n
-              let on = s.held.values.contains { $0.n == n }
+              let on = s.held.values.contains { $0.n == n } || s.practice?.illuminated == n
               if pluck {
                 let wood =
                   skin == .classic
@@ -396,19 +459,14 @@ struct Instrument: View {
             }
           }.frame(width: width, height: height)
             .accessibilityChildren {
-              if !hints.isEmpty {
-                ForEach(notes, id: \.self) { n in
-                  if let hint = hints[n] {
-                    Text("\(pitch(n)), \(hint)")
-                  }
-                }
-              }
+              if t == 0 { AccessiblePiano3(s: s, zones: zones, mapping: mapping) }
             }
             .overlay {
               if width > w {
-                ForEach(zones, id: \.n) { z in
+                ForEach(zones.indices, id: \.self) { index in
+                  let z = zones[index]
                   Color.clear.frame(width: 1, height: 1).position(x: z.rect.midX, y: height / 2).id(
-                    z.n)
+                    index)
                 }
                 .allowsHitTesting(false)
               }
@@ -418,8 +476,8 @@ struct Instrument: View {
         .onChange(of: computerOctave) { _, octave in
           if width > w {
             let target = clip(octave * 12 + 10, low[t], high[t])
-            if let near = zones.min(by: { abs($0.n - target) < abs($1.n - target) }) {
-              proxy.scrollTo(near.n, anchor: .center)
+            if let near = zones.indices.min(by: { abs(zones[$0].n - target) < abs(zones[$1].n - target) }) {
+              proxy.scrollTo(near, anchor: .center)
             }
           }
         }

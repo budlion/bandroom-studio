@@ -1,6 +1,44 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+#if os(macOS)
+  /// Color the window that hosts this desk, including its native title bar.
+  /// The host may attach after the initial SwiftUI update or change during full screen.
+  struct WindowPalette3: NSViewRepresentable {
+    let skin: StudioSkin
+    final class Host: NSView {
+      var skin = StudioSkin.classic
+      override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        syncPalette()
+      }
+      func syncPalette() {
+        guard let window else { return }
+        let color = NSColor(skin.base)
+        if window.backgroundColor != color { window.backgroundColor = color }
+        if !window.titlebarAppearsTransparent { window.titlebarAppearsTransparent = true }
+        if window.titlebarSeparatorStyle != .none { window.titlebarSeparatorStyle = .none }
+        let name: NSAppearance.Name = skin.isLight ? .aqua : .darkAqua
+        if window.appearance?.name != name { window.appearance = NSAppearance(named: name) }
+      }
+    }
+    func makeNSView(context: Context) -> Host { Host() }
+    func updateNSView(_ view: Host, context: Context) {
+      view.skin = skin
+      view.syncPalette()
+    }
+  }
+
+  struct WindowZoom3: View {
+    var body: some View {
+      let title = tr("切换全屏", "Toggle full screen")
+      pad("", "arrow.up.left.and.arrow.down.right", false, 30) {
+        NSApp.keyWindow?.toggleFullScreen(nil)
+      }.accessibilityLabel(title).help(title)
+    }
+  }
+#endif
+
 struct Root3: View {
   @ObservedObject var s: Studio
   @StateObject private var d = Desk3()
@@ -83,7 +121,18 @@ struct StudioView3: View {
     }
     .preferredColorScheme(skin.scheme)
     .tint(skin.accent)
-    .sheet(item: $d.sheet) { which in modal(which).preferredColorScheme(skin.scheme) }
+    .disabled(d.sheet == .rig)
+    .accessibilityHidden(d.sheet == .rig)
+    .overlay {
+      if d.sheet == .rig {
+        RigSheet3(part: d.part, apply: d.apply) { d.sheet = nil }
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .background(skin.base.ignoresSafeArea())
+      }
+    }
+    .sheet(item: Binding(get: { d.sheet == .rig ? nil : d.sheet }, set: { d.sheet = $0 })) { which in
+      modal(which).preferredColorScheme(skin.scheme)
+    }
     .fileImporter(
       isPresented: $d.importing,
       allowedContentTypes: d.kind == "project" ? [.data] : [.audio, .data]
@@ -135,6 +184,9 @@ struct StudioView3: View {
     }
     .environment(\.studioSkin, skin)
     .environment(\.colorScheme, skin.scheme)
+    #if os(macOS)
+      .background(WindowPalette3(skin: skin).allowsHitTesting(false))
+    #endif
     .fontDesign(skin.isCandy || skin.isLight ? .rounded : nil)
   }
   func editName(_ n: Int) {
@@ -143,12 +195,14 @@ struct StudioView3: View {
   }
   @ViewBuilder func modal(_ which: Sheet3) -> some View {
     switch which {
-    case .rig: RigSheet3(part: d.part, apply: d.apply)
+    case .rig: EmptyView()  // The graph occupies the entire resizable workspace.
     case .insert: InsertPanel3(part: d.part, apply: d.apply)
     case .capture:
       CapturePanel3(score: d.score, selected: d.focus, at: d.at, output: d.device) { d.install($0) }
     case .versions: Versions3(d: d)
     case .script: Script3(d: d)
+    case .assistant: IdeaDesk3(s: s, d: d)
+    case .loop: LoopEditor3(d: d)
     }
   }
   func show(_ sheet: Sheet3) {
@@ -184,10 +238,12 @@ struct StudioView3: View {
             Text(tr(d.score.title)).font(
               .system(size: small ? 15 : 19, weight: .semibold, design: skin.heading)
             ).lineLimit(1)
+            let trackCount = d.score.parts.count == 1 ? "1 track" : "\(d.score.parts.count) tracks"
+            let barCount = d.score.bars.count == 1 ? "1 bar" : "\(d.score.bars.count) bars"
             Text(
               s.l(
                 "\(d.score.parts.count) 轨   ·   \(d.score.bars.count) 小节   ·   \(clockText(d.score.duration))",
-                "\(d.score.parts.count) tracks   ·   \(d.score.bars.count) bars   ·   \(clockText(d.score.duration))"
+                "\(trackCount)   ·   \(barCount)   ·   \(clockText(d.score.duration))"
               )
             ).font(.caption).monospacedDigit().foregroundStyle(skin.muted).lineLimit(1)
           }
@@ -200,7 +256,7 @@ struct StudioView3: View {
         }
         project(compact: compact)
         exports(compact: compact)
-        pad(s.l("演奏", "Stage"), "pianokeys", false, 33) { s.producing = false }
+        playInstruments(compact)
       }
       if small {
         HStack(spacing: 5) {
@@ -211,6 +267,12 @@ struct StudioView3: View {
         }
       }
     }.rack(true, band: true)
+  }
+  private func playInstruments(_ compact: Bool) -> some View {
+    let title = s.l("乐器演奏", "Play instruments")
+    return pad(compact ? s.l("演奏", "Play") : title, "pianokeys", true, 33) {
+      s.openInstruments(d.part.instrument)
+    }.accessibilityLabel(title).help(title)
   }
   func clockText(_ sec: Double) -> String {
     String(format: "%02d:%02d", Int(sec) / 60, Int(sec) % 60)
@@ -333,6 +395,8 @@ struct StudioView3: View {
       } label: {
         face(s.l("新音轨", "New track"), "plus", true, 29)
       }.menuStyle(.borderlessButton).fixedSize()
+      pad(s.l("AI 编曲", "AI Arrange"), "sparkles", false, 29) { show(.assistant) }
+      pad(s.l("循环", "Loop"), "repeat", d.loop != nil, 29) { show(.loop) }
       pad(s.l("复制", "Duplicate"), "plus.square.on.square", false, 29) {
         d.append(d.part.duplicate())
       }
@@ -386,12 +450,13 @@ struct StudioView3: View {
   @ViewBuilder var editor: some View {
     switch d.tab {
     case 0: NoteEdit3(part: d.part, clock: d.score.clock, at: d.at, apply: d.apply).id(d.focus)
+      .environmentObject(d)
     case 1: Automation3(part: d.part, clock: d.score.clock, at: d.at, apply: d.apply).id(d.focus)
     case 2:
       Mixer3(score: d.score, selected: d.focus, focus: { d.focus = $0 }, apply: { d.install($0) })
     case 3: TempoPanel3(d: d)
     case 4: WaveEdit3(part: d.part, clock: d.score.clock, at: d.at, apply: d.apply).id(d.focus)
-    case 5: TonePanel3(d: d)
+    case 5: TonePanel3(d: d) { s.openInstruments(d.part.instrument) }
     case 6: RoomPanel3(d: d)
     default: MasterPanel3(d: d)
     }

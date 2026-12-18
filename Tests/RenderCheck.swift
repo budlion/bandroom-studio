@@ -10,6 +10,142 @@ private func check(_ v: Bool, _ msg: String) throws {
   if !v { throw OpusError("FAIL \(msg)") }
 }
 @main struct RenderCheck {
+  private static func checkCables() throws {
+    let old = Data(#"{"from":"in","to":"out"}"#.utf8)
+    let direct = try JSONDecoder().decode(Cable.self, from: old)
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys
+    let copied = try encoder.encode(direct)
+    try check(copied == old && direct.gainDB == 0 && !direct.mute, "legacy cable round trip")
+    var rig = GuitarRig(pedals: [Pedal(kind: .eq, on: false)])
+    rig.links = rig.linear + [Cable(from: "in", to: "out", gainDB: 20 * log10(0.5))]
+    try check(!rig.connect("in", "out"), "duplicate endpoints with different gains")
+    var invalid = rig
+    for bad in [-60.01, 12.01, Double.nan, Double.infinity] {
+      invalid.links?[0].gainDB = bad
+      try check(!invalid.valid, "invalid cable gain")
+    }
+    var muted = rig
+    muted.links?[2].mute = true
+    var silent = muted
+    silent.links?[0].mute = true
+    var score = Opus()
+    score.bars = [Bar3(bpm: 120, endBPM: 120)]
+    score.master.ratio = 1
+    var track = Part3(name: "Parallel", instrument: 4)
+    track.volume = 1
+    track.sendA = 0
+    track.rig = rig
+    track.rigCues = [RigCue3(beat: 1, rig: muted), RigCue3(beat: 2, rig: silent)]
+    let constant = [Float](repeating: 0.25, count: 88200)
+    track.clips = [
+      Clip3(name: "Test", audio: try wav(constant, constant), start: 0, duration: 2, fadeIn: 0)
+    ]
+    score.parts = [track]
+    let restored = try Opus.read(encoder.encode(score))
+    try check(restored.parts[0].rigCues == track.rigCues, "saved cable gain and mute")
+    let mix = try Render3.render(restored)
+    let one = Float(0.25) / sqrtf(2)
+    try check(
+      abs(mix.left[22049] - one * 1.5) < 1e-6 && abs(mix.left[22050] - one) < 1e-6
+        && mix.left[44100...].allSatisfy { $0 == 0 },
+      "sample-exact cable changes preserve the gain of unmuted paths")
+    var rewired = GuitarRig(links: [Cable(from: "in", to: "out", gainDB: -3, mute: true)])
+    let pedal = Pedal(kind: .eq)
+    let original = rewired
+    rewired.addPedal(pedal)
+    rewired.removePedal(pedal.id)
+    try check(rewired == original, "inserting and removing pedals keeps cable settings")
+    print("Cable gain, mute, routing and scenes passed")
+  }
+
+  private static func checkRemix() throws {
+    var score = Opus()
+    score.bars = [Bar3(bpm: 120, endBPM: 120)]
+    let end = sampleFrame(score.duration)
+    func part(_ name: String, _ pcm: [Float]) throws -> Part3 {
+      var p = Part3(name: name, instrument: 4)
+      p.volume = 1
+      p.sendA = 0
+      p.clips = [
+        Clip3(
+          name: name, audio: try wav(pcm, pcm), start: 0, duration: 2, fadeIn: 0, fadeOut: 0)
+      ]
+      return p
+    }
+    var key = try part("Muted detector", [Float](repeating: 0.5, count: end))
+    key.mute = true
+    var first = try part("Ducked", [Float](repeating: 0.2, count: end))
+    first.solo = true
+    first.ducking = 1
+    first.sidechain = key.id
+    first.sendA = 1
+    first.pan = -0.5
+    var pcm = [Float](repeating: 0, count: end)
+    pcm[end - 1] = 1.5
+    var second = try part("Pulse", pcm)
+    second.solo = true
+    second.sendB = 1
+    let excluded = try part("Not soloed", pcm)
+    score.parts = [key, first, second, excluded]
+    var ir = [Float](repeating: 0, count: 5000)
+    ir[4096] = 0.5
+    for i in 0...1 {
+      score.impulses[i] = try wav(ir, ir)
+      score.halls[i].mix = 1
+      score.halls[i].predelay = 0
+    }
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try fm.createDirectory(at: root, withIntermediateDirectories: false)
+    defer { try? fm.removeItem(at: root) }
+    let dir = root.appendingPathComponent("remix", isDirectory: true)
+    try check((try? Render3.remix(score, to: dir, tail: -1)) == nil, "invalid remix fails")
+    let leftovers = try fm.contentsOfDirectory(atPath: root.path)
+    try check(leftovers.isEmpty, "failed remix leaves no files")
+    let master = try Render3.remix(score, to: dir, tail: 0.25)
+    let reference = try Render3.render(score, tail: 0.25)
+    try check(master.left == reference.left && master.right == reference.right, "unchanged master")
+    try check((try? Render3.remix(score, to: dir)) == nil, "refuse overwriting a remix")
+    let files = try fm.contentsOfDirectory(atPath: dir.path)
+    let names = ["dry-01.wav", "dry-02.wav", "return-A.wav", "return-B.wav"]
+    try check(
+      Set(files) == Set(names + ["premaster.wav", "manifest.json"]),
+      "only the audible parts, shared returns and reference are printed")
+    let frames = end + 11025
+    let json = try Data(contentsOf: dir.appendingPathComponent("manifest.json"))
+    let manifest = try JSONSerialization.jsonObject(with: json) as? [String: Any]
+    let rows = manifest?["dry"] as? [[String: Any]]
+    try check(
+      manifest?["frames"] as? Int == frames && manifest?["rate"] as? Int == 44100
+        && rows?.compactMap { $0["id"] as? String } == [first.id.uuidString, second.id.uuidString]
+        && rows?.compactMap { $0["file"] as? String } == Array(names.prefix(2)),
+      "manifest maps active UUIDs to their original indices")
+    func samples(_ name: String) throws -> [Float] {
+      let file = try Data(contentsOf: dir.appendingPathComponent(name))
+      try check(
+        file.count == 58 + frames * 8 && file[20] == 3 && file[22] == 2 && file[34] == 32,
+        "aligned float stereo remix file")
+      return file.withUnsafeBytes { raw in
+        (0..<(frames * 2)).map { raw.loadUnaligned(fromByteOffset: 58 + $0 * 4, as: Float.self) }
+      }
+    }
+    let stems = try names.map(samples)
+    try check(
+      stems[0][2000] < 0.04 && stems[0][2000] > stems[0][2001] && stems[1][(end - 1) * 2] == 1.5,
+      "dry taps preserve sidechain, pan and floating-point headroom")
+    try check(
+      stems[2][end * 2] > 0 && abs(stems[3][(end + 4095) * 2] - 0.75) < 1e-6,
+      "both wet returns preserve the tail")
+    let pre = try samples("premaster.wav")
+    var residual: Float = 0
+    for i in pre.indices {
+      residual = max(residual, abs(pre[i] - stems.reduce(Float(0)) { $0 + $1[i] }))
+    }
+    try check(residual < 0.00003, "stem sum below -90 dBFS residual")
+    print("Remix passed", frames, "frames, peak residual", residual)
+  }
+
   #if os(macOS)
     // This opt-in case loads only Apple's DLS synth and delay. It does not
     // enumerate or instantiate any third-party Audio Units.
@@ -134,6 +270,8 @@ private func check(_ v: Bool, _ msg: String) throws {
     #if os(macOS)
       if CommandLine.arguments.contains("--apple-au") { try appleInstrument() }
     #endif
+    try checkCables()
+    try checkRemix()
     try checkTail()
     var o = Opus()
     o.bars = [Bar3(bpm: 120, endBPM: 120)]

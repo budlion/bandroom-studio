@@ -150,10 +150,152 @@ def listening_export(base):
     result["listening_export"]={"rates":[44100,48000,96000],"boundary_bpm":bars[0][-1],
                                 "source_unchanged":digest(src)==original}
 
+def remix_export(base):
+    project=fixture(base,4,4)
+    project["bars"]=[dict(n=4,d=4,bpm=120,endBPM=120,label="")]
+    key,lead,bass,_=project["parts"]
+    key.update(mute=True,volume=0.5)
+    lead.update(solo=True,sidechain=key["id"],ducking=1,sendA=1,sendB=0,volume=0.25)
+    bass.update(solo=True,sendA=0,sendB=1,volume=0.25)
+    for part in (lead,bass):
+        part["notes"][-1].update(start=3.75,duration=0.25)
+    src=save("remix-source.json",project)
+    original=digest(src)
+    dest=root/"remix-export"
+    opts=("--rate",48000,"--bits",16,"--tail",0.25,"--expect",original)
+    report=run(src,"--remix","--only","audio","--out",dest,*opts)
+    audio(dest/"mix.wav",report,48000,16)
+    run(src,"--only","mix","--out","remix-control",*opts)
+    check(digest(dest/"mix.wav")==digest(root/"remix-control/mix.wav"),"remix changed master")
+    folder=dest/"remix"
+    manifest=json.loads((folder/"manifest.json").read_text())
+    frames=99225  # Two seconds plus one quarter second of decay at 44.1 kHz.
+    check((manifest["rate"],manifest["format"],manifest["channels"],manifest["frames"],
+           manifest["tailSeconds"])==(44100,"float32",2,frames,0.25),"remix native format")
+    check([(p["index"],p["file"],p["id"]) for p in manifest["dry"]]==
+          [(1,"dry-01.wav",lead["id"]),(2,"dry-02.wav",bass["id"])],
+          "muted detector or non-soloed track leaked into remix")
+    names=["dry-01.wav","dry-02.wav","return-A.wav","return-B.wav","premaster.wav"]
+    check(manifest["returns"]==names[2:4] and manifest["reference"]==names[-1] and
+          {p.name for p in folder.iterdir()}==set(names)|{"manifest.json"},"remix contents")
+    signals=[]
+    for name in names:
+        file=folder/name
+        audio(file,dict(report,audioSeconds=frames/44100),44100,32)
+        signal=memoryview(file.read_bytes())[58:].cast("f")
+        check(len(signal)==frames*2 and all(map(math.isfinite,signal)),name+" float data")
+        signals.append(signal)
+    check(all(any(s[88200*2:]) for s in signals[2:4]),"shared returns missing decay")
+    residual=max(abs(a+b+c+d-ref) for a,b,c,d,ref in zip(*signals))
+    check(residual<10**(-90/20),"remix residual over -90 dBFS")
+    for mode in ("mix","project","score"):
+        reject("remix_"+mode,src,"--remix","--only",mode)
+    reject("remix_stems",src,"--remix","--stems","all")
+    check(digest(src)==original and not list(root.rglob("Bandroom-Remixing-*")),"remix cleanup")
+    result["remix"]={"frames":frames,"residual":residual,"dry_tracks":len(manifest["dry"])}
+
+def reject_read(name, src, *args):
+    # --out would itself reject context, plan and summary requests, masking scope errors.
+    proc=cli(src,*args)
+    check(proc.returncode>0 and not proc.stdout.strip(),name)
+    result["rejected"][name]=proc.returncode
+
+def proposal_flow(src):
+    original=digest(src)
+    score=json.loads(src.read_text())
+    parts=score["parts"]
+    erhu,zheng=[next(i for i,p in enumerate(parts) if p["instrument"]==inst) for inst in (8,7)]
+    selection=("--scope",48,4,f"{erhu},{zheng}")
+    context=run(src,*selection,"--context")
+    check(set(context)=={"v","base","firstBar","bars","tracks","start","end"} and
+          (context["v"],context["base"],context["firstBar"],context["start"],context["end"])==
+          (1,original,48,192,208) and len(context["bars"])==4 and
+          all(set(b)=={"n","d","bpm","endBPM"} for b in context["bars"]),"context envelope")
+    selected={parts[i]["id"]:parts[i] for i in (erhu,zheng)}
+    check({t["trackId"] for t in context["tracks"]}==set(selected),"context selected tracks")
+    for track in context["tracks"]:
+        p=selected[track["trackId"]]
+        notes=[n for n in p["notes"] if n["start"]>=192 and n["start"]+n["duration"]<=208]
+        check(set(track)=={"trackId","instrument","range","notes"} and
+              track["instrument"]==p["instrument"] and track["notes"]==notes and notes,
+              "context redaction and complete notes")
+    methods=("space","reply","soften","swell")
+    plans={m:run(src,*selection,"--plan",m) for m in methods}
+    targets={"space":{parts[zheng]["id"]},"reply":{parts[erhu]["id"]}}
+    for m,idea in plans.items():
+        check(idea["v"]==1 and idea["base"]==original and
+              {e["trackId"] for e in idea["edits"]}==targets.get(m,set(selected)),m+" plan scope")
+    merged=dict(plans["space"],edits=plans["space"]["edits"]+plans["reply"]["edits"])
+    patch=save("combined.json",merged)
+    args=(*selection,"--proposal",patch)
+    preview=run(src,*args)
+    proposal_id=preview["proposalId"]
+    check(len(proposal_id)==64 and preview==run(src,*args),"stable proposal ID and changes")
+    expected=copy.deepcopy(score)
+    changes=[]
+    for edit in merged["edits"]:
+        p=next(p for p in expected["parts"] if p["id"]==edit["trackId"])
+        i=next(i for i,n in enumerate(p["notes"]) if n["id"]==edit["id"])
+        change=dict(trackId=p["id"],before=p["notes"][i])
+        if edit["op"]=="erase":
+            del p["notes"][i]
+        else:
+            p["notes"][i]=change["after"]=edit["note"]
+        changes.append(change)
+    check(preview==dict(proposalId=proposal_id,changes=changes),"proposal diff matches edits")
+    dry=root/"proposal-listen"
+    report=run(src,*args,"--only","mix","--out",dry)
+    check([p.name for p in dry.iterdir()]==["mix.wav"] and "tracks" not in report,
+          "proposal preview contains only audio")
+    audio(dry/"mix.wav",report)
+    accept=("--accept-proposal",proposal_id,"--only","project")
+    approved=root/"approved"
+    run(src,*args,*accept,"--expect",original,"--out",approved)
+    check(json.loads((approved/"project.json").read_text())==expected,"only reviewed notes changed")
+    run(approved/"project.json","--only","mix","--out","approved-listen")
+    check(digest(dry/"mix.wav")==digest(root/"approved-listen/mix.wav"),"approved audio differs")
+    reject("proposal_unapproved",src,*args,"--only","project")
+    reject("proposal_wrong_id",src,*args,"--only","project","--accept-proposal","0"*64)
+    reject("proposal_remix",src,*args,"--only","audio","--remix")
+    reject("proposal_stems",src,*args,"--only","audio","--stems","all")
+    reject("proposal_script",src,*args,*accept,"--js",save("noop.js",b"0"))
+    stale=save("new-version.json",src.read_bytes()+b" ")
+    reject("proposal_stale",stale,*args,*accept)
+    alternate=save("alternate.json",plans["soften"])
+    reject("proposal_replaced",src,*selection,"--proposal",alternate,*accept)
+    reject_read("scope_missing",src,"--context")
+    reject_read("scope_template","jade",*selection,"--context")
+    reject_read("scope_range",src,"--scope",48,6,erhu,"--context")
+    reject_read("scope_track",src,"--scope",48,4,len(parts),"--context")
+    reject_read("scope_narrowed",src,"--scope",48,4,erhu,"--proposal",patch)
+    reject_read("scope_modes",src,*selection,"--context","--plan","space")
+    reject_read("plan_unknown",src,*selection,"--plan","unknown")
+    edit=plans["soften"]["edits"][0]
+    out_of_range=next(n for n in parts[erhu]["notes"] if n["start"]<192)
+    bad={
+        "field":dict(edit,script="0"),
+        "note_field":dict(edit,note=dict(edit["note"],path="hidden")),
+        "target":dict(edit,trackId=next(p["id"] for p in parts if p["id"] not in selected)),
+        "crossing":dict(edit,note=dict(edit["note"],start=207.9,duration=1)),
+        "erase_outside":dict(op="erase",trackId=parts[erhu]["id"],id=out_of_range["id"]),
+        "identity":dict(edit,id=str(uuid.uuid4())),
+        "operation":dict(op="mix",trackId=edit["trackId"],value=0),
+    }
+    for label,item in bad.items():
+        invalid=dict(merged,edits=[merged["edits"][0],item])
+        reject_read("proposal_"+label,src,*selection,"--proposal",save("invalid.json",invalid))
+    for label,invalid in (("duplicate",dict(merged,edits=[edit,edit])),
+                          ("version",dict(merged,v=99)),("extra",dict(merged,permission="all"))):
+        reject_read("proposal_"+label,src,*selection,"--proposal",save("invalid.json",invalid))
+    check(digest(src)==original and json.loads(patch.read_text())==merged,"proposal inputs changed")
+    result["proposals"]={"tracks":[erhu,zheng],"edits":{m:len(p["edits"]) for m,p in plans.items()},
+                         "merged":len(changes),"source_unchanged":digest(src)==original}
+
 def suite():
     run("blank","--only","project","--out","base")
     base=json.loads((root/"base/project.json").read_text())
     listening_export(base)
+    remix_export(base)
     project=fixture(base,96,90)
     source=save("full.json",project)
     check(len(run(source)["tracks"])==96,"96 tracks")
@@ -193,6 +335,8 @@ def suite():
     check(all((large/f"stem-{k:02d}.wav").exists() for k in (0,95)),"stems")
     for name in ["demo","rock","canon","jade","stars"]:
         out=batch(name,"song_"+name)
+        if name=="jade":
+            proposal_flow(out/"project.json")
         if name=="demo":
             frozen=out/"project.json"
             first=batch(frozen,"repeat_1")

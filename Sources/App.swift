@@ -20,7 +20,7 @@ struct BandroomApp: App {
   var body: some Scene {
     #if os(macOS)
       Window("Bandroom", id: "studio") { Root3(s: studio).frame(minWidth: 410, minHeight: 395) }
-        .defaultSize(width: 1220, height: 915)
+        .defaultSize(width: 1380, height: 900)
     #else
       WindowGroup { Root3(s: studio) }
     #endif

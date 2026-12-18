@@ -140,6 +140,10 @@ import SwiftUI
       "band.rig(8).pedal('amp',[0.2,0.7,0.6]).pedal('chorus',[0.1,0.3,0.2]).routing([['in',0],['in',1],[1,'out'],[0,'out']]).scene(2,3,'Parallel')",
       on: scripted, abc: false)
     precondition(graph.scenes.first?.step == 19 && graph.rig.valid)
+    let blend = try ScoreScript.run(
+      "band.routing([['in','out',-7.5,true]]).scene(1,0,'Quiet')", on: scripted, abc: false)
+    let wire = Cable(from: "in", to: "out", gainDB: -7.5, mute: true)
+    precondition(blend.rig.links == [wire] && blend.scenes.first?.rig.links == [wire])
     precondition((try? ScoreScript.run("while (true) {}", on: scripted, abc: false)) == nil)
     print("Script, timeout and graph tests passed")
     let jade = try Song.jade()

@@ -1,6 +1,91 @@
 import Foundation
 
 @main struct ExchangeCheck {
+  static func phrases() throws {
+    var source = Opus()
+    source.bars = [
+      Bar3(n: 7, d: 8), Bar3(n: 3), Bar3(n: 3), Bar3(n: 3), Bar3(n: 7, d: 8),
+    ]
+    source.parts.append(Part3(name: "Strings", instrument: 9))
+    source.parts[0].notes = [
+      Tone3(pitch: 62, start: 3, duration: 1),
+      Tone3(pitch: 61, start: 3.66, duration: 0.2, velocity: 71, style: "bend", bend: 1, lag: 0.1),
+      Tone3(pitch: 62, start: 6, duration: 1),
+      Tone3(pitch: 64, start: 6.5, duration: 1),
+    ]
+    source.parts[1].notes = [Tone3(pitch: 72, start: 4.10, duration: 1.1)]
+    source.parts[0].point("expression", Knot3(beat: 4.5, value: 0.5))
+    source.parts[0].clips = [Clip3(name: "Cue", audio: Data([1]), start: 8, duration: 2)]
+    var score = source
+    let changed = try score.editBars(tracks: [0, 1], firstBar: 1, count: 1, edit: .quantize(grid: 3))
+    var expected = source
+    expected.parts[0].notes[1].start = 3.5
+    expected.parts[1].notes[0].start = 3.5 + 2.0 / 3
+    precondition(changed == 2 && score == expected)
+    let added = try score.editBars(tracks: [0, 1], firstBar: 1, count: 1,
+      edit: .repeatBars(destination: 2, copies: 2))
+    precondition(added == 4 && Set(score.parts.flatMap { $0.notes.map(\.id) }).count == 9)
+    for i in [0, 1] {
+      let original = expected.parts[i].notes[i == 0 ? 1 : 0]
+      for (j, note) in score.parts[i].notes.suffix(2).enumerated() {
+        var copy = original
+        copy.id = note.id
+        copy.start += Double(j + 1) * 3
+        expected.parts[i].notes.append(copy)
+      }
+    }
+    precondition(score == expected)
+    _ = try score.checked()
+    func reject(_ input: Opus, _ edit: PhraseEdit3) {
+      var draft = input
+      let result = try? draft.editBars(tracks: [0, 1], firstBar: 1, count: 1, edit: edit)
+      precondition(result == nil && draft == input)
+    }
+    reject(source, .repeatBars(destination: 1, copies: 1))
+    reject(source, .repeatBars(destination: 4, copies: 1))
+    reject(source, .repeatBars(destination: 2, copies: Int.max))
+    reject(source, .quantize(grid: 0))
+    var collision = source
+    collision.parts[1].notes.append(Tone3(pitch: 72, start: 4.04, duration: 0.04))
+    reject(collision, .quantize(grid: 4))
+    var occupied = source
+    occupied.parts[1].notes.append(Tone3(pitch: 72, start: 10, duration: 1))
+    reject(occupied, .repeatBars(destination: 2, copies: 2))
+    var edge = source
+    edge.parts[1].notes.append(Tone3(pitch: 70, start: 6.49, duration: 0.01))
+    reject(edge, .quantize(grid: 4))
+    print("OK · bar edits · mixed meters, boundaries, collisions and atomic repeats")
+  }
+  static func keys() throws {
+    var score = Opus()
+    score.bars = [Bar3(), Bar3(), Bar3(n: 7, d: 8), Bar3(n: 7, d: 8)]
+    score.parts[0].notes = [Tone3(pitch: 61, start: 2, duration: 9)]
+    let old = try JSONEncoder().encode(score)
+    precondition(!String(decoding: old, as: UTF8.self).contains("keySignature"))
+    let legacy = try Opus.read(old)
+    precondition(legacy == score)
+    score.bars[0].keySignature = KeySignature3(fifths: 2, mode: "major")
+    score.bars[1].keySignature = KeySignature3(fifths: -5, mode: "minor")
+    score.bars[3].keySignature = KeySignature3(fifths: 0, mode: "major")
+    let midi = try Exchange3.midi(score)
+    let xml = try Exchange3.xml(score)
+    precondition(midi.range(of: Data([255, 89, 2, 251, 1])) != nil)
+    precondition(String(decoding: xml, as: UTF8.self).contains("<fifths>-5</fifths><mode>minor</mode>"))
+    for copy in try [Exchange3.readMIDI(midi), Exchange3.readXML(xml)] {
+      precondition(copy.bars.map(\.keySignature) == score.bars.map(\.keySignature))
+      precondition(copy.noteCount == 1 && copy.parts[0].notes[0].pitch == 61)
+    }
+    var invalid = midi
+    let field = invalid.range(of: Data([255, 89, 2, 251, 1]))!.lowerBound
+    invalid[field + 3] = 8
+    precondition((try? Exchange3.readMIDI(invalid)) == nil)
+    let bad = String(decoding: xml, as: UTF8.self)
+      .replacingOccurrences(of: "<fifths>-5", with: "<fifths>-8")
+    precondition((try? Exchange3.readXML(Data(bad.utf8))) == nil)
+    score.bars[1].keySignature?.mode = "bad"
+    precondition((try? score.checked()) == nil)
+    print("OK · optional key signatures · old projects, MIDI FF 59, MusicXML and concert pitch")
+  }
   static func tempoRamp() throws {
     var source = Opus()
     source.bars = [
@@ -51,6 +136,8 @@ import Foundation
     print("OK · continuous tempo ramps · mixed meters, range checks and exchange")
   }
   static func main() throws {
+    try phrases()
+    try keys()
     try tempoRamp()
     var score = Opus()
     score.title = "清波 · <&'>"
