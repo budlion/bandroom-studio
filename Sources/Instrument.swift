@@ -30,6 +30,7 @@ private struct PerformanceMIDI: View {
   @Environment(\.scenePhase) private var phase
   @StateObject private var input = Keyboard3()
   @State private var showing = false
+  var compact = false
   @State private var source: UInt32 = 0
   @State private var channel = 0
   @State private var outputs = [AudioPort3]()
@@ -44,7 +45,7 @@ private struct PerformanceMIDI: View {
     #endif
   }
   var body: some View {
-    pad("MIDI", s.midiPedals.isEmpty ? "cable.connector" : "pianokeys", input.connected, 28) {
+    pad(compact ? "" : "MIDI", s.midiPedals.isEmpty ? "cable.connector" : "pianokeys", input.connected, 28) {
       refresh()
       showing = true
     }
@@ -149,10 +150,12 @@ struct Instrument: View {
   static let keyHintsPreference = "bandroom.piano.keyHints"
   @AppStorage(Instrument.keyHintsPreference) private var showKeyHints = false
   @AppStorage("bandroom.piano.doubleLarge") private var doubleLarge = true
+  @State private var options = false
   @AppStorage("bandroom.piano.singleLarge") private var singleLarge = false
   @ObservedObject var s: Studio
   @Environment(\.studioSkin) private var skin
   @Binding var computerOctave: Int
+  var focusedKeys = false
   var t: Int { s.track }
   var classical: Bool { s.song.genre == .classical }
   var electric: Bool { t == 1 && (s.song.rig.source == .electric || s.song.rig.source == .muted) }
@@ -174,10 +177,7 @@ struct Instrument: View {
       let w = g.size.width - (wide ? 198 : 0)
       let split = s.practice == nil && t == 0 && (s.split ?? (w < 750))
       VStack(alignment: .leading, spacing: 6) {
-        if s.practice == nil && t == 0 && g.size.width < 760 {
-          pianoSize(split).strip()
-        }
-        toolbar(split, showSize: g.size.width >= 760).strip()
+        toolbar(split, width: w).strip()
         HStack(spacing: 8) {
           GeometryReader { box in
             let h = box.size.height
@@ -196,7 +196,7 @@ struct Instrument: View {
             .clipShape(RoundedRectangle(cornerRadius: skin.isCandy ? 14 : 8))
           if wide { Dials(s: s).frame(width: 190) }
         }
-        if g.size.height > 243 && t != 4 && s.practice == nil {
+        if !focusedKeys && g.size.height > 243 && t != 4 && s.practice == nil {
           Text(t == 3 ? s.l("鼓组 · A S D F G H J K Q W E", "Kit · A S D F G H J K Q W E") : keyHint)
             .font(.caption2).foregroundStyle(.secondary).lineLimit(1).fixedSize().strip()
         }
@@ -244,15 +244,16 @@ struct Instrument: View {
     s.oct = clip(s.oct + direction, 0, 5)
     computerOctave = PerformanceKeys(track: 0).suggested(s.oct)
   }
-  private func pianoSize(_ split: Bool) -> some View {
+  private func pianoSize(_ split: Bool, icons: Bool = false) -> some View {
     let large = split ? doubleLarge : singleLarge
     let range = notes(split)
     return HStack(spacing: 5) {
-      pad(split ? s.l("单排", "Single") : s.l("双排", "Double"), "rectangle.split.1x2", false, 28) {
+      pad(icons ? "" : split ? s.l("单排", "Single") : s.l("双排", "Double"), "rectangle.split.1x2", icons && split, 28) {
         s.releaseAll()
         s.split = !split
       }.contextMenu { Button(s.l("自动", "Auto")) { s.releaseAll(); s.split = nil } }
-      pad(large ? s.l("缩小", "Smaller") : s.l("放大", "Larger"),
+        .accessibilityLabel(split ? s.l("切换到单排", "Switch to single row") : s.l("切换到双排", "Switch to double row"))
+      pad(icons ? "" : large ? s.l("缩小", "Smaller") : s.l("放大", "Larger"),
           large ? "minus.magnifyingglass" : "plus.magnifyingglass", false, 28) {
         s.releaseAll()
         if split { doubleLarge.toggle() } else { singleLarge.toggle() }
@@ -270,16 +271,60 @@ struct Instrument: View {
         .accessibilityLabel(s.l("升高八度", "Higher octave"))
     }
   }
-  func toolbar(_ split: Bool, showSize: Bool) -> some View {
-    HStack(spacing: 7) {
-      if t != 4 { PerformanceMIDI(s: s) }
+  private var pianoOptions: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        pianoSelector
+        Spacer()
+        Button(s.l("完成", "Done")) { options = false }
+      }
+      HStack {
+        pad(s.l("练一句", "Practice"), "ear", false, 32) {
+          options = false
+          s.openPractice()
+        }.disabled(s.rec || s.running)
+        pad(s.l("电脑键位", "Key hints"), "keyboard", showKeyHints, 32) {
+          showKeyHints.toggle()
+        }.accessibilityValue(showKeyHints ? s.l("开", "On") : s.l("关", "Off"))
+      }
+      HStack {
+        pad(s.l("延音", "Hold"), "", s.sustain, 30) { s.sustain.toggle() }
+        Spacer()
+        keyControls
+      }
+      HStack {
+        Text(s.l("力度", "Velocity"))
+        Slider(value: Binding(get: { Double(s.velocity) }, set: { s.velocity = Int($0) }), in: 1...127, step: 1)
+          .accessibilityLabel(s.l("力度", "Velocity"))
+        Text("\(s.velocity)").monospacedDigit()
+      }
+      pad(s.l("音色", "Tone"), "slider.horizontal.3", false, 30) {
+        options = false
+        s.sheet = "tone"
+      }
+    }.frame(width: 248).padding().presentationCompactAdaptation(.popover)
+  }
+  func toolbar(_ split: Bool, width: CGFloat) -> some View {
+    let compact = t == 0 && s.practice == nil && width < 1060
+    return HStack(spacing: compact ? 4 : 7) {
+      if t != 4 { PerformanceMIDI(s: s, compact: compact && width < 330) }
       if t == 1 {
         pad(s.l("效果器", "Pedals"), "switch.2", s.showBoard, 27) { s.showBoard.toggle() }
       }
-      if t == 0 {
+      if compact {
+        pianoSize(split, icons: width < 485)
+        if width >= 600 { pianoSelector }
+        if width >= 735 {
+          pad(s.l("练一句", "Practice"), "ear", false, 28) { s.openPractice() }
+            .disabled(s.rec || s.running)
+        }
+        pad(width < 410 ? "" : s.l("更多", "More"), "ellipsis.circle", options, 28) { options = true }
+          .accessibilityLabel(s.l("音色、键位与练习", "Piano sound, key hints and practice"))
+          .popover(isPresented: $options) { pianoOptions }
+      } else if t == 0 {
         if s.practice == nil {
           pianoSelector
-          if showSize { pianoSize(split) }
+          pianoSize(split)
           pad(s.l("练一句", "Practice"), "ear", false, 28) { s.openPractice() }
             .disabled(s.rec || s.running)
         }
@@ -307,7 +352,7 @@ struct Instrument: View {
       }
       if let lesson = s.practice {
         Text(pitch(lesson.register * 12) + " – " + pitch(lesson.register * 12 + 24)).font(.caption)
-      } else {
+      } else if !compact {
         instrumentOptions
       }
     }
@@ -360,7 +405,8 @@ struct Instrument: View {
     let notes = notes(split)
     let mapping = PerformanceKeys(track: t).pianoHints(octave: computerOctave)
     let hints = (s.practice?.showKeys ?? showKeyHints) ? mapping : [:]
-    let top = t == 0 && split ? (h < 230 ? 0 : min(82, h * 0.15)) : h * (t == 0 ? 0.24 : pluck ? 0.46 : 0.41)
+    let top: CGFloat = focusedKeys ? 0 :
+      t == 0 && split ? (h < 230 ? 0 : min(82, h * 0.15)) : h * (t == 0 ? 0.24 : pluck ? 0.46 : 0.41)
     let height = h - top
     let count = max(1, pluck ? notes.count : notes.filter { !black($0) }.count / (split ? 2 : 1))
     let width = max(w, CGFloat(count) * (s.practice != nil ? 20 : t == 0 ? 23 : s.magnify ? 51 : pluck ? 15 : 23))

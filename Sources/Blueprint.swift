@@ -6,6 +6,21 @@ struct BlueprintViewport3 {
   var zoom: CGFloat = 1
   var pan = CGPoint.zero
   static let maximum: CGFloat = 3
+  // Below this scale the pedal switches are too small and neighboring jack targets
+  // can overlap. Tapping a pedal in the overview opens it at an editing scale.
+  var overview: Bool { zoom < 0.9 }
+  static let jackSize: CGFloat = 44
+
+  func resized(from old: CGSize, to new: CGSize) -> Self {
+    Self(zoom: zoom, pan: CGPoint(x: pan.x + (new.width - old.width) / 2,
+                                 y: pan.y + (new.height - old.height) / 2))
+  }
+
+  static func focused(on point: CGPoint, in size: CGSize, scale: CGFloat = 1.5) -> Self {
+    let z = min(maximum, max(1, scale))
+    return Self(zoom: z, pan: CGPoint(x: size.width / 2 - point.x * z,
+                                    y: size.height / 2 - point.y * z))
+  }
 
   func screen(_ point: CGPoint) -> CGPoint {
     CGPoint(x: point.x * zoom + pan.x, y: point.y * zoom + pan.y)
@@ -102,6 +117,7 @@ struct Blueprint: View {
   @State private var adjustingCable = false
   @State private var notice = ""
   @State private var viewport = CGSize.zero
+  @State private var manualView = false
   @State private var redo = [GuitarRig]()
   @State private var history = [GuitarRig]()
   private var zoom: CGFloat { camera.zoom }
@@ -167,10 +183,48 @@ struct Blueprint: View {
   private func fit(_ size: CGSize, animated: Bool = false) {
     guard size.width > 0, size.height > 0 else { return }
     let points = BlueprintViewport3.layout(rig, in: size)
+    manualView = false
     positions = points
     moveCamera(to: .fit(points.map { BlueprintViewport3.box($0.key, at: $0.value) }, in: size), animated: animated)
   }
+  private func resize(_ size: CGSize) {
+    guard size.width > 0, size.height > 0 else { return }
+    let old = viewport
+    viewport = size
+    if manualView && old.width > 0 && old.height > 0 {
+      moveCamera(to: (destination ?? camera).resized(from: old, to: size), animated: false)
+    } else {
+      fit(size)
+    }
+  }
+  private func refreshLayout() {
+    guard manualView else { fit(viewport); return }
+    // Keep the nearest surviving pedal at its current screen point after a reflow.
+    let center = camera.world(CGPoint(x: viewport.width / 2, y: viewport.height / 2))
+    let next = BlueprintViewport3.layout(rig, in: viewport)
+    let common = positions.filter { next[$0.key] != nil }
+    let nearest = common.min {
+      hypot($0.value.x - center.x, $0.value.y - center.y)
+        < hypot($1.value.x - center.x, $1.value.y - center.y)
+    }
+    if let (id, old) = nearest, let value = next[id] {
+      let scale = camera.zoom
+      interrupt()
+      camera.pan.x += (old.x - value.x) * scale
+      camera.pan.y += (old.y - value.y) * scale
+    }
+    positions = next
+  }
+  private func focus(_ id: String) {
+    // A connection can span nodes that do not fit in one editing viewport.
+    // Preserve the first port while the user zooms to the other one.
+    edge = nil
+    notice = ""
+    manualView = true
+    moveCamera(to: .focused(on: world(id), in: viewport), animated: true)
+  }
   private func magnify(_ value: CGFloat) {
+    manualView = true
     let target = camera.zoomed(to: value, around: CGPoint(x: viewport.width / 2, y: viewport.height / 2))
     moveCamera(to: target, animated: true)
   }
@@ -207,15 +261,19 @@ struct Blueprint: View {
       GeometryReader { g in
         ZStack(alignment: .topLeading) {
           background
-          ForEach(rig.pedals) { p in
-            pedal(p).scaleEffect(zoom).position(screen(p.id.uuidString))
-              .zIndex(moving == p.id.uuidString ? 3 : 1)
-          }
-          terminal(true)
-          terminal(false)
-          ForEach(ids, id: \.self) { id in
-            if id != "in" { jack(Jack(id: id, send: false)) }
-            if id != "out" { jack(Jack(id: id, send: true)) }
+          if camera.overview {
+            ForEach(ids, id: \.self) { id in overviewNode(id) }
+          } else {
+            ForEach(rig.pedals) { p in
+              pedal(p).scaleEffect(zoom).position(screen(p.id.uuidString))
+                .zIndex(moving == p.id.uuidString ? 3 : 1)
+            }
+            terminal(true)
+            terminal(false)
+            ForEach(ids, id: \.self) { id in
+              if id != "in" { jack(Jack(id: id, send: false)) }
+              if id != "out" { jack(Jack(id: id, send: true)) }
+            }
           }
         }.frame(width: g.size.width, height: g.size.height)
           .coordinateSpace(name: space)
@@ -225,15 +283,13 @@ struct Blueprint: View {
             RoundedRectangle(cornerRadius: 9).stroke(skin.grid.opacity(0.18)).allowsHitTesting(
               false)
           )
-          .onChange(of: g.size, initial: true) { _, sz in
-            viewport = sz
-            fit(sz)
-          }
-          .onChange(of: ids) { _, _ in fit(g.size) }
+          .onChange(of: g.size, initial: true) { _, sz in resize(sz) }
+          .onChange(of: ids) { _, _ in refreshLayout() }
           .simultaneousGesture(
             MagnifyGesture().onChanged { value in
               guard moving == nil, lineEnd == nil else { return }
               interrupt()
+              manualView = true
               let start = zoomStart ?? camera
               zoomStart = start
               panStart = nil
@@ -252,6 +308,32 @@ struct Blueprint: View {
     .onChange(of: reduced) { _, value in
       if value, let destination { moveCamera(to: destination, animated: false) }
     }
+  }
+
+  private func overviewNode(_ id: String) -> some View {
+    let box = BlueprintViewport3.box(id, at: .zero)
+    let index = ids.firstIndex(of: id) ?? 0
+    let item = rig.pedals.first { $0.id.uuidString == id }
+    let tint = item == nil ? skin.accent : skin.track(max(0, index - 1))
+    let label = title(id)
+    return Button {
+      focus(id)
+    } label: {
+      VStack(spacing: 3) {
+        if item != nil && box.height * zoom > 51 {
+          Text(String(format: "%02d", index)).font(.caption2.monospacedDigit())
+        }
+        Text(label).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.65)
+        if item?.on == false && box.height * zoom > 73 {
+          Text(l("旁通", "Bypassed")).font(.caption2)
+        }
+      }.foregroundStyle(tint).padding(.horizontal, 2)
+        .frame(width: max(1, box.width * zoom), height: max(1, box.height * zoom))
+        .background(skin.panel, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(tint, lineWidth: 1.4))
+        .contentShape(Rectangle())
+    }.buttonStyle(StudioPress3()).position(screen(id)).zIndex(1)
+      .accessibilityLabel(l("放大编辑", "Zoom to edit") + " " + label)
   }
 
   private func controls(compact: Bool) -> some View {
@@ -320,6 +402,9 @@ struct Blueprint: View {
         ).foregroundStyle(mint)
       } else if !notice.isEmpty {
         Text(notice).foregroundStyle(skin.accent)
+      } else if camera.overview {
+        Text(l("全图 · 点按节点放大编辑", "Overview · Tap a node to zoom in and edit"))
+          .foregroundStyle(skin.accent)
       } else if !connected {
         Text(l("信号尚未接通，请连接输入与输出。", "No signal path. Connect the input to the output."))
           .foregroundStyle(skin.accent)
@@ -411,8 +496,13 @@ struct Blueprint: View {
     if forward { history.append(rig) } else { redo.append(rig) }
     clear()
     s.snapshot()
+    if manualView && rig.positions != next.positions && rig.pedals.map(\.id) == next.pedals.map(\.id) {
+      // Undoing the first drag restores an empty saved map. Refresh the fallback
+      // positions too, otherwise the node remains at the last dragged location.
+      positions = BlueprintViewport3.layout(next, in: viewport)
+    }
     s.song.rig = next
-    refit()
+    if !manualView { refit() }
   }
   private func refit() { DispatchQueue.main.async { fit(viewport) } }
   private func add(_ kind: EffectKind) {
@@ -524,6 +614,7 @@ struct Blueprint: View {
           guard zoomStart == nil else { return }
           interrupt()
           if panStart == nil { panStart = pan }
+          if hypot(v.translation.width, v.translation.height) >= 4 { manualView = true }
           let start = panStart ?? pan
           camera.pan = CGPoint(x: start.x + v.translation.width, y: start.y + v.translation.height)
         }.onEnded { v in
@@ -546,7 +637,8 @@ struct Blueprint: View {
       .overlay(Circle().stroke(color, lineWidth: 2))
       .frame(width: 13, height: 13).padding(4).background(backing, in: Circle())
       .shadow(color: color.opacity(0.4), radius: 4)
-      .frame(width: 36, height: 36).contentShape(Rectangle())
+      .frame(width: BlueprintViewport3.jackSize, height: BlueprintViewport3.jackSize)
+      .contentShape(Circle())
       .gesture(
         DragGesture(minimumDistance: 0, coordinateSpace: .named(space))
           .onChanged { v in
@@ -575,6 +667,12 @@ struct Blueprint: View {
             }
           }
       )
+      .accessibilityLabel(title(pin.id) + " " + (pin.send ? l("输出", "Output") : l("输入", "Input")))
+      .accessibilityAddTraits(.isButton)
+      .accessibilityAction {
+        if let old = picked, old.send != pin.send { join(old, pin) }
+        else { picked = picked == pin ? nil : pin }
+      }
       .position(port(pin)).zIndex(8)
   }
   private func join(_ a: Jack, _ b: Jack) {
@@ -594,6 +692,7 @@ struct Blueprint: View {
         shift = v.translation
       }
       .onEnded { v in
+        manualView = true
         let start = camera.screen(world(id))
         let end = camera.world(
           CGPoint(x: start.x + v.translation.width, y: start.y + v.translation.height))
@@ -604,6 +703,7 @@ struct Blueprint: View {
           next.positions = positions.mapValues { NodePoint(x: $0.x, y: $0.y) }
         }
         next.positions[id] = NodePoint(x: end.x, y: end.y)
+        positions[id] = end
         moving = nil
         shift = .zero
         commit(next)
@@ -648,6 +748,8 @@ struct Blueprint: View {
               skin.isLight ? Color.white : .black.opacity(skin == .classic ? 0.4 : 0.75),
               in: Circle())
         }
+        .accessibilityLabel(p.kind.title(s.enMode) + " " + l("电源", "Power"))
+        .accessibilityValue(p.on ? l("开", "On") : l("关", "Off"))
         HStack(spacing: 4) {
           Text(String(format: "%02d", index + 1)).font(.caption2.monospacedDigit()).opacity(0.7)
           Text(p.kind.title(s.enMode)).font(.system(size: 14, weight: .bold)).lineLimit(1)
@@ -660,7 +762,7 @@ struct Blueprint: View {
         } label: {
           Image(systemName: "xmark").font(.caption.bold()).frame(width: 26, height: 32)
             .contentShape(Rectangle())
-        }
+        }.accessibilityLabel(l("移除", "Remove") + " " + p.kind.title(s.enMode))
       }.padding(.horizontal, 7).foregroundStyle(
         skin == .classic ? Color.primary : (skin.isLight ? skin.onAccent : skin.base)
       )
@@ -732,6 +834,13 @@ private struct PatchDial: View {
       .onTapGesture(count: 2) {
         begin()
         set(pedal.kind.defaults[index])
+      }
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(pedal.kind.labels(english)[index])
+      .accessibilityValue(pedal.kind.display(index, x))
+      .accessibilityAdjustableAction { direction in
+        let next = clip(x + (direction == .increment ? 0.01 : -0.01), 0, 1)
+        if next != x { begin(); set(next) }
       }
   }
 }

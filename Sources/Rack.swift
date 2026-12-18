@@ -746,14 +746,29 @@ struct Rack: View {
       }
     }
   }
+  @AppStorage("bandroom.piano.focus") private var keysOnly = false
+  private var canFocusPiano: Bool {
+    s.full && s.track == 0 && s.mode == 0 && s.practice == nil && !s.running && !s.rec
+  }
   private func stage(_ rows: Int, _ available: CGFloat, _ compact: Bool) -> some View {
-    VStack(spacing: 7) {
+    let focusedKeys = compact && keysOnly && canFocusPiano
+    return VStack(spacing: 7) {
       if compact && s.practice == nil {
         HStack {
           backToStudio
           Spacer()
-          if s.full {
-            language
+          if canFocusPiano {
+            pad(focusedKeys ? s.l("控制", "Controls") : s.l("专注", "Focus"),
+              focusedKeys ? "slider.horizontal.3" : "viewfinder", focusedKeys, 32) {
+              s.releaseAll()
+              keysOnly.toggle()
+            }.accessibilityLabel(focusedKeys ? s.l("显示演奏控制", "Show controls") : s.l("专注弹奏", "Focus on keys"))
+          }
+          if focusedKeys {
+            pad("", "speaker.slash.fill", false, 32) { s.releaseAll() }
+              .accessibilityLabel(s.l("全部松开", "All notes off"))
+          } else if s.full {
+            if !canFocusPiano { language }
             SkinChooser(skin: $skin, english: s.enMode, compact: true)
             libraryButton
           }
@@ -762,10 +777,10 @@ struct Rack: View {
       if let lesson = s.practice {
         PracticePanel3(s: s, lesson: lesson)
           .simultaneousGesture(TapGesture().onEnded { focused = true })
-      } else {
+      } else if !focusedKeys {
         stageControls(rows, compact)
       }
-      if s.practice == nil && s.full && compact {
+      if s.practice == nil && s.full && compact && !focusedKeys {
         transport.strip()
       }
       if board {
@@ -773,7 +788,7 @@ struct Rack: View {
       }
       Group {
         if s.mode == 0 {
-          Instrument(s: s, computerOctave: computerOctave).simultaneousGesture(
+          Instrument(s: s, computerOctave: computerOctave, focusedKeys: focusedKeys).simultaneousGesture(
             TapGesture().onEnded { focused = true })
         } else if s.mode == 1 {
           Roll(s: s)
@@ -795,7 +810,7 @@ struct Rack: View {
       let smallHeight = narrow ? 39.0 : board ? 34.0 : 41.0
       let timeHeight = s.fold ? 0 : Double(rows) * smallHeight + (narrow ? 163 : 129)
       let chrome = (twoLines ? 111.0 : 64.0) + (w > 810 ? 68.0 : 108.0) + (short ? 41.0 : 0)
-      let fullHeight = narrow ? 132.0 : 82.0
+      let fullHeight = narrow ? (keysOnly && canFocusPiano ? 49.0 : 132.0) : 82.0
       let used: CGFloat = (s.full ? fullHeight : chrome + timeHeight + 88) + (board ? 189 : 0)
       let available = max(board ? 185 : (s.full ? 210 : 292), g.size.height - used - (narrow ? 42 : 0))
       ScrollView(.vertical, showsIndicators: false) {
