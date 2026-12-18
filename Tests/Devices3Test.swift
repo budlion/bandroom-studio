@@ -209,8 +209,56 @@ private final class SyntheticMIDI: MIDIInput3 {
     print("4/6/8-channel mono isolation, stereo pairs and input interruption passed")
   }
 
+  // Opt in explicitly. The source is an empty Stage mixer and a zero-filled
+  // Studio WAV. No hardware input, MIDI output or default-device changes.
+  static func silentOutput(_ uid: String) throws {
+    final class ResultBox: @unchecked Sendable {
+      var result: Result<String, Error>?
+    }
+    let box = ResultBox()
+    DispatchQueue.global().async {
+      let result = Result<String, Error> {
+        let engine = AVAudioEngine()
+        let mix = Mixer()
+        let start = ProcessInfo.processInfo.systemUptime
+        try AudioPort3.route(engine, to: uid)
+        try Audio.attachSource(engine, mix)
+        try engine.start()
+        defer { engine.stop() }
+        let until = Date().addingTimeInterval(3)
+        while mix.now < 256 && Date() < until { usleep(1000) }
+        guard engine.isRunning && mix.now >= 256 else { throw Failure.invalid }
+        let first = ProcessInfo.processInfo.systemUptime - start
+        let initial = mix.now
+        usleep(80000)
+        guard mix.now > initial else { throw Failure.invalid }
+        engine.stop()
+        var bytes = Bounce3.wavHeader(frames: 22050, rate: 44100, bits: 16)
+        bytes.append(Data(count: 22050 * 4))
+        let player = try AVAudioPlayer(data: bytes)
+        player.currentDevice = uid
+        guard player.currentDevice == uid, player.play() else { throw Failure.invalid }
+        defer { player.stop() }
+        let end = Date().addingTimeInterval(2)
+        while player.isPlaying && player.currentTime < 0.05 && Date() < end { usleep(1000) }
+        guard player.currentDevice == uid, player.currentTime >= 0.05 else { throw Failure.invalid }
+        return "PASS Stage empty mixer advanced, Studio silent playback advanced, first 256+ Stage frames in \(Int(first * 1000)) ms"
+      }
+      DispatchQueue.main.async { box.result = result }
+    }
+    let deadline = Date().addingTimeInterval(10)
+    while box.result == nil && Date() < deadline {
+      RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+    }
+    guard let result = box.result else {
+      fputs("Silent output check timed out.\n", stderr)
+      exit(1)
+    }
+    print(try result.get())
+  }
+
   static func checkDevices(_ arguments: [String]) throws {
-    for i in arguments.indices where ["--probe-midi", "--probe-output"].contains(arguments[i]) {
+    for i in arguments.indices where ["--probe-midi", "--probe-output", "--silent-output"].contains(arguments[i]) {
       guard arguments.indices.contains(i + 1) else { throw Failure.invalid }
       let name = arguments[i + 1]
       if arguments[i] == "--probe-midi" {
@@ -232,6 +280,10 @@ private final class SyntheticMIDI: MIDIInput3 {
       } else {
         let ports = AudioPort3.list(outputs: true).filter { $0.name == name }
         guard ports.count == 1 else { throw OpusError("Expected one audio output matching the name") }
+        if arguments[i] == "--silent-output" {
+          try silentOutput(ports[0].id)
+          continue
+        }
         // A stalled HAL can block outputNode itself. Never hang a test session.
         final class Probe: @unchecked Sendable {
           var result: Result<Void, Error>?
