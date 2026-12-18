@@ -30,6 +30,10 @@ extension IdeasCheck {
         d.change { $0.notes.append(Tone3(pitch: 60, start: 2, duration: 0.5)) }
       case .undo: d.history(false)
       case .mix: d.change { $0.volume = 0.55 }
+      case .pan:
+        d.change { $0.pan = -0.25 }
+        try check(!task.achieved(in: d), "panning left does not move guitar right")
+        d.change { $0.pan = 0.25 }
       case .tempo: d.update { $0.bars[0].bpm = 90; $0.bars[0].endBPM = 90 }
       case .automation: d.change { $0.curves["volume"] = [Knot3(beat: 1, value: 0.45)] }
       case .tone: d.change { $0.piano = .felt }
@@ -38,6 +42,9 @@ extension IdeasCheck {
         d.change { $0.rig.output = 0.3 }
         try check(!task.achieved(in: d), "changing master output is not a pedal adjustment")
         d.change { $0.rig.pedals[0].values[0] = 0.72 }
+      case .compare:
+        let request = RigRequest3(revision: d.revision, track: d.focus, cursor: 0, first: 0, a: 0, b: 2)
+        d.install(try request.projects(d.score)[1])
       case .strudel:
         let candidate = try Strudel3.read(Data(#"s("bd ~ sd ~")"#.utf8), cycles: 1, into: d.score)
         d.install(candidate)
@@ -66,7 +73,13 @@ extension IdeasCheck {
   }
 
   static func learningSnapshots() throws {
+    let original = StudioLanguage.shared.english
+    defer { StudioLanguage.shared.english = original }
+    StudioLanguage.shared.english = true
     try snapshot("Learn-Path", LearningPath3(device: ""), 820, 640)
+    StudioLanguage.shared.english = false
+    try snapshot("Learn-ZH", LearningPath3(device: "", related: .pan), 670, 620)
+    StudioLanguage.shared.english = true
     for lesson in [Lesson3.listen, .place, .mix, .tempo, .automation, .plugins] {
       let view = LessonExercise3(attempt: LessonAttempt3(lesson), device: "", completed: {},
         retry: {}, advance: {}, allDone: false)

@@ -7,6 +7,7 @@ struct LessonExercise3: View {
   @Environment(\.studioSkin) private var skin
   @Environment(\.scenePhase) private var phase
   @StateObject private var d: Desk3
+  @StateObject private var before: Desk3
   @StateObject private var session = IdeaSession3()
   @State private var hint = false
   @State private var passed = false
@@ -25,6 +26,7 @@ struct LessonExercise3: View {
     self.retry = retry
     self.advance = advance
     self.allDone = allDone
+    _before = StateObject(wrappedValue: attempt.desk(device: device))
     _d = StateObject(wrappedValue: attempt.desk(device: device))
   }
 
@@ -46,7 +48,13 @@ struct LessonExercise3: View {
               .foregroundStyle(skin.accent).fixedSize(horizontal: false, vertical: true)
           }
           actions
-          if !d.error.isEmpty { Text(displayStatus(d.error)).foregroundStyle(skin.accent) }
+          if !d.error.isEmpty || !before.error.isEmpty {
+            Text(displayStatus(d.error.isEmpty ? before.error : d.error)).foregroundStyle(skin.accent)
+          }
+          if !passed && !d.undo.isEmpty && lesson != .undo && !hint {
+            Text(tr("再试一次，或点下方提示。", "Try once more or open the hint below."))
+              .foregroundStyle(skin.accent).font(.callout)
+          }
           exercise
           if !passed {
             Text(lesson.why).font(.callout).fixedSize(horizontal: false, vertical: true)
@@ -55,8 +63,15 @@ struct LessonExercise3: View {
       }
       Divider()
       if passed {
-        Label(lesson.why, systemImage: "checkmark.circle.fill").font(.callout)
-          .fixedSize(horizontal: false, vertical: true)
+        ViewThatFits(in: .vertical) {
+          VStack(alignment: .leading, spacing: 4) {
+            Label(lesson.why, systemImage: "checkmark.circle.fill").font(.callout)
+              .fixedSize(horizontal: false, vertical: true)
+            Text(tr("回到制作台 · ", "In Studio · ") + lesson.studioPath)
+              .font(.callout.bold()).foregroundStyle(skin.accent)
+          }
+          Text(lesson.studioPath).font(.caption.bold()).foregroundStyle(skin.accent)
+        }
       }
       HStack {
         Button(tr("重来", "Restart"), systemImage: "arrow.counterclockwise", action: retry)
@@ -71,14 +86,15 @@ struct LessonExercise3: View {
         }
       }.frame(minHeight: 42)
     }
-    .onChange(of: d.revision) { _, _ in assess() }
+    .onChange(of: d.revision) { _, _ in before.stop(); assess() }
     .onChange(of: d.focus) { _, _ in assess() }
     .onChange(of: d.at) { _, _ in if lesson == .listen { assess() } }
-    .onChange(of: phase) { _, value in if value == .background { d.stop(); session.stop() } }
-    .onDisappear { d.stop(); session.reset() }
+    .onChange(of: phase) { _, value in if value == .background { d.stop(); before.stop(); session.stop() } }
+    .onDisappear { d.stop(); before.stop(); session.reset() }
     .sheet(isPresented: $panel) {
       Group {
         switch lesson {
+        case .compare: RigCompare3(d: d)
         case .pedals:
           RigSheet3(part: d.part, apply: d.apply) { panel = false }
         case .strudel:
@@ -103,13 +119,30 @@ struct LessonExercise3: View {
 
   private var actions: some View {
     let active = d.playing || d.progress != nil
-    return HStack(spacing: 10) {
+    let original = before.playing || before.progress != nil
+    return HStack(spacing: 8) {
       pad(active ? tr("停止", "Stop") : tr("播放", "Play"), active ? "stop.fill" : "play.fill", true, 40) {
         session.stop()
+        before.stop()
         if active { d.stop() } else { d.seek(0); d.bounce("play") }
       }.accessibilityIdentifier("learn.play")
-      if let progress = d.progress { ProgressView(value: progress).frame(maxWidth: 110) }
-      else { Text(String(format: "%02d · %d", d.bar + 1, Int(d.at) % 4 + 1)).monospacedDigit() }
+      if d.score != before.score {
+        pad(original ? tr("停止原版", "Stop original") : tr("听原版", "Original"),
+          original ? "stop.fill" : "ear", false, 40) {
+          d.stop()
+          session.stop()
+          if original { before.stop() } else { before.seek(0); before.bounce("play") }
+        }.accessibilityIdentifier("learn.original")
+      }
+      if let progress = d.progress ?? before.progress {
+        ProgressView(value: progress).frame(maxWidth: 72)
+      } else {
+        let playing = original ? before : d
+        ViewThatFits(in: .horizontal) {
+          Text(String(format: "%02d · %d", playing.bar + 1, Int(playing.at) % 4 + 1)).monospacedDigit().fixedSize()
+          EmptyView()
+        }
+      }
       Spacer()
       if lesson != .listen {
         pad(lesson == .undo ? tr("撤销", "Undo") : "", "arrow.uturn.backward", false, 40) {
@@ -123,13 +156,24 @@ struct LessonExercise3: View {
 
   @ViewBuilder private var exercise: some View {
     switch lesson {
-    case .listen, .select:
+    case .listen:
+      HStack(spacing: 8) {
+        ForEach(0..<4, id: \.self) { beat in
+          let now = d.playing && Int(d.at) % 4 == beat
+          Text(String(beat + 1)).font(.title.bold().monospacedDigit())
+            .foregroundStyle(now ? skin.onAccent : skin.text)
+            .frame(maxWidth: .infinity, minHeight: 60)
+            .background(now ? skin.accent : skin.panel, in: RoundedRectangle(cornerRadius: skin.radius))
+        }
+      }
+      LaneBook3(d: d, zoom: $zoom, rename: {}).frame(height: 176)
+        .allowsHitTesting(false).accessibilityHidden(true)
+    case .select:
       LaneBook3(d: d, zoom: $zoom, rename: {}).frame(height: 202)
-        .allowsHitTesting(lesson == .select).accessibilityHidden(lesson == .listen)
     case .place, .undo:
       NoteEdit3(part: d.part, clock: d.score.clock, at: d.at, apply: d.apply)
         .environmentObject(d).frame(height: 260)
-    case .mix, .reverb:
+    case .mix, .pan, .reverb:
       Mixer3(score: d.score, selected: d.focus, focus: { d.focus = $0 }, apply: { d.install($0) })
         .frame(height: 280)
     case .tempo:
@@ -149,10 +193,12 @@ struct LessonExercise3: View {
         if !editing, let value = gain { d.update { $0.master.gainDB = value }; gain = nil }
       }.accessibilityLabel(tr("增益 dB", "Gain dB"))
     case .plugins: plugin
-    case .pedals, .record, .strudel:
+    case .pedals, .compare, .record, .strudel:
       let label = lesson == .pedals ? tr("蓝图", "Blueprint")
+        : lesson == .compare ? tr("效果器对比", "Compare rigs")
         : lesson == .record ? tr("四小节跟录", "Record four bars") : "Strudel"
       pad(label, "arrow.up.right.square", false, 44) {
+        before.stop()
         d.seek(0)
         if lesson == .record { selection = PhraseSelection3(d) }
         panel = true
@@ -163,6 +209,7 @@ struct LessonExercise3: View {
   @ViewBuilder private var plugin: some View {
     if session.current == nil {
       pad(tr("生成 Chamber Pulse", "Prepare Chamber Pulse"), "puzzlepiece.extension", false, 44) {
+        before.stop()
         d.seek(0)
         d.attempt {
           session.generate(d.score, scope: try attempt.scope(d.revision), plugin: try ArrangementPlugin3.example())
@@ -171,6 +218,7 @@ struct LessonExercise3: View {
     } else {
       HStack {
         pad(session.listening ? tr("停止", "Stop") : tr("试听", "Listen"), "headphones", false, 44) {
+          before.stop()
           d.stop()
           if session.listening { session.stop() } else { session.play(device: d.device) }
         }
