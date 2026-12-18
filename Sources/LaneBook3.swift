@@ -1,9 +1,23 @@
 import SwiftUI
 
+enum Ruler3 {
+  static func bar(_ text: String, count: Int) -> Int? {
+    guard let number = Int(text.trimmingCharacters(in: .whitespacesAndNewlines)),
+          number > 0, number <= count else { return nil }
+    return number - 1
+  }
+  // Leave room for up to three digits. Spacing is measured in points, even in mixed meters.
+  static func labelFits(x: CGFloat, previous: CGFloat, width: CGFloat) -> Bool {
+    x - previous >= 35 && x + 30 <= width
+  }
+}
+
 struct LaneBook3: View {
   @Environment(\.studioSkin) private var skin
   @ObservedObject var d: Desk3
-  let zoom: Int
+  @Binding var zoom: Int
+  @State private var destination = ""
+  @State private var jumping = false
   let rename: () -> Void
   var body: some View {
     let style = skin
@@ -16,7 +30,13 @@ struct LaneBook3: View {
     let tempo = style == .classic ? rgb(0x87c5ad) : style.track(2)
     GeometryReader { g in
       let narrow = g.size.width < 600
-      let header: CGFloat = narrow ? 132 : 212
+      #if os(iOS)
+        let header: CGFloat = narrow ? 168 : 252
+        let row: CGFloat = 44
+      #else
+        let header: CGFloat = narrow ? 140 : 212
+        let row: CGFloat = 39
+      #endif
       let width = max(20, g.size.width - header)
       let clock = d.score.clock
       let range = max(1, (clock.bars.count + zoom - 1) / zoom)
@@ -27,16 +47,29 @@ struct LaneBook3: View {
       VStack(spacing: 0) {
         HStack(spacing: 0) {
           HStack {
-            pad("", "chevron.left", false, 24) { d.seek(clock.start(of: first - range)) }
-            Spacer()
-            Text("\(first+1) – \(first+range)").monospacedDigit().font(.caption.bold())
-            Spacer()
-            pad("", "chevron.right", false, 24) {
+            pad("", "chevron.left", false, 26) { d.seek(clock.start(of: max(0, first - range))) }
+              .disabled(first == 0).accessibilityLabel(tr("上一页", "Previous page"))
+            Spacer(minLength: 0)
+            Button {
+              destination = String(d.bar + 1)
+              jumping = true
+            } label: {
+              HStack(spacing: 3) {
+                Text(tr("第 \(d.bar+1)", "Bar \(d.bar+1)")).font(.caption.bold()).monospacedDigit()
+                Image(systemName: "chevron.down").font(.caption2)
+              }.foregroundStyle(accent).frame(minHeight: 30).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+              .help(tr("跳至小节和缩放", "Go to bar and zoom"))
+              .accessibilityLabel(tr("跳至小节和缩放", "Go to bar and zoom"))
+              .accessibilityValue("\(d.bar + 1)")
+              .popover(isPresented: $jumping) { navigation(clock) }
+            Spacer(minLength: 0)
+            pad("", "chevron.right", false, 26) {
               d.seek(clock.start(of: min(first + range, clock.bars.count - 1)))
-            }
-          }.padding(.horizontal, 6).frame(width: header)
+            }.disabled(first + range >= clock.bars.count).accessibilityLabel(tr("下一页", "Next page"))
+          }.padding(.horizontal, 5).frame(width: header)
           Canvas { ctx, size in
-            let stride = max(1, Int(ceil(Double(range) * 37 / max(1, size.width))))
+            var previous: CGFloat = -36
             for i in first..<(first + range) {
               let b = clock.bars[i]
               let x = (clock.beats[i] - start) * scale
@@ -46,14 +79,15 @@ struct LaneBook3: View {
                   Path(CGRect(x: x, y: 0, width: end - x, height: size.height)),
                   with: .color(accent.opacity(0.18)))
               }
-              if (i - first) % stride == 0 {
+              if Ruler3.labelFits(x: x, previous: previous, width: size.width) {
+                previous = x
                 ctx.draw(
                   Text("\(i+1)").font(.system(size: 11, weight: .bold, design: .monospaced))
                     .foregroundColor(accent), at: CGPoint(x: x + 4, y: 10), anchor: .leading)
-                if end - x > 64, !b.label.isEmpty {
+                if end - x > 96, !b.label.isEmpty {
                   ctx.draw(
                     Text(String(tr(b.label).prefix(4))).font(.caption2).foregroundColor(
-                      textColor.opacity(0.7)), at: CGPoint(x: x + 23, y: 10), anchor: .leading)
+                      textColor.opacity(0.7)), at: CGPoint(x: x + 30, y: 10), anchor: .leading)
                 }
               }
               let y: (Double) -> Double = { 27 - clip(($0 - 74) / 14, -4, 5) }
@@ -73,13 +107,13 @@ struct LaneBook3: View {
                 let color = style.track(p.instrument)
                 HStack(spacing: 0) {
                   trackHeader(p, i, narrow: narrow, style: style)
-                    .frame(width: header, height: 39)
+                    .frame(width: header, height: row)
                   Canvas { ctx, size in
                     var grid = Path()
                     for i in first...(first + range) {
                       let x = (clock.beats[i] - start) * scale
                       grid.move(to: CGPoint(x: x, y: 0))
-                      grid.addLine(to: CGPoint(x: x, y: 39))
+                      grid.addLine(to: CGPoint(x: x, y: row))
                     }
                     ctx.stroke(
                       grid, with: .color(gridColor.opacity(style.isLight ? 0.17 : 0.105)),
@@ -116,7 +150,7 @@ struct LaneBook3: View {
                         Path(CGRect(x: (cue.beat - start) * scale, y: 0, width: 3, height: 7)),
                         with: .color(accent))
                     }
-                  }.frame(width: width, height: 39).clipped().opacity(p.mute ? 0.25 : 1)
+                  }.frame(width: width, height: row).clipped().opacity(p.mute ? 0.25 : 1)
                     .background(
                       selected
                         ? color.opacity(candy ? 0.19 : 0.115)
@@ -143,6 +177,41 @@ struct LaneBook3: View {
         RoundedRectangle(cornerRadius: radius).strokeBorder(
           style == .classic ? accent.opacity(0.28) : style.outline, lineWidth: candy ? 1.6 : 1))
   }
+  private func navigation(_ clock: BeatClock3) -> some View {
+    let count = clock.bars.count
+    let target = Ruler3.bar(destination, count: count)
+    return VStack(alignment: .leading, spacing: 12) {
+      Text(tr("跳至小节", "Go to bar")).font(.headline)
+      HStack {
+        TextField("1–\(count)", text: $destination).textFieldStyle(.roundedBorder)
+          #if os(iOS)
+            .keyboardType(.numberPad)
+          #endif
+          .onSubmit { jump(clock) }
+        Text("/ \(count)").monospacedDigit()
+        Button(tr("跳转", "Go")) { jump(clock) }
+          .buttonStyle(.borderedProminent).disabled(target == nil)
+      }
+      if target == nil {
+        Text(tr("请输入 1 到 \(count) 的整数", "Enter a bar from 1 to \(count)")).font(.caption)
+      }
+      Divider()
+      HStack {
+        Button(tr("全曲", "Fit song")) { zoom = 1 }.disabled(zoom == 1)
+        Spacer()
+        Stepper("×\(zoom)", onIncrement: zoom < min(64, count) ? { zoom *= 2 } : nil,
+          onDecrement: zoom > 1 ? { zoom /= 2 } : nil)
+          .accessibilityLabel(tr("时间轴缩放", "Timeline zoom"))
+      }.buttonStyle(.bordered)
+    }.frame(width: 221).padding().presentationCompactAdaptation(.popover)
+  }
+
+  private func jump(_ clock: BeatClock3) {
+    guard let index = Ruler3.bar(destination, count: clock.bars.count) else { return }
+    d.seek(clock.start(of: index))
+    jumping = false
+  }
+
   private func trackHeader(_ p: Part3, _ i: Int, narrow: Bool, style: StudioSkin) -> some View {
     let selected = p.id == d.focus
     let color = style.track(p.instrument)
@@ -188,7 +257,7 @@ struct LaneBook3: View {
         v.solo.toggle()
         d.apply(v)
       }
-    }.padding(.trailing, 7).frame(height: 39)
+    }.padding(.trailing, 5).frame(maxHeight: .infinity)
       .background { RoundedRectangle(cornerRadius: candy ? 8 : 0).fill(fill).motion3(selected) }
   }
   func subtitle(_ p: Part3) -> String {
@@ -212,6 +281,9 @@ struct LaneBook3: View {
       ).background(
         on ? color : (skin.isLight ? skin.grid.opacity(0.095) : .black.opacity(0.38)),
         in: RoundedRectangle(cornerRadius: skin.isCandy ? 12 : 4))
+        #if os(iOS)
+          .frame(width: 44, height: 44).contentShape(Rectangle())
+        #endif
     }.buttonStyle(StudioPress3()).motion3(on)
       .accessibilityLabel(label == "M" ? tr("静音", "Mute") : tr("独奏", "Solo")).accessibilityValue(
         on ? tr("开", "On") : tr("关", "Off"))

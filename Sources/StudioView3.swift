@@ -88,6 +88,7 @@ struct StudioView3: View {
   @State private var rename = 0
   @State private var zoom = 1
   @State private var pendingDelete = false
+  @State private var details = false
   private var tools: [String] {
     s.enMode
       ? ["Notes", "Automation", "Mixer", "Meter & Tempo", "Audio", "Tone & FX", "Space", "Master"]
@@ -104,10 +105,10 @@ struct StudioView3: View {
       ScrollView(.vertical, showsIndicators: false) {
         VStack(spacing: 7) {
           header(small, compact: g.size.width < 560)
-          toolbar
-          LaneBook3(d: d, zoom: zoom, rename: { editName(2) }).frame(
+          toolbar(width: g.size.width)
+          LaneBook3(d: d, zoom: $zoom, rename: { editName(2) }).frame(
             height: h - (small ? 546 : 510))
-          tabs
+          tabs(width: g.size.width)
           editor.frame(height: 282).settle3(d.tab, travel: 0).padding(.horizontal, 8).padding(.vertical, 5)
             .background(skin.panel, in: RoundedRectangle(cornerRadius: skin.radius))
             .overlay {
@@ -223,7 +224,7 @@ struct StudioView3: View {
   func header(_ small: Bool, compact: Bool) -> some View {
     VStack(spacing: 6) {
       HStack(spacing: 8) {
-        if !small || skin.isCandy || skin.isLight {
+        if !compact && (!small || skin.isCandy || skin.isLight) {
           let size: CGFloat = skin.isCandy && !small ? 49 : 37
           ThemeMark(skin: skin).frame(width: size, height: size)
         }
@@ -247,7 +248,7 @@ struct StudioView3: View {
             ).lineLimit(1)
             let trackCount = d.score.parts.count == 1 ? "1 track" : "\(d.score.parts.count) tracks"
             let barCount = d.score.bars.count == 1 ? "1 bar" : "\(d.score.bars.count) bars"
-            Text(
+            Text(compact ? s.l("\(d.score.parts.count) 轨 · \(d.score.bars.count) 小节", "\(trackCount) · \(barCount)") :
               s.l(
                 "\(d.score.parts.count) 轨   ·   \(d.score.bars.count) 小节   ·   \(clockText(d.score.duration))",
                 "\(trackCount)   ·   \(barCount)   ·   \(clockText(d.score.duration))"
@@ -277,7 +278,7 @@ struct StudioView3: View {
   }
   private func playInstruments(_ compact: Bool) -> some View {
     let title = s.l("乐器演奏", "Play instruments")
-    return pad(compact ? s.l("演奏", "Play") : title, "pianokeys", true, 33) {
+    return pad(compact ? s.l("乐器", "Instruments") : title, "pianokeys", true, 33) {
       s.openInstruments(d.part.instrument)
     }.accessibilityLabel(title).help(title)
   }
@@ -294,12 +295,15 @@ struct StudioView3: View {
         Text(elapsed).lcd(14).lineLimit(1).minimumScaleFactor(0.65)
       }
       pad("", "backward.end.fill", false, 33) { d.seek(0) }
+        .accessibilityLabel(s.l("回到开头", "Rewind"))
       pad(
-        d.progress != nil ? "\(Int((d.progress ?? 0)*100))%" : "",
+        !compact && d.progress != nil ? "\(Int((d.progress ?? 0)*100))%" : "",
         d.playing || d.progress != nil ? "stop.fill" : "play.fill", true, 34
       ) {
         if d.playing || d.progress != nil { d.stop() } else { d.bounce("play") }
       }.keyboardShortcut(.space, modifiers: [])
+        .accessibilityLabel(d.playing || d.progress != nil ? s.l("停止", "Stop") : s.l("播放", "Play"))
+        .accessibilityValue(d.progress.map { "\(Int($0 * 100))%" } ?? "")
       pad(compact ? "" : s.l("录音", "Record"), "record.circle", false, 33) { show(.capture) }
         .accessibilityLabel(s.l("录音", "Record"))
     }
@@ -380,9 +384,8 @@ struct StudioView3: View {
       face(compact ? "" : s.l("导出", "Export"), "square.and.arrow.up", false, 33)
     }.accessibilityLabel(s.l("导出", "Export")).menuStyle(.borderlessButton).fixedSize()
   }
-  var toolbar: some View {
-    HStack(spacing: 6) {
-      Menu {
+  private var addTrack: some View {
+    Menu {
         Button(s.l("音频轨", "Audio track")) {
           d.add(4)
           d.tab = 4
@@ -399,15 +402,12 @@ struct StudioView3: View {
             }
           }
         }
-      } label: {
-        face(s.l("新音轨", "New track"), "plus", true, 29)
-      }.menuStyle(.borderlessButton).fixedSize()
-      pad(s.l("AI 编曲", "AI Arrange"), "sparkles", false, 29) { show(.assistant) }
-      pad(s.l("循环", "Loop"), "repeat", d.loop != nil, 29) { show(.loop) }
-      pad(s.l("复制", "Duplicate"), "plus.square.on.square", false, 29) {
-        d.append(d.part.duplicate())
-      }
-      Menu {
+    } label: {
+      face(s.l("新音轨", "New track"), "plus", true, 30)
+    }.menuStyle(.borderlessButton).fixedSize()
+  }
+
+  @ViewBuilder private var trackActions: some View {
         Button(s.l("轨道改名", "Rename track")) { editName(2) }
         Button(s.l("上移", "Move up")) { d.update { $0.parts.swapAt(d.index, d.index - 1) } }
           .disabled(d.index == 0)
@@ -416,43 +416,103 @@ struct StudioView3: View {
             d.index + 1 == d.score.parts.count)
         Button(s.l("移除", "Remove"), role: .destructive) { pendingDelete = true }.disabled(
           d.score.parts.count == 1)
-      } label: {
-        face(s.l("音轨", "Track"), "ellipsis", false, 29)
-      }.menuStyle(.borderlessButton).fixedSize()
-      pad(s.l("蓝图", "Blueprint"), "point.3.connected.trianglepath.dotted", false, 29) { show(.rig) }
-      pad("AU", "puzzlepiece.extension", d.part.au != nil || d.part.auInstrument != nil, 29) {
-        show(.insert)
-      }
-      pad(s.l("导入音频", "Import audio"), "waveform.badge.plus", false, 29) {
-        d.tab = 4
-        d.request("clip")
-      }
-      pad(s.l("脚本", "Script"), "chevron.left.forwardslash.chevron.right", false, 29) {
-        show(.script)
-      }
-      pad(s.l("版本", "Versions"), "clock.arrow.circlepath", false, 29) { show(.versions) }
-      Divider().frame(height: 22)
-      pad("", "arrow.uturn.backward", false, 29) { d.history(false) }.disabled(d.undo.isEmpty)
-        .keyboardShortcut("z")
-      pad("", "arrow.uturn.forward", false, 29) { d.history(true) }.disabled(d.redo.isEmpty)
-        .keyboardShortcut("z", modifiers: [.shift, .command])
-      pad("", "minus.magnifyingglass", false, 29) { zoom = max(1, zoom / 2) }.disabled(zoom == 1)
-      Text("×\(zoom)").font(.caption.monospacedDigit()).foregroundStyle(skin.accent)
-      pad("", "plus.magnifyingglass", false, 29) { zoom = min(64, zoom * 2) }.disabled(
-        zoom >= min(64, d.score.bars.count))
-    }.strip().frame(height: 35)
   }
-  var tabs: some View {
-    HStack(spacing: 5) {
-      ForEach(tools.indices, id: \.self) { i in
-        pad(tools[i], symbols[i], d.tab == i, 32) { d.tab = i }
+
+  private func importAudio() {
+    d.tab = 4
+    d.request("clip")
+  }
+
+  private func toolbar(width: CGFloat) -> some View {
+    let full = width >= (s.enMode ? 1260 : 1070)
+    let short = width < 560
+    return HStack(spacing: short ? 4 : 7) {
+      addTrack
+      pad(width < 380 ? "AI" : s.l("AI 编曲", "AI Arrange"), "sparkles", false, 30) { show(.assistant) }
+        .accessibilityLabel(s.l("AI 编曲", "AI Arrange"))
+      if !short {
+        pad(s.l("循环", "Loop"), "repeat", d.loop != nil, 30) { show(.loop) }
       }
-      if skin.isCandy {
+      if full {
+        pad(s.l("复制", "Duplicate"), "plus.square.on.square", false, 30) {
+          d.append(d.part.duplicate())
+        }
+        Menu { trackActions } label: {
+          face(s.l("音轨", "Track"), "ellipsis", false, 30)
+        }.menuStyle(.borderlessButton).fixedSize()
+      }
+      pad(short ? "" : s.l("蓝图", "Blueprint"), "point.3.connected.trianglepath.dotted", false, 30) {
+        show(.rig)
+      }.accessibilityLabel(s.l("效果器蓝图", "Effects blueprint")).help(s.l("蓝图", "Blueprint"))
+      if full {
+        pad("AU", "puzzlepiece.extension", d.part.au != nil || d.part.auInstrument != nil, 30) {
+          show(.insert)
+        }
+        pad(s.l("导入音频", "Import audio"), "waveform.badge.plus", false, 30) { importAudio() }
+        pad(s.l("脚本", "Script"), "chevron.left.forwardslash.chevron.right", false, 30) { show(.script) }
+        pad(s.l("版本", "Versions"), "clock.arrow.circlepath", false, 30) { show(.versions) }
+      }
+      Spacer(minLength: 0)
+      pad("", "arrow.uturn.backward", false, 30) { d.history(false) }.disabled(d.undo.isEmpty)
+        .keyboardShortcut("z").accessibilityLabel(s.l("撤销", "Undo"))
+      if width >= 560 {
+        pad("", "arrow.uturn.forward", false, 30) { d.history(true) }.disabled(d.redo.isEmpty)
+          .keyboardShortcut("z", modifiers: [.shift, .command]).accessibilityLabel(s.l("重做", "Redo"))
+      }
+      if width >= 710 {
+        pad("", "minus.magnifyingglass", false, 30) { zoom = max(1, zoom / 2) }.disabled(zoom == 1)
+          .accessibilityLabel(s.l("缩小", "Zoom out"))
+        Text("×\(zoom)").font(.caption.monospacedDigit()).foregroundStyle(skin.accent)
+        pad("", "plus.magnifyingglass", false, 30) { zoom = min(64, zoom * 2) }
+          .disabled(zoom >= min(64, d.score.bars.count)).accessibilityLabel(s.l("放大", "Zoom in"))
+      }
+      if !full {
+        Menu {
+          if short {
+            Button(s.l("重做", "Redo")) { d.history(true) }.disabled(d.redo.isEmpty)
+              .keyboardShortcut("z", modifiers: [.shift, .command])
+            Button(d.loop == nil ? s.l("循环", "Loop") : s.l("编辑循环", "Edit loop")) { show(.loop) }
+          }
+          Button(s.l("脚本", "Script")) { show(.script) }
+          Button(s.l("导入音频", "Import audio")) { importAudio() }
+          Button("Audio Units") { show(.insert) }
+          Button(s.l("版本", "Versions")) { show(.versions) }
+          Divider()
+          Button(s.l("复制音轨", "Duplicate track")) { d.append(d.part.duplicate()) }
+          trackActions
+        } label: {
+          face(width < 375 ? "" : s.l("更多", "More"), "ellipsis.circle", false, 30)
+        }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+          .accessibilityLabel(s.l("更多操作", "More actions"))
+      }
+    }.padding(.horizontal, 2).frame(minHeight: 35)
+  }
+
+  private func tabs(width: CGFloat) -> some View {
+    let visible = width >= (s.enMode ? 910 : 775) ? Array(tools.indices)
+      : width >= 620 ? [0, 1, 2, 5] : [0, 2]
+    return HStack(spacing: 6) {
+      ForEach(visible, id: \.self) { i in
+        pad(tools[i], width < 360 ? "" : symbols[i], d.tab == i, 32) { d.tab = i }
+      }
+      if visible.count < tools.count {
+        let additional = !visible.contains(d.tab)
+        Menu {
+          ForEach(tools.indices.filter { !visible.contains($0) }, id: \.self) { i in
+            Button { d.tab = i } label: {
+              Label(tools[i], systemImage: d.tab == i ? "checkmark" : symbols[i])
+            }
+          }
+        } label: {
+          face(additional ? tools[d.tab] : s.l("其他工具", "More tools"), "chevron.down", additional, 32)
+        }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+      } else if skin.isCandy && width >= 980 {
         CandyBuddy(kind: 1).frame(width: 35, height: 35).padding(.leading, 6)
         Image(systemName: "music.note").foregroundStyle(skin.track(2))
         CandyBuddy(kind: 2).frame(width: 35, height: 35)
       }
-    }.strip().frame(height: 38)
+      Spacer(minLength: 0)
+    }.padding(.horizontal, 2).frame(minHeight: 38)
   }
   @ViewBuilder var editor: some View {
     switch d.tab {
@@ -472,8 +532,23 @@ struct StudioView3: View {
     HStack {
       Image(systemName: "music.note").foregroundStyle(skin.accent)
       Text(tr(d.part.name)).bold().foregroundStyle(skin.accent)
-      Text(displayStatus(d.hint)).foregroundStyle(.secondary)
-      Spacer()
+      Button {
+        details = true
+      } label: {
+        ViewThatFits(in: .horizontal) {
+          Text(displayStatus(d.hint)).fixedSize()
+          Label(s.l("详情", "Details"), systemImage: "info.circle")
+          Image(systemName: "info.circle")
+        }.foregroundStyle(skin.muted)
+      }.buttonStyle(.plain).popover(isPresented: $details) {
+        VStack(alignment: .leading, spacing: 8) {
+          Text(tr(d.part.name)).bold()
+          Text(displayStatus(d.hint))
+          Text(displayStatus(d.meters)).monospacedDigit()
+        }.font(.body).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+          .frame(width: 240, alignment: .leading).padding().presentationCompactAdaptation(.popover)
+      }
+      Spacer(minLength: 0)
       Text(displayStatus(d.meters)).monospacedDigit().foregroundStyle(skin.accent)
     }.font(.caption).lineLimit(1).padding(.horizontal, 5).frame(height: 20)
   }

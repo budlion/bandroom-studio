@@ -285,6 +285,32 @@ import SwiftUI
       "practice exit releases notes, clears the lesson and leaves the project untouched")
   }
 
+  private static func checkCompactLayout(_ check: (Bool, String) throws -> Void) throws {
+    try check(
+      Ruler3.bar(" 49 ", count: 57) == 48 && Ruler3.bar("512", count: 512) == 511 &&
+      ["0", "-1", "58", "2.1", "", String(repeating: "9", count: 32)].allSatisfy {
+        Ruler3.bar($0, count: 57) == nil
+      }, "bar navigation accepts one-based numbers within the song")
+    try check(
+      Ruler3.labelFits(x: 35, previous: 0, width: 65) &&
+      !Ruler3.labelFits(x: 34, previous: 0, width: 65) &&
+      !Ruler3.labelFits(x: 36, previous: 0, width: 65), "ruler labels avoid neighbors and edges")
+    let rig = GuitarRig(pedals: (0..<12).map { _ in Pedal(kind: .delay) })
+    let size = CGSize(width: 366, height: 536)
+    let points = BlueprintViewport3.layout(rig, in: size)
+    let boxes = points.map { BlueprintViewport3.box($0.key, at: $0.value) }
+    let overview = BlueprintViewport3.fit(boxes, in: size)
+    guard let point = points[rig.pedals[5].id.uuidString] else { throw Failure.invalid }
+    let detail = BlueprintViewport3.focused(on: point, in: size)
+    let wide = CGSize(width: 700, height: 310)
+    let resized = detail.resized(from: size, to: wide)
+    try check(overview.overview && !detail.overview && BlueprintViewport3.jackSize >= 44,
+      "a dense blueprint uses overview before revealing full-size patch targets")
+    try check(detail.screen(point) == CGPoint(x: 183, y: 268) &&
+      resized.screen(point) == CGPoint(x: 350, y: 155) && resized.zoom == detail.zoom,
+      "blueprint keeps the focused pedal centered through rotation")
+  }
+
   @MainActor static func main() throws {
     func check(_ value: Bool, _ name: String) throws {
       if !value { throw OpusError("FAILED " + name) }
@@ -311,6 +337,7 @@ import SwiftUI
       }
       return
     }
+    try checkCompactLayout(check)
     try checkWAVTail(check)
     try checkPianoHints(check)
     try checkTempoBridge(check)
@@ -519,6 +546,9 @@ import SwiftUI
       s.enMode = false
       try exercise(Rack(s: s), "SplitKeys", 390, 424)
       s.enMode = true
+      prefs.set(true, forKey: "bandroom.piano.focus")
+      try exercise(Rack(s: s), "FocusedKeys", 390, 424)
+      prefs.removeObject(forKey: "bandroom.piano.focus")
       s.full = false
       prefs.set(false, forKey: Instrument.keyHintsPreference)
       try check(s.track == 0 && s.held.isEmpty && !s.dirty, "piano hints preserved the session")

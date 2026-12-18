@@ -201,7 +201,10 @@ private struct Strip3: View {
         .background(
           selected ? color : skin.grid.opacity(0.1),
           in: RoundedRectangle(cornerRadius: skin.isCandy ? 12 : 4))
-    }.buttonStyle(.plain).accessibilityLabel(title == "M" ? tr("静音", "Mute") : tr("独奏", "Solo"))
+        #if os(iOS)
+          .frame(width: 44, height: 44).contentShape(Rectangle())
+        #endif
+    }.buttonStyle(StudioPress3()).motion3(selected).accessibilityLabel(title == "M" ? tr("静音", "Mute") : tr("独奏", "Solo"))
       .accessibilityValue(
         selected ? tr("开", "On") : tr("关", "Off")
       )
@@ -309,7 +312,12 @@ private struct Strip3: View {
       header
       controls
       key
-    }.padding(.horizontal, 7).padding(.vertical, 7).frame(width: 166)
+    }.padding(.horizontal, 7).padding(.vertical, 7)
+      #if os(iOS)
+        .frame(width: 206)
+      #else
+        .frame(width: 166)
+      #endif
       .background(
         LinearGradient(
           colors: colors, startPoint: .top, endPoint: .bottom), in: corners
