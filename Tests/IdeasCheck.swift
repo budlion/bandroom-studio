@@ -97,11 +97,77 @@ import SwiftUI
     try check(data.count > 5000, "render " + name)
   }
 
+  static func checkRequests(_ song: Opus, _ scope: Selection3) throws {
+    let blocked = [
+      "不要留白", "别渐强", "无需呼应", "两声部呼应后渐强", "don't soften",
+      "don’t make more space", "not a crescendo", "less space", "soften and swell",
+    ]
+    try check(
+      blocked.allSatisfy { PhrasePlanner3.inspect($0) == .clarify },
+      "negated and conflicting requests need clarification")
+    try check(
+      ["加一段前奏", "something different", "software update", "spaceless"].allSatisfy {
+        PhrasePlanner3.inspect($0) == .unknown
+      }, "unsupported instructions and English substrings stay unknown")
+    try check(
+      PhrasePlanner3.inspect("  ") == .manual
+        && PhrasePlanner3.inspect("请把古筝轻奏") == .recognized(.soften)
+        && PhrasePlanner3.inspect("call and response") == .recognized(.reply),
+      "only an empty request uses the picker")
+    let safe = IdeaSession3()
+    for request in [blocked[0], "less space", "play jazz", "more space then crescendo"] {
+      safe.generate(song, scope: scope, prompt: request, model: false, method: .space)
+      try spin { !safe.busy }
+      try check(
+        safe.ideas.isEmpty && safe.clips.isEmpty && !safe.status.isEmpty,
+        "no silent fallback for " + request)
+    }
+    var test = song
+    test.parts[0].mute = true
+    try rejects("muted selection") { try Audition3.preflight(test, scope) }
+    test = song
+    test.parts.append(song.parts[0].duplicate())
+    test.parts[1].solo = true
+    try rejects("solo outside selection") { try Audition3.preflight(test, scope) }
+    test.parts[1].solo = false
+    test.parts[1].au = "external"
+    try rejects("AU on unselected track") { try Audition3.preflight(test, scope) }
+    test.parts[1].au = nil
+    test.parts[1].auInstrument = "external"
+    try rejects("AU instrument on unselected track") { try Audition3.preflight(test, scope) }
+    test = song
+    test.parts[0].volume = 0
+    try rejects("zero fader") { try Audition3.preflight(test, scope) }
+    test.bars = Array(repeating: Bar3(n: 4, d: 4, bpm: 60, endBPM: 60), count: 23)
+    test.parts[0].volume = 1
+    let long = try Selection3(test, base: scope.base, first: 0, count: 22, tracks: scope.tracks)
+    try rejects("90 second limit includes surrounding context") {
+      try Audition3.preflight(test, long)
+    }
+    // Do not decide audibility from a fader alone. Automation can override it.
+    test = song
+    test.parts[0].point("expression", Knot3(beat: 0, value: 0))
+    let quiet = try Idea3.soften.plan(test, in: scope)
+    let silent = try Audition3.render(test, [quiet])
+    try check(silent.allSatisfy { $0.blocked != nil }, "silent renders cannot qualify")
+    test.parts.append(song.parts[0].duplicate())
+    let unchanged = try Idea3.soften.plan(test, in: scope)
+    safe.prepare(test, [unchanged], origin: "test")
+    try spin(40) { !safe.busy }
+    safe.confirmExternal()
+    try check(
+      safe.clips.count == 2 && safe.clips[0].blocked == nil && safe.clips[1].blocked != nil
+        && safe.clips[0].wav == safe.clips[1].wav && safe.exportStamp == nil && !safe.canKeep,
+      "audible accompaniment cannot qualify an identical candidate")
+  }
+
   static func main() throws {
     _ = NSApplication.shared
     for motion in StudioMotion3.allCases {
-      try check(motion.seconds(reduced: true) == 0 && motion.curve(reduced: true) == nil
-        && (0.05...0.25).contains(motion.seconds(reduced: false)), "bounded and reduced motion \(motion)")
+      try check(
+        motion.seconds(reduced: true) == 0 && motion.curve(reduced: true) == nil
+          && (0.05...0.25).contains(motion.seconds(reduced: false)),
+        "bounded and reduced motion \(motion)")
     }
     var camera = BlueprintViewport3(zoom: 0.6, pan: CGPoint(x: 240, y: 99))
     let anchor = CGPoint(x: 530, y: 310)
@@ -118,13 +184,16 @@ import SwiftUI
       guard hypot(port.x - back.x, port.y - back.y) < 1e-7 else { throw Failure.invalid }
       camera = frame
     }
-    try check(camera.pan == target.pan && camera.zoom == target.zoom, "121 camera frames preserve anchor and hit testing")
+    try check(
+      camera.pan == target.pan && camera.zoom == target.zoom,
+      "121 camera frames preserve anchor and hit testing")
     for i in 0..<100 {
       let to = camera.zoomed(to: i.isMultiple(of: 2) ? 0.25 : 2.8, around: anchor)
       camera = camera.interpolated(to: to, fraction: 0.32)
     }
     let held = camera.screen(fixed)
-    try check(hypot(held.x - anchor.x, held.y - anchor.y) < 1e-6, "100 rapid zoom reversals without drift")
+    try check(
+      hypot(held.x - anchor.x, held.y - anchor.y) < 1e-6, "100 rapid zoom reversals without drift")
     let s = Studio(restore: false)
     s.enMode = true
     let d = Desk3(vault: nil)
@@ -240,6 +309,7 @@ import SwiftUI
     try check(d.loop == nil, "edits clear playback loop")
     let small = try Selection3(
       d.score, base: d.revision.uuidString, first: 0, count: 3, tracks: [d.focus])
+    try checkRequests(d.score, small)
     let session = IdeaSession3()
     try check(
       PhrasePlanner3.local("柔和一点") == .soften && PhrasePlanner3.local("more space") == .space,
@@ -255,6 +325,27 @@ import SwiftUI
     try check(
       levels.max()! - levels.min()! < 0.5 && session.clips.allSatisfy { $0.gain <= 1 },
       "attenuation-only match within 0.5 LU")
+    let marker = sampleFrame(d.score.clock.times[1])
+    try check(
+      small.offset(at: 1) == Double(marker) / 44100 && small.offset(at: 3) == nil,
+      "comparison marker follows the mixed-meter tempo map")
+    guard let stamp = session.exportStamp else { throw Failure.invalid }
+    session.compareBar = 1
+    session.status = "stale player status"
+    session.select(2)
+    session.recordExport(stamp)
+    session.confirmExternal()
+    try check(
+      session.compareBar == 1 && session.status != "stale player status"
+        && !session.canKeep && session.heard.isEmpty, "B cannot use A's external audition")
+    session.select(1)
+    session.confirmExternal()
+    try check(session.canKeep && session.heard.count == 1, "external confirmation binds exact take")
+    session.select(0)
+    try check(!session.canKeep && session.exportStamp == nil, "the original cannot be accepted")
+    session.reset()
+    session.recordExport(stamp)
+    try check(session.exported.isEmpty && session.heard.isEmpty, "expired export callback ignored")
     session.generate(d.score, scope: small, prompt: "", model: false, method: .swell)
     session.reset()
     RunLoop.current.run(until: Date().addingTimeInterval(0.10))
@@ -335,6 +426,7 @@ import SwiftUI
       d.sheet = nil
       d.seek(192)
       try snapshot("Arrange", IdeaDesk3(s: s, d: d), 630, 620)
+      try snapshot("ArrangeCompact", IdeaDesk3(s: s, d: d), 390, 700)
     }
   }
 }

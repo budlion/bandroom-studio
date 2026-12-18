@@ -36,20 +36,62 @@ enum PhrasePlanner3 {
     return false
   }
 
+  enum Request: Equatable {
+    case manual, unknown, clarify, recognized(Idea3)
+  }
+
+  static func inspect(_ prompt: String) -> Request {
+    let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+      .replacingOccurrences(of: "’", with: "'")
+    if text.isEmpty { return .manual }
+    let words = Set(text.split { !$0.isLetter && $0 != "'" }.map(String.init))
+    let negative: Set<String> = [
+      "no", "not", "never", "avoid", "without", "less", "fewer", "stop", "instead", "exclude",
+      "dont", "cannot", "neither", "nor", "except", "remove", "cancel", "undo", "disable",
+    ]
+    if prompt.count > 256 || !words.isDisjoint(with: negative)
+      || words.contains(where: { $0.hasSuffix("n't") })
+      || ["不", "别", "勿", "禁止", "避免", "无需", "无须", "取消", "去掉", "撤销", "拒绝", "保持原"].contains(
+        where: text.contains)
+    {
+      return .clarify
+    }
+    var result: Idea3?
+    for (method, zh, en): (Idea3, [String], Set<String>) in [
+      (.reply, ["呼应", "对答", "回答", "应答"], ["reply", "answer", "response"]),
+      (.space, ["留白", "稀疏", "少一点"], ["space", "sparse", "sparser", "thin"]),
+      (.swell, ["渐强", "加强"], ["swell", "crescendo", "build"]),
+      (
+        .soften, ["轻奏", "轻一点", "轻柔", "柔和", "弱一点"],
+        ["soft", "soften", "softer", "quiet", "quieter", "gentle"]
+      ),
+    ] where zh.contains(where: text.contains) || !words.isDisjoint(with: en) {
+      if result != nil { return .clarify }
+      result = method
+    }
+    return result.map(Request.recognized) ?? .unknown
+  }
+
   static func local(_ prompt: String) -> Idea3? {
-    let text = prompt.lowercased()
-    for (method, keys): (Idea3, [String]) in [
-      (.reply, ["呼应", "对答", "回答", "reply", "answer", "response"]),
-      (.space, ["留白", "稀疏", "少一点", "space", "sparse", "thin"]),
-      (.swell, ["渐强", "加强", "swell", "crescendo", "build"]),
-      (.soften, ["轻", "柔", "弱", "soft", "quiet", "gentle"]),
-    ] where keys.contains(where: { text.contains($0) }) { return method }
+    if case .recognized(let idea) = inspect(prompt) { return idea }
     return nil
   }
 
-  static func choose(_ prompt: String, model: Bool, fallback: Idea3) async -> (Idea3, Bool) {
-    let text = String(prompt.prefix(256)).trimmingCharacters(in: .whitespacesAndNewlines)
-    if model && !text.isEmpty {
+  static var clarify: String {
+    tr("请只写一个肯定的方向，或清空文字后直接选择。", "Use one positive direction, or clear the request and pick one.")
+  }
+  static var unknown: String {
+    tr(
+      "没能识别这条指令。请改写，或清空文字后选择方向。",
+      "Unrecognized request. Rephrase it or clear the text and select a direction.")
+  }
+
+  static func choose(_ prompt: String, model: Bool, fallback: Idea3) async throws -> (Idea3, Bool) {
+    let request = inspect(prompt)
+    if request == .manual { return (fallback, false) }
+    if request == .clarify { throw OpusError(clarify) }
+    let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+    if model {
       #if canImport(FoundationModels) && compiler(>=6.2)
         if #available(macOS 26.0, iOS 26.0, *), available {
           let session = LanguageModelSession(
@@ -62,12 +104,14 @@ enum PhrasePlanner3 {
             let method = Idea3(
               rawValue: answer.content.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
           {
+            if case .recognized(let local) = request, local != method { throw OpusError(clarify) }
             return (method, true)
           }
         }
       #endif
     }
-    return (local(text) ?? fallback, false)
+    guard case .recognized(let idea) = request else { throw OpusError(unknown) }
+    return (idea, false)
   }
 }
 
@@ -75,12 +119,13 @@ enum PhrasePlanner3 {
 @MainActor final class IdeaSession3: ObservableObject {
   @Published var ideas = [Candidate3]()
   @Published var clips = [Audition3.Clip]()
-  @Published var selected = 0
+  @Published private(set) var selected = 0
+  @Published var compareBar = 0
   @Published var busy = false
   @Published var status = ""
   @Published var origin = ""
-  @Published var heard = Set<String>()
-  @Published var exported = Set<String>()
+  @Published private(set) var heard = Set<String>()
+  @Published private(set) var exported = Set<String>()
   @Published var listening = false
   private var preview: Preview3?
   private var token = UUID()
@@ -89,7 +134,46 @@ enum PhrasePlanner3 {
   var candidate: Candidate3? { selected > 0 && selected <= ideas.count ? ideas[selected - 1] : nil }
   var current: Audition3.Clip? { clips.indices.contains(selected) ? clips[selected] : nil }
 
+  var canKeep: Bool {
+    guard let candidate, let current, current.blocked == nil, !busy else { return false }
+    return heard.contains(candidate.id)
+  }
+
+  struct ExportStamp {
+    fileprivate let generation: UUID
+    fileprivate let id: String
+  }
+  var exportStamp: ExportStamp? {
+    guard let candidate, let current, current.blocked == nil else { return nil }
+    return ExportStamp(generation: token, id: candidate.id)
+  }
+  func recordExport(_ stamp: ExportStamp) {
+    guard stamp.generation == token else { return }
+    exported.insert(stamp.id)
+  }
+  func confirmExternal() {
+    guard let candidate, let current, current.blocked == nil, exported.contains(candidate.id) else {
+      return
+    }
+    stop()
+    heard.insert(candidate.id)
+    status = tr("已确认在外部听完此版。", "External audition confirmed for this take.")
+  }
+
+  func select(_ index: Int) {
+    guard !busy, clips.indices.contains(index), selected != index else { return }
+    stop()
+    selected = index
+    status =
+      current?.blocked
+      ?? (canKeep
+        ? tr("已完整试听此版。", "You have heard this take in full.")
+        : index == 0
+          ? tr("正在查看原稿。", "Original selected.")
+          : tr("完整听完此版后可采纳。", "Listen to this take in full before keeping it."))
+  }
   func stop() {
+    if listening { status = tr("已停止试听。", "Audition stopped.") }
     preview?.stop()
     preview = nil
     listening = false
@@ -115,9 +199,10 @@ enum PhrasePlanner3 {
     status = tr("正在规划乐句…", "Planning the phrase…")
     let generation = token
     task = Task { [weak self] in
-      let (choice, used) = await PhrasePlanner3.choose(prompt, model: model, fallback: method)
-      guard let self, self.token == generation, !Task.isCancelled else { return }
       do {
+        try Audition3.preflight(source, scope)
+        let (choice, used) = try await PhrasePlanner3.choose(prompt, model: model, fallback: method)
+        guard let self, self.token == generation, !Task.isCancelled else { return }
         let a = try choice.plan(source, in: scope)
         var result = [a]
         let order: [Idea3] = [.reply, .space, .swell, .soften]
@@ -128,16 +213,21 @@ enum PhrasePlanner3 {
             break
           }
         }
-        self.origin = used ? tr("设备端模型", "On-device model") : tr("本地规则", "Local rules")
-        self.prepare(source, result)
+        self.task = nil
+        self.prepare(
+          source, result, origin: used ? tr("设备端模型", "On-device model") : tr("本地规则", "Local rules"))
       } catch {
+        guard let self, self.token == generation, !Task.isCancelled else { return }
         self.busy = false
         self.status = tr(error.localizedDescription)
       }
     }
   }
 
-  func prepare(_ source: Opus, _ choices: [Candidate3]) {
+  func prepare(_ source: Opus, _ choices: [Candidate3], origin: String) {
+    reset()
+    self.origin = origin
+    compareBar = choices.first?.selection.first ?? 0
     ideas = choices
     busy = true
     selected = 1
@@ -155,31 +245,52 @@ enum PhrasePlanner3 {
       switch result {
       case .success(let clips):
         self.clips = clips
-        self.status = tr(
-          "试听自动匹配响度，导出保留原电平。", "Monitoring is level matched. WAV exports keep original levels.")
-      case .failure(let error): self.status = tr(error.localizedDescription)
+        self.status =
+          self.current?.blocked
+          ?? tr("完整听完此版后可采纳。", "Listen to this take in full before keeping it.")
+      case .failure(let error):
+        self.ideas = []
+        self.selected = 0
+        self.status = tr(error.localizedDescription)
       }
     }
   }
 
-  func play(device: String) {
+  func play(device: String, compare: Bool = false) {
     stop()
     guard let clip = current else { return }
+    if let blocked = clip.blocked {
+      status = blocked
+      return
+    }
+    let start: Double
+    if compare {
+      guard let offset = ideas.first?.selection.offset(at: compareBar) else { return }
+      start = offset
+    } else {
+      start = 0
+    }
     let p = Preview3()
-    let identity = candidate?.id
+    // Even when the marker equals frame zero, a comparison is never an acceptance audition.
+    let identity = compare ? nil : candidate?.id
     preview = p
     listening = true
     status = tr("正在打开音频输出…", "Opening audio output…")
     var started = false
     p.run(
-      clip.wav, length: clip.seconds, level: clip.gain, device: device,
+      clip.wav, from: start, length: clip.seconds - start, level: clip.gain, device: device,
       finished: { [weak self, weak p] success in
         guard let self, let p, self.preview === p else { return }
         self.stop()
         if success, let identity { self.heard.insert(identity) }
-        self.status =
-          success
-          ? tr("试听结束", "Audition complete") : tr("试听中断，请重试。", "Audition interrupted. Try again.")
+        if success && compare {
+          self.status = tr(
+            "对比结束。采纳前请完整试听。", "Comparison finished. Listen in full before keeping a take.")
+        } else {
+          self.status =
+            success
+            ? tr("试听结束", "Audition complete") : tr("试听中断，请重试。", "Audition interrupted. Try again.")
+        }
       }
     ) { [weak self, weak p] error in
       guard let self, let p, self.preview === p else { return }
@@ -189,8 +300,12 @@ enum PhrasePlanner3 {
         self.status = tr(error)
         return
       }
-      self.status = tr("正在试听 · 响度已匹配", "Listening · level matched")
-      DispatchQueue.main.asyncAfter(deadline: .now() + clip.seconds + 3) { [weak self, weak p] in
+      self.status =
+        compare
+        ? tr("正在从对比小节试听。", "Comparing from the marked bar.")
+        : tr("正在试听 · 响度已匹配", "Listening · level matched")
+      DispatchQueue.main.asyncAfter(deadline: .now() + (clip.seconds - start) + 3) {
+        [weak self, weak p] in
         guard let self, let p, self.preview === p else { return }
         self.stop()
         self.status = tr("试听中断，请重试。", "Audition interrupted. Try again.")
