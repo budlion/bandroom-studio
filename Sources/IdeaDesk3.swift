@@ -127,13 +127,13 @@ struct IdeaDesk3: View {
   private var scopeLabel: some View {
     let names = d.score.parts.filter { tracks.contains($0.id) }.map { tr($0.name) }.joined(
       separator: ", ")
+    let range = "\(first + 1)–\(first + count)"
+    let bars = tr("第\(range) 小节", "Bars \(range)")
+    let instruments = names.isEmpty ? tr("请选择乐器轨", "Choose instrument tracks") : names
+    let summary: String = "\(bars)  ·  \(instruments)"
     return VStack(alignment: .leading, spacing: 4) {
       Text(tr(d.score.title)).font(.headline).lineLimit(1)
-      Text(
-        tr("第", "Bars ") + "\(first + 1)–\(first + count)" + tr(" 小节", "")
-          + "  ·  " + (names.isEmpty ? tr("请选择乐器轨", "Choose instrument tracks") : names)
-      )
-      .font(.callout).lineLimit(2)
+      Text(summary).font(.callout).lineLimit(2)
     }.frame(maxWidth: .infinity, alignment: .leading)
   }
 
