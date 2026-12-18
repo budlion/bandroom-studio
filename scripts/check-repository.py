@@ -53,6 +53,7 @@ def main():
     paths = set(files) | {d.as_posix() for name in files for d in Path(name).parents}
     required = {
         "AGENTS.md", "docs/Studio-Guide.md", "docs/Engineering-Review.md", "docs/Verification.md",
+        "docs/Verification-2026-12-18.md", "docs/pdf/Bandroom-Engineering-Review-2026-12-18.pdf",
         "docs/Strudel.md", "scripts/merge-gate.sh", "scripts/check-docs.py", "scripts/check-bundle.py",
         "Examples/Canon.strudel", "Art/strudel.js", "Tests/StrudelCheck.py", "Tests/editor.sh",
         "README.md", "docs/Getting-Started.zh-CN.md", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md",

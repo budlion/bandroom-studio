@@ -2,6 +2,8 @@
 
 Run the checks on a Mac with a logged-in desktop, full Xcode selected, the iOS Simulator platform and Python 3. Install qpdf to include PDF syntax checks. Without qpdf, the repository check only checks PDF headers. Use a clean checkout with the proposed changes committed and the base commit available locally. The documentation comparison reads the committed diff, while Xcode compiles files on disk.
 
+[Dated integration report](Verification-2026-12-18.md) · [Engineering supplement](pdf/Bandroom-Engineering-Review-2026-12-18.pdf)
+
 ## Before merging
 
 Run from the repository root. Replace `origin/main` if the change targets another branch.
@@ -44,7 +46,7 @@ test -x "$binary"
 | `bash Tests/check-modules.sh` | Synthetic audio input and MIDI events, disconnects, score exchange and printable notation pass. |
 | `bash Tests/render3.sh` | Offline mixing, effects, samples and WAV format checks pass. |
 | `bash Tests/ideas3.sh` | Proposal permissions, selection bounds, audition, one-step undo, stale revisions, loop behavior and graph geometry pass. |
-| `DEST="$work/editor" bash Tests/editor.sh` | Contextual completion, selection, plain typing, undo and redo, IME composition and skin changes preserve text. Compare `Editor.png` and `EditorLight.png`. |
+| `DEST="$work/editor" bash Tests/editor.sh` | Full editor panel in English and Chinese at 390 points, English at 718 points, cycle labels, caret position, contextual completion, selection, plain typing, undo and redo, IME composition and skin changes preserve text. Compare `Editor.png` and `EditorLight.png`. |
 | `bash Tests/recovery.sh` | Audition leaves no empty track. Return and Stop save in-progress notes. Relaunch restores the latest draft. A bad draft falls back to the manual save. A failed write keeps the performance open. A stem export uses the track selected at export time. |
 | `bash Tests/stress.sh` | Check `correctness`, block timing, peak RSS and the 64-voice effects cases. Compare the same machine, OS, buffer sizes and background load between runs. Timing counts are diagnostics. |
 
