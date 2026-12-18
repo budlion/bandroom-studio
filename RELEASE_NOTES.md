@@ -6,6 +6,7 @@
 
 Record a guitar part on the performance desk. Return to Studio, choose **Insert take** and place it on a bar or at the cursor. Your other tracks stay put. Undo removes the added parts and any extension to the timeline in one edit. [Recording guide](docs/Take-Transfer.md)
 
+- On phones with larger text, the bar picker keeps its number visible. Full meter values are available in track details.
 - The [Strudel editor](docs/Strudel.md) reads polymeters, ties, repeated notes and additional voices, including oboe, accordion, harmonica and guqin. Import is limited to finite patterns.
 - Use [agent capabilities](docs/Agent-Capabilities.md) to inspect permissions, classify short requests offline and export level-matched alternatives without applying them.
 - Switching to instruments queues the Studio save on the serial writer. Recovery checks changed bytes before rotating the backup.

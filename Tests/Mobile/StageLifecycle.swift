@@ -17,7 +17,8 @@ final class StageLifecycle: XCTestCase {
       return control
     }
     func snapshot(_ name: String) {
-      let picture = XCTAttachment(screenshot: app.screenshot())
+      // XCUIApplication can crop the rotated app to the portrait coordinate space.
+      let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
       picture.name = name
       picture.lifetime = .keepAlways
       add(picture)
@@ -38,6 +39,9 @@ final class StageLifecycle: XCTestCase {
     action("stage.studio").tap()
     _ = action("studio.instruments")
     XCTAssertLessThan(app.frame.width, app.frame.height)
+    let bar = action("studio.bar")
+    XCTAssertEqual(bar.value as? String, "1")
+    XCTAssertGreaterThanOrEqual(bar.frame.width, 24)
     snapshot("Returned to Studio")
   }
 }

@@ -48,7 +48,7 @@ struct LaneBook3: View {
       let scale = width / max(0.001, span)
       VStack(spacing: 0) {
         HStack(spacing: 0) {
-          HStack {
+          HStack(spacing: 3) {
             pad("", "chevron.left", false, 26) { d.seek(clock.start(of: max(0, first - range))) }
               .disabled(first == 0).accessibilityLabel(tr("上一页", "Previous page"))
             Spacer(minLength: 0)
@@ -57,13 +57,18 @@ struct LaneBook3: View {
               jumping = true
             } label: {
               HStack(spacing: 3) {
-                Text(tr("第 \(d.bar+1)", "Bar \(d.bar+1)")).font(.caption.bold()).monospacedDigit()
-                Image(systemName: "chevron.down").font(.caption2)
+                // Keep all digits even when Dynamic Type leaves no room for the word "Bar".
+                ViewThatFits(in: .horizontal) {
+                  Text(tr("第 \(d.bar+1)", "Bar \(d.bar+1)")).fixedSize()
+                  Text(String(d.bar + 1)).lineLimit(1).minimumScaleFactor(0.45)
+                }.font(.caption.bold()).monospacedDigit()
+                Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
               }.foregroundStyle(accent).frame(minHeight: 30).contentShape(Rectangle())
             }.buttonStyle(.plain)
               .help(tr("跳至小节和缩放", "Go to bar and zoom"))
               .accessibilityLabel(tr("跳至小节和缩放", "Go to bar and zoom"))
               .accessibilityValue("\(d.bar + 1)")
+              .accessibilityIdentifier("studio.bar")
               .popover(isPresented: $jumping) { navigation(clock) }
             Spacer(minLength: 0)
             pad("", "chevron.right", false, 26) {
@@ -278,7 +283,8 @@ struct LaneBook3: View {
   func flag(_ label: String, _ on: Bool, _ color: Color, action: @escaping () -> Void) -> some View
   {
     Button(action: action) {
-      Text(label).bold().font(.caption).frame(width: 23, height: 23).foregroundStyle(
+      Text(label).bold().font(.caption).lineLimit(1).minimumScaleFactor(0.45)
+        .frame(width: 19, height: 19).padding(2).foregroundStyle(
         on ? skin.onAccent : skin.text.opacity(0.82)
       ).background(
         on ? color : (skin.isLight ? skin.grid.opacity(0.095) : .black.opacity(0.38)),

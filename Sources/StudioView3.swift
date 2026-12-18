@@ -108,6 +108,7 @@ struct StudioView3: View {
   @ObservedObject var s: Studio
   @ObservedObject var d: Desk3
   @Environment(\.scenePhase) private var phase
+  @Environment(\.dynamicTypeSize) private var textSize
   @State private var name = ""
   @State private var rename = 0
   @State private var zoom = 1
@@ -396,6 +397,7 @@ struct StudioView3: View {
                 "\(trackCount)   ·   \(barCount)   ·   \(clockText(d.score.duration))"
               )
             ).font(.caption).monospacedDigit().foregroundStyle(skin.muted).lineLimit(1)
+              .minimumScaleFactor(0.45).allowsTightening(true)
           }
         }.buttonStyle(.plain).frame(maxWidth: centered ? 305 : nil, alignment: .leading)
         Spacer(minLength: 0)
@@ -688,7 +690,7 @@ struct StudioView3: View {
           .fixedSize()
       }
       Image(systemName: "music.note").foregroundStyle(skin.accent)
-      Text(tr(d.part.name)).bold().foregroundStyle(skin.accent)
+      Text(tr(d.part.name)).bold().foregroundStyle(skin.accent).minimumScaleFactor(0.6)
       Button {
         details = true
       } label: {
@@ -697,7 +699,10 @@ struct StudioView3: View {
           Label(s.l("详情", "Details"), systemImage: "info.circle")
           Image(systemName: "info.circle")
         }.foregroundStyle(skin.muted)
-      }.buttonStyle(.plain).popover(isPresented: $details) {
+      }.buttonStyle(.plain)
+        .accessibilityLabel(s.l("音轨详情", "Track details"))
+        .accessibilityValue([tr(d.part.name), displayStatus(d.hint), displayStatus(d.meters)].joined(separator: ", "))
+        .popover(isPresented: $details) {
         VStack(alignment: .leading, spacing: 8) {
           Text(tr(d.part.name)).bold()
           Text(displayStatus(d.hint))
@@ -706,8 +711,12 @@ struct StudioView3: View {
           .frame(width: 240, alignment: .leading).padding().presentationCompactAdaptation(.popover)
       }
       Spacer(minLength: 0)
-      Text(displayStatus(d.meters)).monospacedDigit().foregroundStyle(skin.accent)
-    }.font(.caption).lineLimit(1).padding(.horizontal, 5).frame(height: s.lastTake == nil ? 20 : 36)
+      if !textSize.isAccessibilitySize {
+        Text(displayStatus(d.meters)).monospacedDigit().foregroundStyle(skin.accent)
+          .minimumScaleFactor(0.7)
+      }
+    }.font(.caption).lineLimit(1).padding(.horizontal, 5)
+      .frame(minHeight: textSize.isAccessibilitySize ? 44 : (s.lastTake == nil ? 20 : 36))
   }
 }
 
