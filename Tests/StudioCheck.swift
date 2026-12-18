@@ -296,6 +296,15 @@ import SwiftUI
       !Ruler3.labelFits(x: 34, previous: 0, width: 65) &&
       !Ruler3.labelFits(x: 36, previous: 0, width: 65), "ruler labels avoid neighbors and edges")
     let rig = GuitarRig(pedals: (0..<12).map { _ in Pedal(kind: .delay) })
+    for english in [true, false] {
+      let labels = BlueprintLabels3(rig: rig, english: english)
+      let names = rig.edges.map(labels.cable)
+      try check(names.count == 13 && Set(names).count == 13
+        && names.first?.contains(english ? "Input to 1 · " : "输入 到 1 · ") == true
+        && names.last?.hasSuffix(english ? " to Output" : " 到 输出") == true
+        && names.allSatisfy { $0.count < 80 },
+        "All 13 cables between 12 identical pedals have unique localized names")
+    }
     let size = CGSize(width: 366, height: 536)
     let points = BlueprintViewport3.layout(rig, in: size)
     let boxes = points.map { BlueprintViewport3.box($0.key, at: $0.value) }
