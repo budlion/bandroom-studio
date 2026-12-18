@@ -388,144 +388,246 @@ struct RoomPanel3: View {
   }
 }
 
+/// The editor can share a wide window with the mixer. Only the portion
+/// proposed to this panel determines which controls can sit side by side.
+enum ToneLayout3 {
+  case single, split, expanded
+
+  init(width: CGFloat) {
+    self = width < 600 ? .single : width < 868 ? .split : .expanded
+  }
+
+  enum Page: CaseIterable {
+    case performance, samples, scenes
+    var title: String {
+      switch self {
+      case .performance: tr("演奏参数", "Play")
+      case .samples: tr("采样", "Samples")
+      case .scenes: tr("场景", "Scenes")
+      }
+    }
+  }
+
+  var tabs: [Page] {
+    switch self {
+    case .single: Page.allCases
+    case .split: [.samples, .scenes]
+    case .expanded: []
+    }
+  }
+
+  func visibleTab(_ selection: Page) -> Page {
+    self == .split && selection == .performance ? .samples : selection
+  }
+}
+
 struct TonePanel3: View {
   @Environment(\.studioSkin) private var skin
   @ObservedObject var d: Desk3
   var perform: () -> Void
+  @State private var page = ToneLayout3.Page.performance
+
+  #if os(iOS)
+    private let row: CGFloat = 44
+    private let gap: CGFloat = 0
+  #else
+    private let row: CGFloat = 26
+    private let gap: CGFloat = 4
+  #endif
+
   var body: some View {
+    GeometryReader { proxy in
+      let layout = ToneLayout3(width: proxy.size.width)
+      #if os(iOS)
+        let compact = true
+      #else
+        let compact = proxy.size.height < 218
+      #endif
+      HStack(alignment: .top, spacing: 10) {
+        if layout != .single {
+          ScrollView { performance(compact: compact) }
+          Divider()
+        }
+        if layout == .expanded {
+          ScrollView { samples(compact: compact) }
+          Divider()
+          ScrollView { scenes }
+        } else {
+          let selected = layout.visibleTab(page)
+          VStack(spacing: gap) {
+            HStack(spacing: 4) {
+              ForEach(layout.tabs, id: \.self) { tab in
+                Button {
+                  page = tab
+                } label: {
+                  Text(tab.title).font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.75)
+                    .frame(maxWidth: .infinity, minHeight: row)
+                    .foregroundStyle(tab == selected ? skin.onAccent : skin.text)
+                    .background(tab == selected ? skin.accent : skin.surface,
+                                in: RoundedRectangle(cornerRadius: 8))
+                    .contentShape(Rectangle())
+                }.buttonStyle(StudioPress3())
+                  .accessibilityAddTraits(tab == selected ? .isSelected : [])
+              }
+            }
+            ScrollView {
+              switch selected {
+              case .performance: performance(compact: compact)
+              case .samples: samples(compact: compact)
+              case .scenes: scenes
+              }
+            }.id(selected)
+          }.frame(maxWidth: .infinity)
+        }
+      }.padding(.horizontal, 8).padding(.vertical, 2)
+    }
+  }
+
+  private func performance(compact: Bool) -> some View {
     let p = d.part
     let instrument = tr(cn[p.instrument], en[p.instrument])
     let name = tr(p.name)
-    return GeometryReader { proxy in
-      let compact = proxy.size.width < 868
-      let layout =
-        compact
-        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
-        : AnyLayout(HStackLayout(alignment: .top, spacing: 18))
-      ScrollView {
-        layout {
-          VStack(alignment: .leading, spacing: 10) {
-            HStack {
-              Text(name.isEmpty ? instrument : name)
-                .font(.headline).foregroundStyle(skin.accent).lineLimit(1).help(instrument)
-              Spacer(minLength: 6)
-              pad(tr("乐器演奏", "Play instruments"), "pianokeys", true, 28, perform)
-            }.frame(height: 30)
-            if p.instrument == 0 {
-              Picker(
-                tr("音色", "Voice"),
-                selection: Binding(get: { p.piano }, set: { v in d.change { $0.piano = v } })
-              ) {
-                ForEach(PianoVoice.allCases, id: \.self) { item in
-                  Text(tr(item.title(false), item.title(true))).tag(item)
-                }
-              }
-            }
-            ForEach(0..<3, id: \.self) { i in
-              Fader3(
-                [tr("力度", "Velocity"), tr("亮度", "Brightness"), tr("延音", "Sustain")][i], p.tone[i]
-              ) { v in d.change { $0.tone[i] = v } }
-            }
-            HStack {
-              pad(
-                tr("AU 乐器与效果", "Audio Units"), "puzzlepiece.extension",
-                p.au != nil || p.auInstrument != nil
-              ) {
-                d.sheet = .insert
-              }
-              pad(tr("效果蓝图", "Pedal graph"), "arrow.triangle.branch") { d.sheet = .rig }
-            }
-          }.frame(minWidth: compact ? 0 : 282, maxWidth: .infinity, alignment: .leading)
-          separator(compact)
-          VStack(alignment: .leading, spacing: 10) {
-            HStack {
-              Text(tr("多重采样", "Multisamples")).font(.headline).foregroundStyle(skin.accent)
-              Text(
-                tr("\(p.zones.count) 层", p.zones.count == 1 ? "1 layer" : "\(p.zones.count) layers")
-              )
-              .font(.caption.weight(.medium)).foregroundStyle(skin.muted)
-              .padding(.horizontal, 8).padding(.vertical, 3).background(skin.surface, in: Capsule())
-            }.frame(height: 30)
-            Stepper(value: $d.assetRoot, in: 0...127) {
-              parameter(tr("样本根音", "Root note"), pitch(d.assetRoot))
-            }
-            Stepper(value: $d.assetVelocity, in: 1...127) {
-              parameter(tr("力度上限", "Max velocity"), "\(d.assetVelocity)")
-            }
-            HStack {
-              if [7, 8].contains(p.instrument) {
-                pad(tr("载入实录", "Samples")) { d.change { $0.zones = Library3.zones(p.instrument) } }
-              }
-              pad(tr("导入采样层", "Add layer"), "waveform.badge.plus") { d.request("zone") }
-            }.padding(.top, 2)
-            HStack {
-              pad(tr("恢复默认音库", "Reset bank")) {
-                d.change {
-                  $0.zones = []
-                  $0.sample = nil
-                }
-              }.disabled(p.zones.isEmpty && p.sample == nil)
-              Text(tr("相同根音和力度上限的层会被替换。", "Matching root and velocity replace a layer."))
-                .font(.caption).foregroundStyle(skin.muted).fixedSize(
-                  horizontal: false, vertical: true)
-            }
-          }.frame(minWidth: compact ? 0 : 245, maxWidth: .infinity, alignment: .leading)
-          separator(compact)
-          VStack(alignment: .leading, spacing: 10) {
-            Text(tr("轨道效果场景", "Rig scenes")).font(.headline).foregroundStyle(skin.accent).frame(
-              height: 30)
-            Menu(tr("载入效果器预设", "Rig presets")) {
-              ForEach(GuitarRig.presets.indices, id: \.self) { i in
-                Button(tr(GuitarRig.presets[i].0, GuitarRig.presets[i].1)) {
-                  d.change { $0.rig = GuitarRig.presets[i].2 }
-                }
-              }
-            }
-            pad(tr("在光标写入蓝图", "Write rig at cursor"), "plus") {
-              d.change { p in
-                p.rigCues.removeAll { abs($0.beat - d.at) < 0.00001 }
-                p.rigCues.append(RigCue3(beat: d.at, rig: p.rig))
-                p.rigCues.sort { $0.beat < $1.beat }
-              }
-            }
-            if p.rigCues.isEmpty {
-              Text(
-                tr(
-                  "移动光标，然后写入当前效果器设置。播放到这里时将自动切换。",
-                  "Move the cursor and write the current rig to switch effects at that beat.")
-              )
-              .font(.callout).foregroundStyle(skin.muted).fixedSize(
-                horizontal: false, vertical: true)
-            }
-            ForEach(p.rigCues, id: \.beat) { cue in
-              HStack {
-                Button(
-                  String(
-                    format: tr("%.2f 拍 · %d 个效果器", "Beat %.2f · %d pedals"), cue.beat,
-                    cue.rig.pedals.count)
-                ) {
-                  d.seek(cue.beat)
-                  d.change { $0.rig = cue.rig }
-                }
-                Spacer()
-                Button(tr("移除", "Remove")) {
-                  d.change { $0.rigCues.removeAll { $0.beat == cue.beat } }
-                }
-              }
-            }
-          }.frame(minWidth: compact ? 0 : 215, maxWidth: .infinity, alignment: .leading)
-        }.padding(.horizontal, 13).padding(.vertical, 10)
+    return VStack(alignment: .leading, spacing: gap) {
+      HStack(spacing: 5) {
+        if compact {
+          if p.instrument == 0 { voice } else { partName(name, instrument) }
+          play(iconOnly: true)
+          routing(iconOnly: true)
+        } else {
+          partName(name, instrument)
+          play(iconOnly: false)
+        }
+      }.frame(minHeight: row)
+      if !compact && p.instrument == 0 { voice }
+      ForEach(0..<3, id: \.self) { i in
+        Fader3(
+          [tr("力度", "Velocity"), tr("亮度", "Brightness"), tr("延音", "Sustain")][i], p.tone[i]
+        ) { v in d.change { $0.tone[i] = v } }.frame(minHeight: row)
       }
-    }
+      if !compact { HStack(spacing: 4) { routing(iconOnly: false) } }
+    }.frame(maxWidth: .infinity, alignment: .leading)
   }
-  @ViewBuilder private func separator(_ compact: Bool) -> some View {
-    if compact { Divider() } else { Divider().frame(height: 202) }
+  private func partName(_ name: String, _ instrument: String) -> some View {
+    Text(name.isEmpty ? instrument : name)
+      .font(.headline).foregroundStyle(skin.accent).lineLimit(1).help(instrument)
+      .frame(maxWidth: .infinity, alignment: .leading)
+  }
+  private var voice: some View {
+    Picker(
+      tr("音色", "Voice"),
+      selection: Binding(get: { d.part.piano }, set: { v in d.change { $0.piano = v } })
+    ) {
+      ForEach(PianoVoice.allCases, id: \.self) { item in
+        Text(tr(item.title(false), item.title(true))).tag(item)
+      }
+    }.pickerStyle(.menu).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+  }
+  private func play(iconOnly: Bool) -> some View {
+    let title = tr("乐器演奏", "Play instruments")
+    return pad(iconOnly ? "" : title, "pianokeys", true, row, perform).fixedSize()
+      .accessibilityLabel(title).help(title)
+  }
+  @ViewBuilder private func routing(iconOnly: Bool) -> some View {
+    let units = tr("AU 乐器与效果", "Audio Units")
+    let graph = tr("效果蓝图", "Pedal graph")
+    pad(iconOnly ? "" : units, "puzzlepiece.extension",
+        d.part.au != nil || d.part.auInstrument != nil, row) { d.sheet = .insert }
+      .accessibilityLabel(units).help(units)
+    pad(iconOnly ? "" : graph, "arrow.triangle.branch", false, row) { d.sheet = .rig }
+      .accessibilityLabel(graph).help(graph)
+  }
+  private var layers: some View {
+    let count = d.part.zones.count
+    return Text(tr("\(count) 层", count == 1 ? "1 layer" : "\(count) layers"))
+      .font(.caption.weight(.medium)).foregroundStyle(skin.muted)
+      .padding(.horizontal, 6).padding(.vertical, 3).background(skin.surface, in: Capsule())
+  }
+  private func samples(compact: Bool) -> some View {
+    let p = d.part
+    return VStack(alignment: .leading, spacing: compact ? 1 : gap) {
+      if !compact {
+        HStack {
+          Text(tr("多重采样", "Multisamples")).font(.headline).foregroundStyle(skin.accent)
+          layers
+        }.frame(minHeight: 24)
+      }
+      Stepper(value: $d.assetRoot, in: 0...127) {
+        parameter(tr("样本根音", "Root note"), pitch(d.assetRoot))
+      }.frame(minHeight: row)
+      Stepper(value: $d.assetVelocity, in: 1...127) {
+        parameter(tr("力度上限", "Max velocity"), "\(d.assetVelocity)")
+      }.frame(minHeight: row)
+      HStack(spacing: 4) {
+        if compact { layers }
+        if [7, 8].contains(p.instrument) {
+          pad(tr("载入实录", "Samples"), "", false, row) { d.change { $0.zones = Library3.zones(p.instrument) } }
+        }
+        pad(tr("导入采样层", "Add layer"), "waveform.badge.plus", false, row) { d.request("zone") }
+      }
+      HStack {
+        pad(tr("恢复默认音库", "Reset bank"), "", false, row) {
+          d.change {
+            $0.zones = []
+            $0.sample = nil
+          }
+        }.disabled(p.zones.isEmpty && p.sample == nil)
+        Text(tr("相同根音和力度上限的层会被替换。", "Matching root and velocity replace a layer."))
+          .font(.caption).foregroundStyle(skin.muted).fixedSize(
+            horizontal: false, vertical: true)
+      }
+    }.frame(maxWidth: .infinity, alignment: .leading)
+  }
+  private var scenes: some View {
+    let p = d.part
+    return VStack(alignment: .leading, spacing: gap) {
+      Text(tr("轨道效果场景", "Rig scenes")).font(.headline).foregroundStyle(skin.accent).frame(
+        minHeight: 24)
+      Menu(tr("载入效果器预设", "Rig presets")) {
+        ForEach(GuitarRig.presets.indices, id: \.self) { i in
+          Button(tr(GuitarRig.presets[i].0, GuitarRig.presets[i].1)) {
+            d.change { $0.rig = GuitarRig.presets[i].2 }
+          }
+        }
+      }
+      pad(tr("在光标写入蓝图", "Write rig at cursor"), "plus", false, row) {
+        d.change { p in
+          p.rigCues.removeAll { abs($0.beat - d.at) < 0.00001 }
+          p.rigCues.append(RigCue3(beat: d.at, rig: p.rig))
+          p.rigCues.sort { $0.beat < $1.beat }
+        }
+      }
+      if p.rigCues.isEmpty {
+        Text(
+          tr(
+            "移动光标，然后写入当前效果器设置。播放到这里时将自动切换。",
+            "Move the cursor and write the current rig to switch effects at that beat.")
+        )
+        .font(.callout).foregroundStyle(skin.muted).fixedSize(
+          horizontal: false, vertical: true)
+      }
+      ForEach(p.rigCues, id: \.beat) { cue in
+        HStack {
+          Button(
+            String(
+              format: tr("%.2f 拍 · %d 个效果器", "Beat %.2f · %d pedals"), cue.beat,
+              cue.rig.pedals.count)
+          ) {
+            d.seek(cue.beat)
+            d.change { $0.rig = cue.rig }
+          }
+          Spacer()
+          Button(tr("移除", "Remove")) {
+            d.change { $0.rigCues.removeAll { $0.beat == cue.beat } }
+          }
+        }
+      }
+    }.frame(maxWidth: .infinity, alignment: .leading)
   }
   private func parameter(_ name: String, _ value: String) -> some View {
     HStack {
-      Text(name)
-      Spacer()
+      Text(name).lineLimit(1).minimumScaleFactor(0.8)
+      Spacer(minLength: 4)
       Text(value).monospacedDigit().foregroundStyle(skin.accent)
-    }.frame(width: 158)
+    }
   }
 }

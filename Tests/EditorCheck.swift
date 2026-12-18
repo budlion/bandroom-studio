@@ -10,6 +10,91 @@ import SwiftUI
     let pieces = marked.components(separatedBy: "|")
     return StrudelGuide3.guide(pieces.joined(), NSRange(location: pieces[0].utf16.count, length: 0))
   }
+  static func rigLayouts() throws {
+    let previous = StudioLanguage.shared.english
+    defer { StudioLanguage.shared.english = previous }
+    let desk = Desk3(vault: nil)
+    desk.add(0)
+    let rev = desk.revision, score = desk.score
+    func render<V: View>(_ content: V, _ label: String, _ size: CGSize) throws {
+      try autoreleasepool {
+        let skin = StudioSkin.candy
+        let host = NSHostingView(rootView: content.frame(width: size.width, height: size.height)
+          .background(skin.panel).environment(\.studioSkin, skin)
+          .environment(\.colorScheme, skin.scheme))
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size),
+          styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        host.layoutSubtreeIfNeeded()
+        guard let image = host.bitmapImageRepForCachingDisplay(in: host.bounds) else {
+          throw Failure.invalid
+        }
+        host.cacheDisplay(in: host.bounds, to: image)
+        guard let png = image.representation(using: .png, properties: [:]) else {
+          throw Failure.invalid
+        }
+        try check(host.bounds.size == size && png.count > 4096, label + " renders at requested size")
+        try png.write(to: URL(fileURLWithPath: label + ".png"))
+      }
+    }
+    for (width, expected) in [(320, ToneLayout3.single), (599, .single), (600, .split),
+      (867, .split), (868, .expanded)] {
+      let layout = ToneLayout3(width: CGFloat(width))
+      try check(layout == expected && (layout.tabs.isEmpty ||
+        ToneLayout3.Page.allCases.allSatisfy { layout.tabs.contains(layout.visibleTab($0)) }),
+        "Tone panel at \(width) pt always has a visible tab or all columns")
+      StudioLanguage.shared.english = width.isMultiple(of: 2)
+      try render(TonePanel3(d: desk) {}, "EditorTone-\(width)",
+        CGSize(width: width, height: width == 867 ? 144 : 224))
+    }
+    try check(desk.revision == rev && desk.score == score, "Tone reflow preserves the project")
+    typealias Viewport = BlueprintViewport3
+    let dialRow = 3 * Viewport.dialWidth + 2 * Viewport.dialSpacing
+    try check(Viewport.pedalSize.width - dialRow >= Viewport.jackSize &&
+      Viewport.pedalSize.height - 2 * Viewport.switchSize >= Viewport.jackSize &&
+      Viewport(zoom: 0.99).overview && !Viewport(zoom: 1).overview,
+      "Editable jacks clear the dials, power and delete targets at minimum scale")
+    let studio = Studio(restore: false)
+    let size = CGSize(width: 655, height: 210)
+    for count in [1, 5, 12] {
+      let rig = GuitarRig(pedals: (0..<count).map { _ in Pedal(kind: .delay) })
+      let nodes = Viewport.layout(rig, in: size)
+      let boxes = nodes.map { Viewport.box($0.key, at: $0.value) }
+      let camera = Viewport.fit(boxes, in: size)
+      try check(boxes.count == count + 2 && boxes.allSatisfy { box in
+        let a = camera.screen(box.origin)
+        let b = camera.screen(CGPoint(x: box.maxX, y: box.maxY))
+        return a.x >= 23.99 && a.y >= 23.99 && b.x <= size.width - 23.99 &&
+          b.y <= size.height - 23.99
+      }, "RIG-01 \(count) pedals and ports fit the short landscape canvas")
+    }
+    var chain = GuitarRig.parallel
+    chain.positions["in"] = NodePoint(x: 16, y: 220)
+    let saved = BlueprintBookmark3(pedals: chain.pedals.map(\.id), placed: chain.positions,
+      layout: Viewport.layout(chain, in: size), size: size, camera: Viewport(zoom: 1.35, pan: CGPoint(x: 40, y: -95)),
+      selected: chain.pedals[0].id.uuidString, focused: nil)
+    let restored = try JSONDecoder().decode(BlueprintBookmark3.self, from: JSONEncoder().encode(saved))
+    let before = chain
+    let larger = CGSize(width: 1240, height: 570)
+    let moved = restored.camera.resized(from: size, to: larger)
+    let center = restored.camera.world(CGPoint(x: size.width / 2, y: size.height / 2))
+    try check(restored.matches(chain) && restored.selected == saved.selected &&
+      abs(moved.screen(center).x - larger.width / 2) < 0.001 &&
+      abs(moved.screen(center).y - larger.height / 2) < 0.001 &&
+      Viewport.layout(chain, in: size) == Viewport.layout(chain, in: larger),
+      "RIG-01 reopens and resizes a manually placed parallel chain without moving its center")
+    chain.positions["in"]?.x += 50
+    try check(!restored.matches(chain) && !restored.matches(.crunch),
+      "A different layout or chain cannot inherit an unrelated camera")
+    studio.song.rig = before
+    for (width, height) in [(320, 540), (667, 318), (1280, 690)] {
+      studio.enMode = width != 667
+      try render(Blueprint(s: studio), "EditorRig-\(width)", CGSize(width: width, height: height))
+    }
+    try check(studio.song.rig == before, "Blueprint layout leaves graph and positions unchanged")
+  }
   static func panelLayouts() throws {
     let previous = StudioLanguage.shared.english
     defer { StudioLanguage.shared.english = previous }
@@ -79,6 +164,7 @@ import SwiftUI
   }
   static func main() throws {
     let app = NSApplication.shared
+    try rigLayouts()
     func suggestions(_ marked: String) -> [String] { guide(marked).choices.map(\.label) }
     try check(suggestions("no|").first == "note", "call completion")
     try check(suggestions("stack(\n  note(60), s(\"h|\"))") == ["hh", "ht"], "drum context")
