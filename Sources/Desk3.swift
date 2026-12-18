@@ -9,7 +9,7 @@ final class Desk3: ObservableObject {
   @Published private(set) var score: Opus
   @Published var focus: UUID
   @Published var at: Double = 0
-  @Published var tab = 2
+  @Published var tab = 0
   @Published var sheet: Sheet3?
   @Published var hint = "选择音轨与位置，双击轨名可重命名"
   @Published var error = ""

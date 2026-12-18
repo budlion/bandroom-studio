@@ -6,3 +6,6 @@ compile=(xcrun swiftc -swift-version 5 -Onone -j 4 -module-cache-path "$d/cache"
 "$d/devices" "$@"
 "${compile[@]}" Sources/{Exchange3,Notation3}.swift Tests/ExchangeCheck.swift -o "$d/exchange"
 "$d/exchange"
+# Keep layout rules testable without SwiftUI or the audio engine.
+xcrun swiftc -swift-version 5 -module-cache-path "$d/cache" Sources/WorkspaceLayout3.swift Tests/WorkspaceCheck.swift -o "$d/workspace"
+"$d/workspace"

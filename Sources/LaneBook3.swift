@@ -20,6 +20,7 @@ struct LaneBook3: View {
   @State private var jumping = false
   let rename: () -> Void
   var landscape = false
+  var compactRows = false
   var body: some View {
     let style = skin
     let accent = style.accent
@@ -31,14 +32,15 @@ struct LaneBook3: View {
     let tempo = style == .classic ? rgb(0x87c5ad) : style.track(2)
     GeometryReader { g in
       let narrow = g.size.width < 600 || (landscape && g.size.width < 900)
-      let wide = g.size.width >= 1476
       #if os(iOS)
-        let header: CGFloat = narrow ? 168 : wide ? 315 : 252
+        let touch = true
         let row: CGFloat = 44
       #else
-        let header: CGFloat = narrow ? 140 : wide ? 288 : 212
-        let row: CGFloat = 39
+        let touch = false
+        let row: CGFloat = compactRows ? 32 : 39
       #endif
+      let header = StudioLayout3.laneHead(width: g.size.width, touch: touch, landscape: landscape)
+      let pinned = touch && narrow
       let width = max(20, g.size.width - header)
       let clock = d.score.clock
       let range = max(1, (clock.bars.count + zoom - 1) / zoom)
@@ -47,10 +49,22 @@ struct LaneBook3: View {
       let span = clock.start(of: first + range) - start
       let scale = width / max(0.001, span)
       VStack(spacing: 0) {
+        if pinned {
+          HStack(spacing: 6) {
+            Text(tr(d.part.name)).font(.headline).lineLimit(1).foregroundStyle(style.accent)
+            Spacer(minLength: 0)
+            flag("M", d.part.mute, style.isLight ? rgb(0xad3140) : rgb(0xea9372)) {
+              d.change { $0.mute.toggle() }
+            }
+            flag("S", d.part.solo, style.accent) { d.change { $0.solo.toggle() } }
+          }.padding(.horizontal, 6).frame(height: 44).background(style.panel)
+        }
         HStack(spacing: 0) {
           HStack(spacing: 3) {
-            pad("", "chevron.left", false, 26) { d.seek(clock.start(of: max(0, first - range))) }
+            if !pinned {
+              pad("", "chevron.left", false, 26) { d.seek(clock.start(of: max(0, first - range))) }
               .disabled(first == 0).accessibilityLabel(tr("上一页", "Previous page"))
+            }
             Spacer(minLength: 0)
             Button {
               destination = String(d.bar + 1)
@@ -63,7 +77,7 @@ struct LaneBook3: View {
                   Text(String(d.bar + 1)).lineLimit(1).minimumScaleFactor(0.45)
                 }.font(.caption.bold()).monospacedDigit()
                 Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
-              }.foregroundStyle(accent).frame(minHeight: 30).contentShape(Rectangle())
+              }.foregroundStyle(accent).frame(minWidth: pinned ? 92 : 0, minHeight: pinned ? 44 : 30).contentShape(Rectangle())
             }.buttonStyle(.plain)
               .help(tr("跳至小节和缩放", "Go to bar and zoom"))
               .accessibilityLabel(tr("跳至小节和缩放", "Go to bar and zoom"))
@@ -71,9 +85,11 @@ struct LaneBook3: View {
               .accessibilityIdentifier("studio.bar")
               .popover(isPresented: $jumping) { navigation(clock) }
             Spacer(minLength: 0)
-            pad("", "chevron.right", false, 26) {
+            if !pinned {
+              pad("", "chevron.right", false, 26) {
               d.seek(clock.start(of: min(first + range, clock.bars.count - 1)))
             }.disabled(first + range >= clock.bars.count).accessibilityLabel(tr("下一页", "Next page"))
+            }
           }.padding(.horizontal, 5).frame(width: header)
           Canvas { ctx, size in
             var previous: CGFloat = -36
@@ -105,7 +121,7 @@ struct LaneBook3: View {
             }
           }.frame(width: width).contentShape(Rectangle()).gesture(
             DragGesture(minimumDistance: 0).onChanged { v in d.seek(start + v.location.x / scale) })
-        }.frame(height: 36).background(style == .classic ? rgb(0x302b23) : style.surface)
+        }.frame(height: pinned ? 44 : StudioLayout3.ruler).background(style == .classic ? rgb(0x302b23) : style.surface)
         ScrollViewReader { proxy in
           ScrollView {
             LazyVStack(spacing: 1) {
@@ -113,7 +129,7 @@ struct LaneBook3: View {
                 let selected = p.id == d.focus
                 let color = style.track(p.instrument)
                 HStack(spacing: 0) {
-                  trackHeader(p, i, narrow: narrow, style: style)
+                  trackHeader(p, i, narrow: narrow, pinned: pinned, style: style)
                     .frame(width: header, height: row)
                   Canvas { ctx, size in
                     var grid = Path()
@@ -130,7 +146,7 @@ struct LaneBook3: View {
                     for note in p.notes
                     where note.start + note.duration >= start && note.start < start + span {
                       let x = (note.start - start) * scale
-                      let y = 31 - Double(note.pitch - lo) / Double(max(1, hi - lo)) * 25
+                      let y = row - 8 - Double(note.pitch - lo) / Double(max(1, hi - lo)) * (row - 14)
                       let w = max(1.6, note.duration * scale - 0.45)
                       ctx.fill(
                         Path(
@@ -143,14 +159,14 @@ struct LaneBook3: View {
                       let end = clock.beat(clock.seconds(c.start) + c.duration)
                       let rect = CGRect(
                         x: (c.start - start) * scale, y: 4, width: (end - c.start) * scale,
-                        height: 31)
+                        height: row - 8)
                       ctx.fill(
                         Path(roundedRect: rect, cornerRadius: 3),
                         with: .color(color.opacity(style.isLight ? 0.18 : 0.35)))
                       ctx.draw(
                         Text(String(tr(c.name).prefix(16))).font(.caption2).foregroundColor(
                           textColor),
-                        at: CGPoint(x: rect.minX + 3, y: 19), anchor: .leading)
+                        at: CGPoint(x: rect.minX + 3, y: row / 2), anchor: .leading)
                     }
                     for cue in p.rigCues {
                       ctx.fill(
@@ -173,7 +189,7 @@ struct LaneBook3: View {
           }.onChange(of: d.focus, initial: true) { _, id in proxy.scrollTo(id) }
         }
       }.overlay(alignment: .topLeading) {
-        Rectangle().fill(accent.opacity(0.92)).frame(width: 1.3).offset(
+        Rectangle().fill(accent.opacity(0.92)).frame(width: 1.3).padding(.top, pinned ? 44 : 0).offset(
           x: header + (d.at - start) * scale
         ).allowsHitTesting(false)
       }
@@ -202,6 +218,17 @@ struct LaneBook3: View {
       if target == nil {
         Text(tr("请输入 1 到 \(count) 的整数", "Enter a bar from 1 to \(count)")).font(.caption)
       }
+      HStack {
+        let page = max(1, (count + zoom - 1) / zoom)
+        Button(tr("上一页", "Previous page")) {
+          d.seek(clock.start(of: max(0, (d.bar / page - 1) * page)))
+          jumping = false
+        }.disabled(d.bar < page)
+        Button(tr("下一页", "Next page")) {
+          d.seek(clock.start(of: min(count - 1, (d.bar / page + 1) * page)))
+          jumping = false
+        }.disabled((d.bar / page + 1) * page >= count)
+      }.buttonStyle(.bordered)
       Divider()
       HStack {
         Button(tr("全曲", "Fit song")) { zoom = 1 }.disabled(zoom == 1)
@@ -219,7 +246,7 @@ struct LaneBook3: View {
     jumping = false
   }
 
-  private func trackHeader(_ p: Part3, _ i: Int, narrow: Bool, style: StudioSkin) -> some View {
+  private func trackHeader(_ p: Part3, _ i: Int, narrow: Bool, pinned: Bool, style: StudioSkin) -> some View {
     let selected = p.id == d.focus
     let color = style.track(p.instrument)
     let candy = style.isCandy
@@ -243,7 +270,7 @@ struct LaneBook3: View {
           .system(size: 13, weight: .semibold, design: candy ? .rounded : .default)
         )
         .lineLimit(1).accessibilityLabel(tr("第 \(i+1) 轨，\(p.name)", "Track \(i+1), \(tr(p.name))"))
-        if !narrow {
+        if !narrow && !compactRows {
           Text(subtitle(p)).font(.system(size: 10))
             .foregroundStyle(style == .classic ? Color.secondary : style.muted)
             .lineLimit(1)
@@ -254,7 +281,16 @@ struct LaneBook3: View {
           rename()
         }
         .onTapGesture { d.focus = p.id }
-      flag("M", p.mute, style.isLight ? rgb(0xad3140) : rgb(0xea9372)) {
+        .help(tr(p.name) + " · " + subtitle(p))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { d.focus = p.id }
+      if pinned {
+        if p.mute || p.solo {
+          Text((p.mute ? "M" : "") + (p.solo ? "S" : "")).font(.caption2.bold())
+            .foregroundStyle(style.accent)
+        }
+      } else {
+        flag("M", p.mute, style.isLight ? rgb(0xad3140) : rgb(0xea9372)) {
         var v = p
         v.mute.toggle()
         d.apply(v)
@@ -263,6 +299,7 @@ struct LaneBook3: View {
         var v = p
         v.solo.toggle()
         d.apply(v)
+      }
       }
     }.padding(.trailing, 5).frame(maxHeight: .infinity)
       .background { RoundedRectangle(cornerRadius: candy ? 8 : 0).fill(fill).motion3(selected) }

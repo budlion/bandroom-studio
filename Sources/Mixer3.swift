@@ -161,6 +161,8 @@ private struct Strip3: View {
   let index: Int
   let current: Bool
   let others: [Part3]
+  let narrow: Bool
+  @State private var expanded = false
   let focus: () -> Void
   let apply: (Part3) -> Void
   @State private var duck: Double?
@@ -226,6 +228,36 @@ private struct Strip3: View {
         edit { $0.mute.toggle() }
       }
       toggle("S", part.solo, skin.accent) { edit { $0.solo.toggle() } }
+    }
+  }
+  private var narrowStrip: some View {
+    VStack(spacing: 3) {
+      Button(action: focus) {
+        Text(tr(part.name)).lineLimit(1).frame(maxWidth: .infinity)
+          .font(.system(size: 12, weight: .semibold)).foregroundStyle(current ? skin.accent : skin.text)
+      }.buttonStyle(.plain).help(tr(part.name))
+      HStack(spacing: 4) {
+        Volume3(value: part.volume, automated: curve("volume")) { set("volume", \.volume, $0) }
+        VStack(spacing: 7) {
+          Dial3(title: tr("声像", "Pan"), amount: part.pan, limits: -1...1, color: shade,
+            automated: curve("pan"), isPan: true) { set("pan", \.pan, $0) }
+          toggle("M", part.mute, mixSea3) { edit { $0.mute.toggle() } }
+          toggle("S", part.solo, skin.accent) { edit { $0.solo.toggle() } }
+        }
+      }
+      Button {
+        expanded = true
+      } label: {
+        Label(tr("详情", "Details"), systemImage: "slider.horizontal.3").font(.caption)
+      }.buttonStyle(.plain).foregroundStyle(shade)
+        .popover(isPresented: $expanded) {
+          VStack(spacing: 8) {
+            Text(tr(part.name)).font(.headline)
+            controls
+            key
+          }.frame(width: 170).padding().background(skin.panel)
+            .presentationCompactAdaptation(.popover)
+        }
     }
   }
   private var controls: some View {
@@ -309,11 +341,13 @@ private struct Strip3: View {
       : [current ? skin.selected : skin.surface, skin.panel]
     let corners = RoundedRectangle(cornerRadius: skin.isCandy ? 16 : 8)
     VStack(spacing: 6) {
-      header
-      controls
-      key
+      if narrow { narrowStrip } else {
+        header
+        controls
+        key
+      }
     }.padding(.horizontal, 7).padding(.vertical, 7)
-      .frame(width: Mixer3.stripWidth)
+      .frame(width: narrow ? StudioLayout3.strip : Mixer3.stripWidth)
       .background(
         LinearGradient(
           colors: colors, startPoint: .top, endPoint: .bottom), in: corners
@@ -334,7 +368,8 @@ struct Mixer3: View {
   #else
     static let stripWidth: CGFloat = 166
   #endif
-  static let spacing: CGFloat = 7
+  static let spacing = StudioLayout3.stripGap
+  var narrow = false
   @Environment(\.accessibilityReduceMotion) private var reduced
   @Environment(\.studioSkin) private var skin
   let score: Opus
@@ -348,7 +383,7 @@ struct Mixer3: View {
           ForEach(Array(score.parts.enumerated()), id: \.element.id) { index, p in
             Strip3(
               part: p, index: index, current: p.id == selected,
-              others: score.parts.filter { $0.id != p.id }
+              others: score.parts.filter { $0.id != p.id }, narrow: narrow
             ) {
               focus(p.id)
             } apply: { updated in
@@ -358,13 +393,14 @@ struct Mixer3: View {
               apply(changed)
             }.id(p.id)
           }
-        }.padding(.horizontal, 5).padding(.vertical, 5)
+        }.scrollTargetLayout().padding(.horizontal, 5).padding(.vertical, 5)
       }
+      .scrollTargetBehavior(.viewAligned)
       .onAppear { proxy.scrollTo(selected, anchor: .center) }
       .onChange(of: selected) { _, id in
         withAnimation(StudioMotion3.navigation.curve(reduced: reduced)) { proxy.scrollTo(id, anchor: .center) }
       }
-    }.frame(minHeight: 260, idealHeight: 268, maxHeight: 286)
+    }.frame(minHeight: narrow ? 212 : 260, idealHeight: narrow ? 214 : 268, maxHeight: 286)
       .background(skin == .classic ? rgb(0x151515) : skin.base)
   }
 }

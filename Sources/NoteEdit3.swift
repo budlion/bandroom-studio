@@ -53,8 +53,10 @@ struct NoteEdit3: View {
   }
   private var end: Double { start + span }
   private var left: Double { drum ? 57 : 46 }
-  private let ruler = 19.0
-  private var row: Double { (164 - ruler) / Double(max(1, rows)) }
+  var pianoHeight: Double = 164
+  private var geometry: PitchGrid3 { PitchGrid3(height: pianoHeight, rows: rows) }
+  private var ruler: Double { geometry.ruler }
+  private var row: Double { geometry.row }
   private func label(_ n: Int) -> String {
     guard drum else { return pitch(n) }
     return tr(
@@ -340,7 +342,7 @@ struct NoteEdit3: View {
     guard width > left else { return }
     let unit = (width - left) / span
     func beat(_ p: CGPoint) -> Double { clip(start + (p.x - left) / unit, 0, clock.length) }
-    func key(_ p: CGPoint) -> Int { clip(top - Int(floor((p.y - ruler) / row)), first, top) }
+    func key(_ p: CGPoint) -> Int { geometry.pitch(y: p.y, top: top) }
     if drag == nil {
       let p = g.startLocation
       let position = beat(p)
@@ -505,7 +507,7 @@ struct NoteEdit3: View {
           DragGesture(minimumDistance: 0).onChanged { gesture($0, geo.size.width, false) }.onEnded {
             gesture($0, geo.size.width, true)
           })
-    }.frame(height: 164)
+    }.frame(height: pianoHeight)
   }
 }
 private struct BarSelection3: Identifiable {
