@@ -102,6 +102,7 @@ extension StudioView3 {
         Text(tr(d.score.title))
         Divider()
       }
+      compareRigs
       Button(s.l("学习中心", "Learning center"), systemImage: "book") { show(.learn) }
       Divider()
       Button(s.l("新建空白工程", "New blank project")) {
@@ -203,7 +204,14 @@ extension StudioView3 {
     }.menuStyle(.borderlessButton).fixedSize()
   }
 
+  @ViewBuilder private var compareRigs: some View {
+    if [1, 4].contains(d.part.instrument) {
+      Button(s.l("效果器对比", "Compare rigs")) { show(.rigCompare) }
+    }
+  }
+
   @ViewBuilder private var trackActions: some View {
+        compareRigs
         Button(s.l("轨道改名", "Rename track")) { editName(2) }
         Button(s.l("上移", "Move up")) { d.update { $0.parts.swapAt(d.index, d.index - 1) } }
           .disabled(d.index == 0)

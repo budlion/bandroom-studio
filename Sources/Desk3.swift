@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum Sheet3: String, Identifiable {
-  case capture, take, insert, rig, script, versions, assistant, loop, learn
+  case capture, take, insert, rig, script, versions, assistant, loop, learn, rigCompare
   var id: String { rawValue }
 }
 final class Desk3: ObservableObject {

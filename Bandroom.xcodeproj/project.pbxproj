@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		021DF4BD26A990419F7D9E88 /* Strudel3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CE6054038EC4D89DED6CA0F /* Strudel3.swift */; };
+		03ADA080F2893C18E97C41B7 /* RigCompare3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94185EFDF67752E162BA3B86 /* RigCompare3.swift */; };
 		03AF68F18CEDB149B69325BE /* Practice3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0287FC3711A6058A6ACBD007 /* Practice3.swift */; };
 		03CE179F2B1A265791CC951C /* score.js in Resources */ = {isa = PBXBuildFile; fileRef = 249680F9BF68D94FA1521594 /* score.js */; };
 		062A59D115FBCB5B626C37D2 /* Desk3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71D3477D1FD1EE9407414EE0 /* Desk3.swift */; };
@@ -147,6 +148,7 @@
 		7D43B27169AB502220F1B389 /* Practice3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0287FC3711A6058A6ACBD007 /* Practice3.swift */; };
 		7F1C832869AFD82890280C38 /* Erhu74.wav in Resources */ = {isa = PBXBuildFile; fileRef = 583AF26AF3CACDFC7CD919FB /* Erhu74.wav */; };
 		7FCA11BCEA2DAFE75125B033 /* SpaceIR.wav in Resources */ = {isa = PBXBuildFile; fileRef = 3F35A8E25D81E2A5F6C389C1 /* SpaceIR.wav */; };
+		80226C6044572FDB29328DE1 /* RigCompare3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94185EFDF67752E162BA3B86 /* RigCompare3.swift */; };
 		80272C28440F5130DC77DB2A /* Zheng72.wav in Resources */ = {isa = PBXBuildFile; fileRef = D99DD447C8623B468E0D4006 /* Zheng72.wav */; };
 		8095B5F960D3D9343E8FB384 /* Zheng48.wav in Resources */ = {isa = PBXBuildFile; fileRef = 3EB727F43B82D4C394DC70CC /* Zheng48.wav */; };
 		809775EB6743155DD4A57A28 /* Zheng38.wav in Resources */ = {isa = PBXBuildFile; fileRef = 1EF5FB86208A6B7FA8C49E22 /* Zheng38.wav */; };
@@ -351,6 +353,7 @@
 		8D94AC4F2071E7A4F73D5ED3 /* 0.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = 0.png; sourceTree = "<group>"; };
 		90C39FC3FB2FF04057D37357 /* LessonCatalog3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonCatalog3.swift; sourceTree = "<group>"; };
 		912AB87A149D4F7874136847 /* Zheng69.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Zheng69.wav; sourceTree = "<group>"; };
+		94185EFDF67752E162BA3B86 /* RigCompare3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RigCompare3.swift; sourceTree = "<group>"; };
 		9426DF0B1B4E2FFC8B2E7D06 /* abcjs-License.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "abcjs-License.txt"; sourceTree = "<group>"; };
 		97195B0B1C9E20B974FC9775 /* 2.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = 2.png; sourceTree = "<group>"; };
 		99FACF044838BA680FAC90F5 /* Preview3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preview3.swift; sourceTree = "<group>"; };
@@ -489,6 +492,7 @@
 				43A9D5BD6D523B46476DBEE0 /* Rack.swift */,
 				BDD2DEAEFDDBA4BE761EABAF /* Render3.swift */,
 				0E634CA1560BBCDC5E596AC9 /* ReverbPanel.swift */,
+				94185EFDF67752E162BA3B86 /* RigCompare3.swift */,
 				E9B180452BFB8840CDA86690 /* Roll.swift */,
 				5E372B2FE8D6BAAFFA8B590C /* Routing.swift */,
 				9E5F00FC0201A747A1977BB3 /* Runner3.swift */,
@@ -831,6 +835,7 @@
 				206D0FF982E0509167ED3491 /* Rack.swift in Sources */,
 				12173372405B9C2F200AAF7F /* Render3.swift in Sources */,
 				15F89D74F6F2DA7BE1435694 /* ReverbPanel.swift in Sources */,
+				80226C6044572FDB29328DE1 /* RigCompare3.swift in Sources */,
 				6FBAC5214E84A7DF1EACEA34 /* Roll.swift in Sources */,
 				9D27D5485FCABFD96743630F /* Routing.swift in Sources */,
 				F9713BE939A9BBB7DD9C70C0 /* Runner3.swift in Sources */,
@@ -916,6 +921,7 @@
 				98602031328CAF6DF10B7C89 /* Rack.swift in Sources */,
 				E3A5EC25EEC6EE8BA7776AE0 /* Render3.swift in Sources */,
 				52962933354B24C37944701E /* ReverbPanel.swift in Sources */,
+				03ADA080F2893C18E97C41B7 /* RigCompare3.swift in Sources */,
 				BEBF3D5F19F9B3F0818CFD7F /* Roll.swift in Sources */,
 				B533D3854C89FE2161E76ABB /* Routing.swift in Sources */,
 				28D8EAE09963BCB6ABECA117 /* Runner3.swift in Sources */,
