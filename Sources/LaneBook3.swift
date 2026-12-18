@@ -19,6 +19,7 @@ struct LaneBook3: View {
   @State private var destination = ""
   @State private var jumping = false
   let rename: () -> Void
+  var landscape = false
   var body: some View {
     let style = skin
     let accent = style.accent
@@ -29,12 +30,13 @@ struct LaneBook3: View {
     let noteOpacity = style.isLight ? 0.57 : (candy ? 0.53 : 0.46)
     let tempo = style == .classic ? rgb(0x87c5ad) : style.track(2)
     GeometryReader { g in
-      let narrow = g.size.width < 600
+      let narrow = g.size.width < 600 || (landscape && g.size.width < 900)
+      let wide = g.size.width >= 1476
       #if os(iOS)
-        let header: CGFloat = narrow ? 168 : 252
+        let header: CGFloat = narrow ? 168 : wide ? 315 : 252
         let row: CGFloat = 44
       #else
-        let header: CGFloat = narrow ? 140 : 212
+        let header: CGFloat = narrow ? 140 : wide ? 288 : 212
         let row: CGFloat = 39
       #endif
       let width = max(20, g.size.width - header)
@@ -163,7 +165,7 @@ struct LaneBook3: View {
                 }.id(p.id)
               }
             }
-          }.onChange(of: d.focus) { _, id in proxy.scrollTo(id) }
+          }.onChange(of: d.focus, initial: true) { _, id in proxy.scrollTo(id) }
         }
       }.overlay(alignment: .topLeading) {
         Rectangle().fill(accent.opacity(0.92)).frame(width: 1.3).offset(

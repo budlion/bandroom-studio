@@ -22,6 +22,8 @@ import SwiftUI
     for (width, height, lang, skin) in [
       (390.0, 580.0, true, StudioSkin.candy), (390.0, 580.0, false, .candy),
       (718.0, 500.0, true, .candyBlue),
+      (667.0, 302.0, true, .candy), (844.0, 315.0, false, .candyGreen),
+      (1536.0, 580.0, true, .candyPink), (393.0, 770.0, true, .candy),
     ] {
       StudioLanguage.shared.english = lang
       try check(
@@ -59,8 +61,18 @@ import SwiftUI
       try image.representation(using: .png, properties: [:])?.write(
         to: root.appendingPathComponent(id + ".png"))
       let frame = editor.convert(editor.visibleRect, to: host)
+      let size = CGSize(width: width - 32, height: height - 32)
+      let rail = StrudelPanel3.sidebar(size)
+      let expected = width >= 1000 || (height < 400 && width >= 600)
+      try check((rail != nil) == expected, id + " appropriate inspector placement")
+      let usable = size.width - (rail ?? 0)
+      if let rail {
+        try check(
+          frame.maxX < width - rail && frame.height > height * 0.45, id + " separate code and tools"
+        )
+      }
       try check(
-        host.bounds.contains(frame) && frame.width > width * 0.7 && frame.height >= 90
+        host.bounds.contains(frame) && frame.width > usable * 0.75 && frame.height >= 90
           && editor.selectedRange().location == token.location,
         id + " editor and selection remain visible")
     }

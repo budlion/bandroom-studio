@@ -11,13 +11,21 @@ struct BlueprintViewport3 {
   var overview: Bool { zoom < 0.9 }
   static let jackSize: CGFloat = 44
 
+  // A phone in landscape has space for a single row of tools. Use the real
+  // available size after safe area insets, not the device's screen bounds.
+  static func shortToolbar(in size: CGSize) -> Bool {
+    size.height <= 480 && size.width >= 530 && size.width > size.height
+  }
+
   func resized(from old: CGSize, to new: CGSize) -> Self {
     Self(zoom: zoom, pan: CGPoint(x: pan.x + (new.width - old.width) / 2,
                                  y: pan.y + (new.height - old.height) / 2))
   }
 
   static func focused(on point: CGPoint, in size: CGSize, scale: CGFloat = 1.5) -> Self {
-    let z = min(maximum, max(1, scale))
+    let pedal = box("pedal", at: .zero)
+    let z = max(0.9, min(maximum, max(1, scale),
+      (size.width - jackSize - 4) / pedal.width, (size.height - 16) / pedal.height))
     return Self(zoom: z, pan: CGPoint(x: size.width / 2 - point.x * z,
                                     y: size.height / 2 - point.y * z))
   }
@@ -39,8 +47,10 @@ struct BlueprintViewport3 {
       return Self()
     }
     // Jacks and their hit areas stay a constant size at every zoom level.
+    // Give the dials extra room on panoramic displays without changing saved positions.
+    let ceiling = min(1.8, max(1.2, size.width / 1320))
     let z = min(
-      1.2, max(1, size.width - 48) / bounds.width, max(1, size.height - 48) / bounds.height)
+      ceiling, max(1, size.width - 48) / bounds.width, max(1, size.height - 48) / bounds.height)
     return Self(
       zoom: z,
       pan: CGPoint(x: size.width / 2 - bounds.midX * z, y: size.height / 2 - bounds.midY * z))
@@ -118,6 +128,7 @@ struct Blueprint: View {
   @State private var notice = ""
   @State private var viewport = CGSize.zero
   @State private var manualView = false
+  @State private var focusedNode: String?
   @State private var redo = [GuitarRig]()
   @State private var history = [GuitarRig]()
   private var zoom: CGFloat { camera.zoom }
@@ -184,6 +195,7 @@ struct Blueprint: View {
     guard size.width > 0, size.height > 0 else { return }
     let points = BlueprintViewport3.layout(rig, in: size)
     manualView = false
+    focusedNode = nil
     positions = points
     moveCamera(to: .fit(points.map { BlueprintViewport3.box($0.key, at: $0.value) }, in: size), animated: animated)
   }
@@ -191,13 +203,16 @@ struct Blueprint: View {
     guard size.width > 0, size.height > 0 else { return }
     let old = viewport
     viewport = size
-    if manualView && old.width > 0 && old.height > 0 {
+    if let id = focusedNode, ids.contains(id) {
+      moveCamera(to: .focused(on: world(id), in: size), animated: false)
+    } else if manualView && old.width > 0 && old.height > 0 {
       moveCamera(to: (destination ?? camera).resized(from: old, to: size), animated: false)
     } else {
       fit(size)
     }
   }
   private func refreshLayout() {
+    focusedNode = nil
     guard manualView else { fit(viewport); return }
     // Keep the nearest surviving pedal at its current screen point after a reflow.
     let center = camera.world(CGPoint(x: viewport.width / 2, y: viewport.height / 2))
@@ -221,87 +236,130 @@ struct Blueprint: View {
     edge = nil
     notice = ""
     manualView = true
+    focusedNode = id
     moveCamera(to: .focused(on: world(id), in: viewport), animated: true)
   }
   private func magnify(_ value: CGFloat) {
     manualView = true
+    focusedNode = nil
     let target = camera.zoomed(to: value, around: CGPoint(x: viewport.width / 2, y: viewport.height / 2))
     moveCamera(to: target, animated: true)
   }
 
-  var body: some View {
+  private var buttonSize: CGFloat {
+    #if os(iOS)
+      44
+    #else
+      32
+    #endif
+  }
+
+  private func historyControls(_ height: CGFloat) -> some View {
+    HStack(spacing: 5) {
+      pad("", "arrow.uturn.backward", false, height) { step(false) }.disabled(history.isEmpty)
+        .accessibilityLabel(l("撤销", "Undo")).help(l("撤销", "Undo"))
+      pad("", "arrow.uturn.forward", false, height) { step(true) }.disabled(redo.isEmpty)
+        .accessibilityLabel(l("重做", "Redo")).help(l("重做", "Redo"))
+      pad(l("完成", "Done"), "", true, height) { s.sheet = "" }
+    }.fixedSize()
+  }
+
+  private var regularTools: some View {
     VStack(spacing: 8) {
       HStack {
         Image(systemName: "point.3.connected.trianglepath.dotted").foregroundStyle(mint)
         Text(l("吉他效果器蓝图", "Guitar blueprint")).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
-        Spacer()
+        Spacer(minLength: 5)
         #if os(macOS)
           WindowZoom3()
         #endif
-        pad("", "arrow.uturn.backward", false, 30) { step(false) }.disabled(history.isEmpty)
-        pad("", "arrow.uturn.forward", false, 30) { step(true) }.disabled(redo.isEmpty)
-        pad(l("完成", "Done"), "", true, 30) { s.sheet = "" }
+        historyControls(buttonSize)
       }
       ViewThatFits(in: .horizontal) {
         HStack {
           controls(compact: false).fixedSize()
           Spacer()
-          zoomControls.fixedSize()
+          zoomControls().fixedSize()
         }
         HStack {
           controls(compact: true).fixedSize()
           Spacer()
-          zoomControls.fixedSize()
+          zoomControls().fixedSize()
         }
         VStack(spacing: 6) {
           controls(compact: true)
-          zoomControls
+          zoomControls()
         }
       }
-      GeometryReader { g in
-        ZStack(alignment: .topLeading) {
-          background
-          if camera.overview {
-            ForEach(ids, id: \.self) { id in overviewNode(id) }
-          } else {
-            ForEach(rig.pedals) { p in
-              pedal(p).scaleEffect(zoom).position(screen(p.id.uuidString))
-                .zIndex(moving == p.id.uuidString ? 3 : 1)
-            }
-            terminal(true)
-            terminal(false)
-            ForEach(ids, id: \.self) { id in
-              if id != "in" { jack(Jack(id: id, send: false)) }
-              if id != "out" { jack(Jack(id: id, send: true)) }
-            }
+    }
+  }
+
+  private func landscapeTools(_ width: CGFloat) -> some View {
+    HStack(spacing: 4) {
+      controls(compact: true, landscapeWidth: width).fixedSize()
+      Spacer(minLength: 0)
+      zoomControls(landscapeWidth: width).fixedSize()
+      Spacer(minLength: 0)
+      #if os(macOS)
+        if width >= 630 { WindowZoom3() }
+      #endif
+      historyControls(44)
+    }
+  }
+
+  private var graph: some View {
+    GeometryReader { g in
+      ZStack(alignment: .topLeading) {
+        background
+        if camera.overview {
+          ForEach(ids, id: \.self) { id in overviewNode(id) }
+        } else {
+          ForEach(rig.pedals) { p in
+            pedal(p).scaleEffect(zoom).position(screen(p.id.uuidString))
+              .zIndex(moving == p.id.uuidString ? 3 : 1)
           }
-        }.frame(width: g.size.width, height: g.size.height)
-          .coordinateSpace(name: space)
-          .contentShape(Rectangle())
-          .clipShape(RoundedRectangle(cornerRadius: 9))
-          .overlay(
-            RoundedRectangle(cornerRadius: 9).stroke(skin.grid.opacity(0.18)).allowsHitTesting(
-              false)
-          )
-          .onChange(of: g.size, initial: true) { _, sz in resize(sz) }
-          .onChange(of: ids) { _, _ in refreshLayout() }
-          .simultaneousGesture(
-            MagnifyGesture().onChanged { value in
-              guard moving == nil, lineEnd == nil else { return }
-              interrupt()
-              manualView = true
-              let start = zoomStart ?? camera
-              zoomStart = start
-              panStart = nil
-              let anchor = CGPoint(
-                x: value.startAnchor.x * g.size.width, y: value.startAnchor.y * g.size.height)
-              camera = start.zoomed(to: start.zoom * value.magnification, around: anchor)
-            }.onEnded { _ in zoomStart = nil })
-      }
-      footer.settle3(edge?.endpoints, .selection, travel: 2)
-    }.padding(12).frame(
-      idealWidth: 1180, maxWidth: .infinity, minHeight: 285, idealHeight: 740, maxHeight: .infinity
-    )
+          terminal(true)
+          terminal(false)
+          ForEach(ids, id: \.self) { id in
+            if id != "in" { jack(Jack(id: id, send: false)) }
+            if id != "out" { jack(Jack(id: id, send: true)) }
+          }
+        }
+      }.frame(width: g.size.width, height: g.size.height)
+        .coordinateSpace(name: space)
+        .contentShape(Rectangle())
+        .clipShape(RoundedRectangle(cornerRadius: 9))
+        .overlay(
+          RoundedRectangle(cornerRadius: 9).stroke(skin.grid.opacity(0.18)).allowsHitTesting(
+            false)
+        )
+        .onChange(of: g.size, initial: true) { _, sz in resize(sz) }
+        .onChange(of: ids) { _, _ in refreshLayout() }
+        .simultaneousGesture(
+          MagnifyGesture().onChanged { value in
+            guard moving == nil, lineEnd == nil else { return }
+            interrupt()
+            manualView = true
+            focusedNode = nil
+            let start = zoomStart ?? camera
+            zoomStart = start
+            panStart = nil
+            let anchor = CGPoint(
+              x: value.startAnchor.x * g.size.width, y: value.startAnchor.y * g.size.height)
+            camera = start.zoomed(to: start.zoom * value.magnification, around: anchor)
+          }.onEnded { _ in zoomStart = nil })
+    }
+  }
+
+  var body: some View {
+    GeometryReader { bounds in
+      let short = BlueprintViewport3.shortToolbar(in: bounds.size)
+      VStack(spacing: short ? 4 : 8) {
+        if short { landscapeTools(bounds.size.width) } else { regularTools }
+        graph
+        footer.settle3(edge?.endpoints, .selection, travel: 2)
+      }.padding(short ? 6 : 12)
+    }.frame(idealWidth: 1180, maxWidth: .infinity, idealHeight: 740, maxHeight: .infinity)
     .background(finish([0x282a2e, 0x141517], [skin.surface, skin.panel]))
     .preferredColorScheme(skin.scheme).buttonStyle(.plain)
     .onDisappear { interrupt() }
@@ -316,6 +374,8 @@ struct Blueprint: View {
     let item = rig.pedals.first { $0.id.uuidString == id }
     let tint = item == nil ? skin.accent : skin.track(max(0, index - 1))
     let label = title(id)
+    let short = item == nil && s.enMode && box.width * zoom < 46
+    let caption = short ? (id == "in" ? "IN" : "OUT") : label
     return Button {
       focus(id)
     } label: {
@@ -323,7 +383,7 @@ struct Blueprint: View {
         if item != nil && box.height * zoom > 51 {
           Text(String(format: "%02d", index)).font(.caption2.monospacedDigit())
         }
-        Text(label).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.65)
+        Text(caption).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.65)
         if item?.on == false && box.height * zoom > 73 {
           Text(l("旁通", "Bypassed")).font(.caption2)
         }
@@ -331,40 +391,54 @@ struct Blueprint: View {
         .frame(width: max(1, box.width * zoom), height: max(1, box.height * zoom))
         .background(skin.panel, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(tint, lineWidth: 1.4))
-        .contentShape(Rectangle())
+        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
     }.buttonStyle(StudioPress3()).position(screen(id)).zIndex(1)
       .accessibilityLabel(l("放大编辑", "Zoom to edit") + " " + label)
   }
 
-  private func controls(compact: Bool) -> some View {
-    HStack(spacing: 6) {
-      pad(l("试听", "Test"), "play.fill", true, 30) { s.auditionRig() }
+  private func controls(compact: Bool, landscapeWidth: CGFloat? = nil) -> some View {
+    let short = landscapeWidth != nil
+    let symbolsOnly = (landscapeWidth ?? .infinity) < 760
+    let menuBypass = (landscapeWidth ?? .infinity) < 630
+    let height: CGFloat = short ? 44 : buttonSize
+    return HStack(spacing: short ? 4 : 6) {
+      pad(symbolsOnly ? "" : l("试听", "Test"), "play.fill", true, height) { s.auditionRig() }
+        .accessibilityLabel(l("试听", "Test")).help(l("试听", "Test"))
       Menu {
         ForEach(EffectKind.allCases, id: \.rawValue) { kind in
           Button(kind.title(s.enMode)) { add(kind) }
         }
       } label: {
-        face(l("添加节点", "Add node"), "plus", false, 30)
-      }.fixedSize().disabled(rig.pedals.count >= 12)
-      pad(compact ? "" : l("总旁通", "Bypass"), "power", rig.bypass, 30) {
-        var next = rig
-        next.bypass.toggle()
-        commit(next)
-      }.help(l("总旁通", "Bypass")).accessibilityLabel(l("总旁通", "Bypass"))
+        face(symbolsOnly ? "" : l("添加节点", "Add node"), "plus", false, height)
+      }.menuIndicator(.hidden).accessibilityLabel(l("添加节点", "Add node"))
+        .help(l("添加节点", "Add node")).fixedSize().disabled(rig.pedals.count >= 12)
+      if !menuBypass {
+        pad(compact ? "" : l("总旁通", "Bypass"), "power", rig.bypass, height) { toggleBypass() }
+          .help(l("总旁通", "Bypass")).accessibilityLabel(l("总旁通", "Bypass"))
+      }
       if compact {
         Menu {
+          if menuBypass {
+            Button(rig.bypass ? l("启用效果器", "Enable effects") : l("总旁通", "Bypass")) { toggleBypass() }
+            Divider()
+          }
           Button(l("整理布局", "Arrange")) { arrange() }
           Button(l("并联示范", "Parallel demo")) { parallel() }
           Button(l("恢复串联", "Serial")) { serial() }
         } label: {
-          face("", "ellipsis", false, 30)
-        }.fixedSize().accessibilityLabel(l("布局和连线", "Layout and routing"))
+          face("", "ellipsis", menuBypass && rig.bypass, height)
+        }.menuIndicator(.hidden).fixedSize().accessibilityLabel(l("布局和连线", "Layout and routing"))
       } else {
-        pad(l("并联示范", "Parallel demo"), "arrow.triangle.branch", false, 30) { parallel() }
-        pad(l("恢复串联", "Serial"), "link", false, 30) { serial() }
-        pad(l("整理布局", "Arrange"), "square.grid.2x2", false, 30) { arrange() }
+        pad(l("并联示范", "Parallel demo"), "arrow.triangle.branch", false, height) { parallel() }
+        pad(l("恢复串联", "Serial"), "link", false, height) { serial() }
+        pad(l("整理布局", "Arrange"), "square.grid.2x2", false, height) { arrange() }
       }
     }
+  }
+  private func toggleBypass() {
+    var next = rig
+    next.bypass.toggle()
+    commit(next)
   }
   private func parallel() {
     commit(.parallel)
@@ -376,18 +450,23 @@ struct Blueprint: View {
     commit(next)
     refit()
   }
-  private var zoomControls: some View {
-    HStack(spacing: 6) {
-      pad("", "minus.magnifyingglass", false, 30) { magnify((destination?.zoom ?? zoom) / 1.25) }
+  private func zoomControls(landscapeWidth: CGFloat? = nil) -> some View {
+    let short = landscapeWidth != nil
+    let symbolsOnly = (landscapeWidth ?? .infinity) < 760
+    let height: CGFloat = short ? 44 : buttonSize
+    return HStack(spacing: short ? 4 : 6) {
+      pad("", "minus.magnifyingglass", false, height) { magnify((destination?.zoom ?? zoom) / 1.25) }
         .disabled(zoom <= 0.1)
         .help(l("缩小", "Zoom out")).accessibilityLabel(l("缩小", "Zoom out"))
       Button(zoom < 0.01 ? "<1%" : "\(Int((zoom*100).rounded()))%") { magnify(1) }
-        .frame(width: 48, height: 30).monospacedDigit()
+        .frame(width: 48, height: height).monospacedDigit().contentShape(Rectangle())
         .help(l("恢复到 100%", "Reset zoom to 100%"))
-      pad("", "plus.magnifyingglass", false, 30) { magnify(max(0.1, (destination?.zoom ?? zoom) * 1.25)) }
+      pad("", "plus.magnifyingglass", false, height) { magnify(max(0.1, (destination?.zoom ?? zoom) * 1.25)) }
         .disabled(zoom >= BlueprintViewport3.maximum)
         .help(l("放大", "Zoom in")).accessibilityLabel(l("放大", "Zoom in"))
-      pad(l("全图适配", "Fit all"), "viewfinder", false, 30) { fit(viewport, animated: true) }
+      pad(symbolsOnly ? "" : l("全图适配", "Fit all"), "viewfinder", false, height) {
+        fit(viewport, animated: true)
+      }.help(l("全图适配", "Fit all")).accessibilityLabel(l("全图适配", "Fit all"))
     }
   }
   private var footer: some View {
@@ -417,8 +496,16 @@ struct Blueprint: View {
         ).foregroundStyle(skin.isLight ? skin.muted : Color.secondary)
       }
       Spacer(minLength: 0)
-      Text("\(rig.pedals.count)/12").foregroundStyle(skin.isLight ? skin.muted : Color.secondary)
-        .monospacedDigit()
+      Menu {
+        ForEach(ids, id: \.self) { id in
+          let index = ids.firstIndex(of: id) ?? 0
+          let prefix = id == "in" || id == "out" ? "" : "\(index) · "
+          Button(prefix + title(id)) { focus(id) }
+        }
+      } label: {
+        Label("\(rig.pedals.count)/12", systemImage: "scope").monospacedDigit()
+          .foregroundStyle(skin.accent).frame(minHeight: 32)
+      }.fixedSize().accessibilityLabel(l("定位节点", "Focus a node")).help(l("定位节点", "Focus a node"))
     }.font(.caption).lineLimit(2).frame(height: 34)
   }
   private func cableControls(_ wire: Cable) -> some View {
@@ -614,7 +701,10 @@ struct Blueprint: View {
           guard zoomStart == nil else { return }
           interrupt()
           if panStart == nil { panStart = pan }
-          if hypot(v.translation.width, v.translation.height) >= 4 { manualView = true }
+          if hypot(v.translation.width, v.translation.height) >= 4 {
+            focusedNode = nil
+            manualView = true
+          }
           let start = panStart ?? pan
           camera.pan = CGPoint(x: start.x + v.translation.width, y: start.y + v.translation.height)
         }.onEnded { v in
@@ -688,6 +778,7 @@ struct Blueprint: View {
     DragGesture(minimumDistance: 2, coordinateSpace: .named(space))
       .onChanged { v in
         interrupt()
+        focusedNode = nil
         moving = id
         shift = v.translation
       }

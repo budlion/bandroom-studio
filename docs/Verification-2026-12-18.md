@@ -29,3 +29,7 @@ The local gate compared [67ecec8](https://github.com/budlion/bandroom-studio/tre
 The host has no installed iOS simulator runtime. Touch and rotation, physical device latency, VoiceOver navigation, live USB reconnection and the on-device language model remain unverified. Native Mac frame inspection is not a user study. The optional reference engine check covers note data only. No signing, notarization or public release was performed.
 
 For each new revision, retain the SHA, gate report, fixture and toolchain versions, failed attempts, corrective reruns and a list of untested equipment. Attribute a result only to the revision that produced it.
+
+## Screen-size follow-up on the 3a1f5cc baseline
+
+Xcode 27.2, macOS 27.3, Apple M4. The focused native size run passed on 18 December. Five geometries covered portrait, two short landscapes and 21∶9 and 32∶9. Thirteen frames covered Studio, the editor, piano, guitar, violin and the pedal board. Each of three rigs at each size passed bounds and focus checks. The Studio model kept the same revision, cursor and selection. The Strudel fixtures covered portrait, landscape, a wide window and both languages. Early renders exposed a squeezed counter and a violin title clipped by a scrolling keyboard. Corrected frames show the complete counter and a stationary title. The note toolbar still scrolls on compact screens. Device rotation, touch, assistive technology and latency remain open. See the separate gate report for the integrated commit and build status.

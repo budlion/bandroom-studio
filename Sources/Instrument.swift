@@ -136,11 +136,13 @@ let shapes = [
   "G7": "320001", "A7": "x02020", "D7": "xx0212", "E7": "020100",
 ]
 enum PianoWindow3 {
-  static func notes(octave: Int, window: Int, large: Bool) -> [Int] {
+  static func notes(octave: Int, window: Int, large: Bool, width: CGFloat = 0) -> [Int] {
     if large {
       let first = clip(octave * 12, 21, 84)
       return Array(first...(first + 24))
     }
+    // A full manual needs 52 white keys with at least 33 points per key.
+    if width >= 52 * 33 { return Array(21...108) }
     let start = [21, 24, 36, 48, 60, 61][clip(window, 0, 5)]
     return Array(start..<(start + 48))
   }
@@ -156,16 +158,18 @@ struct Instrument: View {
   @Environment(\.studioSkin) private var skin
   @Binding var computerOctave: Int
   var focusedKeys = false
+  var floatingPedals = false
+  @State private var pedals = false
   var t: Int { s.track }
   var classical: Bool { s.song.genre == .classical }
   var electric: Bool { t == 1 && (s.song.rig.source == .electric || s.song.rig.source == .muted) }
   var pluck: Bool { s.strings && [6, 7].contains(t) }
-  private func notes(_ split: Bool) -> [Int] {
+  private func notes(_ split: Bool, width: CGFloat) -> [Int] {
     if let lesson = s.practice, t == 0 {
       return Array((lesson.register * 12)...(lesson.register * 12 + 24))
     }
     if t == 0 {
-      return PianoWindow3.notes(octave: computerOctave, window: s.oct, large: split ? doubleLarge : singleLarge)
+      return PianoWindow3.notes(octave: computerOctave, window: s.oct, large: split ? doubleLarge : singleLarge, width: width)
     }
     return (low[t]...high[t]).filter {
       !pluck || (t == 6 ? !black($0) : [2, 4, 6, 9, 11].contains($0 % 12))
@@ -173,14 +177,14 @@ struct Instrument: View {
   }
   var body: some View {
     GeometryReader { g in
-      let wide = s.practice == nil && g.size.width > 770 && g.size.height >= 286
-      let w = g.size.width - (wide ? 198 : 0)
-      let split = s.practice == nil && t == 0 && (s.split ?? (w < 750))
+      let wide = s.practice == nil && g.size.width > 970 && g.size.height >= 336 && !focusedKeys
+      let w = max(1, g.size.width - (wide ? 198 : 0))
+      let split = s.practice == nil && t == 0 && (s.split ?? (w < 750 || (floatingPedals && w < 900)))
       VStack(alignment: .leading, spacing: 6) {
         toolbar(split, width: w).strip()
         HStack(spacing: 8) {
           GeometryReader { box in
-            let h = box.size.height
+            let h = max(1, box.size.height)
             if t == 3 {
               drum(w, h)
             } else if t == 1 || t == 2 {
@@ -196,7 +200,7 @@ struct Instrument: View {
             .clipShape(RoundedRectangle(cornerRadius: skin.isCandy ? 14 : 8))
           if wide { Dials(s: s).frame(width: 190) }
         }
-        if !focusedKeys && g.size.height > 243 && t != 4 && s.practice == nil {
+        if !focusedKeys && g.size.height > 310 && t != 4 && s.practice == nil {
           Text(t == 3 ? s.l("鼓组 · A S D F G H J K Q W E", "Kit · A S D F G H J K Q W E") : keyHint)
             .font(.caption2).foregroundStyle(.secondary).lineLimit(1).fixedSize().strip()
         }
@@ -244,9 +248,10 @@ struct Instrument: View {
     s.oct = clip(s.oct + direction, 0, 5)
     computerOctave = PerformanceKeys(track: 0).suggested(s.oct)
   }
-  private func pianoSize(_ split: Bool, icons: Bool = false) -> some View {
+  private func pianoSize(_ split: Bool, width: CGFloat, icons: Bool = false) -> some View {
     let large = split ? doubleLarge : singleLarge
-    let range = notes(split)
+    let range = notes(split, width: width)
+    let entire = range.count == 88
     return HStack(spacing: 5) {
       pad(icons ? "" : split ? s.l("单排", "Single") : s.l("双排", "Double"), "rectangle.split.1x2", icons && split, 28) {
         s.releaseAll()
@@ -261,13 +266,13 @@ struct Instrument: View {
       pad("", "chevron.left", false, 28) {
         s.releaseAll()
         if large { computerOctave -= 1 } else { movePiano(-1) }
-      }.disabled(large ? computerOctave <= PerformanceKeys(track: 0).lower : s.oct == 0)
+      }.disabled(entire || (large ? computerOctave <= PerformanceKeys(track: 0).lower : s.oct == 0))
         .accessibilityLabel(s.l("降低八度", "Lower octave"))
       Text(pitch(range.first!) + "–" + pitch(range.last!)).font(.caption).monospacedDigit().fixedSize()
       pad("", "chevron.right", false, 28) {
         s.releaseAll()
         if large { computerOctave += 1 } else { movePiano(1) }
-      }.disabled(large ? computerOctave >= PerformanceKeys(track: 0).upper : s.oct == 5)
+      }.disabled(entire || (large ? computerOctave >= PerformanceKeys(track: 0).upper : s.oct == 5))
         .accessibilityLabel(s.l("升高八度", "Higher octave"))
     }
   }
@@ -305,16 +310,24 @@ struct Instrument: View {
     }.frame(width: 248).padding().presentationCompactAdaptation(.popover)
   }
   func toolbar(_ split: Bool, width: CGFloat) -> some View {
-    let compact = t == 0 && s.practice == nil && width < 1060
+    let compact = t == 0 && s.practice == nil && width < 1250
+    let condensed = t != 0 && t != 4 && width < (t == 1 && s.strum ? 1030 : 750)
     return HStack(spacing: compact ? 4 : 7) {
-      if t != 4 { PerformanceMIDI(s: s, compact: compact && width < 330) }
+      if t != 4 { PerformanceMIDI(s: s, compact: (compact || condensed) && width < 395) }
       if t == 1 {
-        pad(s.l("效果器", "Pedals"), "switch.2", s.showBoard, 27) { s.showBoard.toggle() }
+        pad(width < 425 ? "" : s.l("效果器", "Pedals"), "switch.2", floatingPedals ? pedals : s.showBoard, 28) {
+          if floatingPedals { pedals = true } else { s.showBoard.toggle() }
+        }.accessibilityLabel(s.l("效果器", "Pedals"))
+          .popover(isPresented: $pedals) {
+            Pedalboard(s: s).frame(width: min(570, max(240, width - 66)), height: 182)
+              .padding(8).background(skin.panel).presentationCompactAdaptation(.popover)
+          }
+          .onChange(of: floatingPedals) { _, _ in pedals = false }
       }
       if compact {
-        pianoSize(split, icons: width < 485)
-        if width >= 600 { pianoSelector }
-        if width >= 735 {
+        pianoSize(split, width: width, icons: width < 550)
+        if width >= 680 { pianoSelector }
+        if width >= 850 {
           pad(s.l("练一句", "Practice"), "ear", false, 28) { s.openPractice() }
             .disabled(s.rec || s.running)
         }
@@ -324,7 +337,7 @@ struct Instrument: View {
       } else if t == 0 {
         if s.practice == nil {
           pianoSelector
-          pianoSize(split)
+          pianoSize(split, width: width)
           pad(s.l("练一句", "Practice"), "ear", false, 28) { s.openPractice() }
             .disabled(s.rec || s.running)
         }
@@ -337,6 +350,27 @@ struct Instrument: View {
         .accessibilityLabel(label)
         .accessibilityValue(visible ? s.l("开", "On") : s.l("关", "Off"))
         .help(label)
+      } else if condensed {
+        if t == 1 || t == 2 {
+          stringControls(compact: true)
+        } else {
+          Text(s.name(t)).font(.headline).foregroundStyle(skin.accent)
+          if t != 3 { keyMode }
+        }
+        pad(width < 460 ? "" : s.l("更多", "More"), "ellipsis.circle", options, 28) { options = true }
+          .accessibilityLabel(s.l("更多乐器控制", "More instrument controls"))
+          .popover(isPresented: $options) {
+            VStack(spacing: 12) {
+              Text(s.name(t)).font(.headline).foregroundStyle(skin.accent)
+              if t == 1 && s.strum { HStack { chordShape } }
+              if t != 3 { keyControls }
+              HStack { velocity }
+              pad(s.l("音色", "Tone"), "slider.horizontal.3", false, 30) {
+                options = false
+                s.sheet = "tone"
+              }
+            }.padding().presentationCompactAdaptation(.popover)
+          }
       } else {
         Text(
           ([
@@ -352,15 +386,28 @@ struct Instrument: View {
       }
       if let lesson = s.practice {
         Text(pitch(lesson.register * 12) + " – " + pitch(lesson.register * 12 + 24)).font(.caption)
-      } else if !compact {
+      } else if !compact && !condensed {
         instrumentOptions
       }
     }
   }
-  @ViewBuilder private var instrumentOptions: some View {
+  @ViewBuilder private var keyMode: some View {
     if [6, 7].contains(t) {
       pad(pluck ? s.l("键盘", "Keys") : s.l("弦列", "Strings"), "", false, 25) { s.strings.toggle() }
     }
+    if t != 0 { pad("", "magnifyingglass", s.magnify, 25) { s.magnify.toggle() } }
+    pad(s.l("延音", "Hold"), "", s.sustain, 25) { s.sustain.toggle() }
+  }
+  @ViewBuilder private var chordShape: some View {
+    ForEach(0..<6, id: \.self) { i in
+      Menu {
+        ForEach(-1...24, id: \.self) { j in Button(j < 0 ? "×" : "\(j)") { s.shape[i] = j } }
+      } label: {
+        Text(s.shape[i] < 0 ? "×" : "\(s.shape[i])").foregroundStyle(skin.accent)
+      }.fixedSize()
+    }
+  }
+  @ViewBuilder private func stringControls(compact: Bool) -> some View {
     if t == 1 {
       pad(s.strum ? s.l("指板", "Frets") : s.l("扫弦", "Strum"), "", s.strum, 25) { s.strum.toggle() }
     }
@@ -372,13 +419,7 @@ struct Instrument: View {
       } label: {
         face(s.l("和弦", "Chord"), "chevron.down", false, 25)
       }.fixedSize()
-      ForEach(0..<6, id: \.self) { i in
-        Menu {
-          ForEach(-1...24, id: \.self) { j in Button(j < 0 ? "×" : "\(j)") { s.shape[i] = j } }
-        } label: {
-          Text(s.shape[i] < 0 ? "×" : "\(s.shape[i])").foregroundStyle(skin.accent)
-        }.fixedSize()
-      }
+      if !compact { chordShape }
     }
     if t == 1 || t == 2 {
       Menu {
@@ -386,26 +427,28 @@ struct Instrument: View {
       } label: {
         face(s.l("起始品 ", "Fret ") + "\(s.fret+1)", "", false, 25)
       }.fixedSize()
-    } else if t != 3 && t != 4 {
-      if t != 0 { pad("", "magnifyingglass", s.magnify, 25) { s.magnify.toggle() } }
-      pad(s.l("延音", "Hold"), "", s.sustain, 25) { s.sustain.toggle() }
     }
+  }
+  @ViewBuilder private var velocity: some View {
+    Text(s.l("力度", "Velocity")).font(.caption)
+    Fader(
+      value: Binding(
+        get: { Double(s.velocity) / 127 }, set: { s.velocity = max(1, Int($0 * 127)) })
+    ).frame(width: 92)
+    Text("\(s.velocity)").monospacedDigit().foregroundStyle(skin.accent)
+  }
+  @ViewBuilder private var instrumentOptions: some View {
+    if t == 1 || t == 2 { stringControls(compact: false) }
+    else if t != 3 && t != 4 { keyMode }
     if t != 3 && t != 4 { keyControls }
-    if t != 4 {
-      Text(s.l("力度", "Velocity")).font(.caption)
-      Fader(
-        value: Binding(
-          get: { Double(s.velocity) / 127 }, set: { s.velocity = max(1, Int($0 * 127)) })
-      ).frame(width: 92)
-      Text("\(s.velocity)").monospacedDigit().foregroundStyle(skin.accent)
-    }
+    if t != 4 { velocity }
     pad("", "slider.horizontal.3", false, 25) { s.sheet = "tone" }
   }
   func keyboard(_ w: CGFloat, _ h: CGFloat, _ split: Bool) -> some View {
-    let notes = notes(split)
+    let notes = notes(split, width: w)
     let mapping = PerformanceKeys(track: t).pianoHints(octave: computerOctave)
     let hints = (s.practice?.showKeys ?? showKeyHints) ? mapping : [:]
-    let top: CGFloat = focusedKeys ? 0 :
+    let top: CGFloat = focusedKeys || h < 210 || (floatingPedals && split) ? 0 :
       t == 0 && split ? (h < 230 ? 0 : min(82, h * 0.15)) : h * (t == 0 ? 0.24 : pluck ? 0.46 : 0.41)
     let height = h - top
     let count = max(1, pluck ? notes.count : notes.filter { !black($0) }.count / (split ? 2 : 1))
@@ -424,8 +467,7 @@ struct Instrument: View {
           if top == 0 {
             EmptyView()
           } else if skin.isCandy {
-            CandyStaff(title: s.name(t), note: s.held.values.map(\.n).filter { $0 >= 0 }.max())
-              .frame(width: width, height: top)
+            Color.clear.frame(width: width, height: top)
           } else if [0, 5, 6, 7, 9].contains(t) {
             artwork(String(t)).resizable().frame(width: width, height: top)
           } else {
@@ -521,6 +563,12 @@ struct Instrument: View {
             }.overlay(PlaySurface(s: s, zones: zones))
         }
       }.scrollDisabled(width <= w)
+        .overlay(alignment: .top) {
+          if top > 0 && skin.isCandy {
+            CandyStaff(title: s.name(t), note: s.held.values.map(\.n).filter { $0 >= 0 }.max())
+              .frame(width: w, height: top).allowsHitTesting(false)
+          }
+        }
         .onChange(of: computerOctave) { _, octave in
           if width > w {
             let target = clip(octave * 12 + 10, low[t], high[t])
@@ -567,7 +615,58 @@ struct Instrument: View {
         at: CGPoint(x: r.midX, y: box.minY - 8))
     }
   }
-  func drum(_ w: CGFloat, _ h: CGFloat) -> some View {
+  /// Space outside the 2:1 kit becomes playable pads. The kick spans two cells.
+  static func padZones(width: CGFloat, height: CGFloat) -> [Zone] {
+    let cell = CGSize(width: width / 3, height: height / 4)
+    return [4, 8, 5, 6, 3, 7, 2, 1, 9, 10, 0].enumerated().map { i, note in
+      let rect = CGRect(
+        x: CGFloat(i % 3) * cell.width, y: CGFloat(i / 3) * cell.height,
+        width: cell.width * (note == 0 ? 2 : 1), height: cell.height)
+      return Zone(rect: rect.insetBy(dx: 3, dy: 3), n: note)
+    }
+  }
+
+  private func drumPads(_ width: CGFloat, _ height: CGFloat) -> some View {
+    let zones = Self.padZones(width: width, height: height)
+    return ZStack(alignment: .topLeading) {
+      ForEach(zones.indices, id: \.self) { i in
+        let z = zones[i]
+        let on = s.held.values.contains { $0.n == z.n }
+        let accent = skin.track(z.n)
+        let label = s.l(
+          ["底鼓", "军鼓", "闭镲", "中鼓", "碎镲", "开镲", "高鼓", "落地鼓", "叮叮镲", "鼓边", "踩镲"][z.n],
+          labelNote(3, z.n))
+        VStack(spacing: 3) {
+          Text(label).bold().lineLimit(1)
+          Text(String(PerformanceKeys.letters[z.n]).uppercased()).font(.caption.monospaced())
+        }
+        .foregroundStyle(on ? skin.base : skin.text)
+        .frame(width: z.rect.width, height: z.rect.height)
+        .background(on ? accent : skin.surface, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(accent.opacity(0.8), lineWidth: 1.5))
+        .position(x: z.rect.midX, y: z.rect.midY)
+      }
+    }.frame(width: width, height: height).overlay(PlaySurface(s: s, zones: zones))
+  }
+
+  @ViewBuilder private func drum(_ w: CGFloat, _ h: CGFloat) -> some View {
+    if h - w / 2 >= 218 && w >= 238 {
+      let pads = min(410, h - w / 2 - 12)
+      VStack(spacing: 6) {
+        drumKit(w, w / 2)
+        drumPads(w - 12, pads)
+      }.frame(width: w, height: h)
+    } else if w - h * 2 >= 275 && h >= 220 {
+      let pads = min(550, w - h * 2 - 16)
+      HStack(spacing: 10) {
+        drumKit(h * 2, h)
+        drumPads(pads, min(h - 12, 560))
+      }.frame(width: w, height: h)
+    } else {
+      drumKit(w, h)
+    }
+  }
+  private func drumKit(_ w: CGFloat, _ h: CGFloat) -> some View {
     let a = min(w, h * 2)
     let b = a / 2
     let zones = kit.map { v in
@@ -596,11 +695,16 @@ struct Instrument: View {
         }
       }
   }
+  static func fretCount(width: CGFloat, start: Int) -> Int {
+    let cap = width >= 960 ? min(24, Int((width - 46) / 62)) : 12
+    return max(1, min(24 - start, cap, Int((width - 46) / 48)))
+  }
+
   func neck(_ w: CGFloat, _ h: CGFloat) -> some View {
     let strings = t == 1 ? [64, 59, 55, 50, 45, 40] : [43, 38, 33, 28]
     let top = h * 0.34
     let row = (h - top) / Double(strings.count)
-    let cols = min(24 - s.fret, 12, max(1, Int((w - 46) / 48)))
+    let cols = Self.fretCount(width: w, start: s.fret)
     let cw = (w - 46) / Double(cols)
     var zones = [Zone]()
     for (i, n) in strings.enumerated() {

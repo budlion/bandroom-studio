@@ -35,6 +35,14 @@ Choose **Play instruments** at the top right or under **Tone & FX**. You land on
 - **Notes → Bar edits** previews multi-track quantization, repeats and key changes. Repeats require equal beat lengths and copy whole notes with new IDs. Audio, automation and crossing sustains stay put. MIDI and MusicXML preserve major/minor declarations at barlines.
 - **Loop** repeats a bar range from the cached mix, with a hard cut and no overlapping tails. Edits clear the loop. Exports keep the entire song. **Versions** shows project and backup sizes.
 
+### From source · Arrange across a wide screen
+
+On a wide desktop, Studio places the mixer beside the editor. The split starts at 1,500 × 640 usable points and an aspect ratio of at least 2.05. Choose **Single pane** for more room to edit, then **Split mixer** to bring the channels back. Changing the layout leaves the project and playhead alone.
+
+On a short landscape screen, choose **Tracks**, **Mixer** or **Editor** in the top row. Swipe across the note tools to reach the remaining controls. The Strudel editor moves its file and preview controls beside the code when there is room. In the instrument view, **Pedals** opens a separate panel on short screens. Tap a pedal in an overview to edit it, or locate it from the focus menu.
+
+The piano starts with two rows on compact screens. Use **Single** or **Double** to switch and hold the row button for **Auto**. The regular keyboard fits all 88 keys in 1,716 usable points. Large mode keeps a 25-note range. A wide guitar can display up to 24 frets.
+
 ### From source · Record and find your way back
 
 - On a narrow screen choose **Instruments**. When playback and recording are stopped, **Focus** gives the full-screen piano more room. Choose **Controls** to bring the controls back. Look under the piano’s **More** (…) for key hints and practice.

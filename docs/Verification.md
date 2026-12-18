@@ -50,6 +50,12 @@ test -x "$binary"
 | `bash Tests/recovery.sh` | Audition leaves no empty track. Return and Stop save in-progress notes. Relaunch restores the latest draft. A bad draft falls back to the manual save. A failed write keeps the performance open. A stem export uses the track selected at export time. |
 | `bash Tests/stress.sh` | Check `correctness`, block timing, peak RSS and the 64-voice effects cases. Compare the same machine, OS, buffer sizes and background load between runs. Timing counts are diagnostics. |
 
+### Screen sizes and control reach
+
+Run `DEST="$(mktemp -d)" bash Tests/studio3.sh --sizes` for the focused check, or set DEST to a fresh folder you can inspect. The same cases run under `--themes`. Inspect Tall, Side, Landscape, Cinema and Ultra images at 390 × 844, 667 × 375, 844 × 390, 2520 × 1080 and 3200 × 900 points. Test both English and Chinese tool labels in the Strudel panel with the editor check. Keep the phone transport visible and check that the selected note, playhead and score survive a resize. Switch between single and split mixer. Test 12 pedals, focus, 88 keys, large mode, a 24-fret guitar and eleven distinct drum targets.
+
+These snapshots use macOS hosting views. On iOS rotate during recording, hold two keys across a resize, reopen the pedal sheet and check the safe areas, VoiceOver focus and note release. Repeat with a connected interface before device sign-off.
+
 ### Live control and render stability
 
 Run the following pairs in order. Each client needs its own compiled host and fixtures under the same `DEST`. The test hosts use temporary private sockets. Leave the app's local agent setting alone.
