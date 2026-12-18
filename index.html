@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f5ec">
+  <title>Bandroom Studio · 同一首卡农，换支乐队</title>
+  <meta name="description" content="听古筝与双吉他演奏两版卡农，在一小节里试出自己的旋律。Bandroom Studio 是一款开源的音乐编曲软件。">
+  <meta property="og:title" content="Bandroom Studio · One canon, two ensembles">
+  <meta property="og:description" content="Listen to Pachelbel on guzheng and electric guitar, then play a bar of your own.">
+  <meta property="og:url" content="https://budlion.github.io/bandroom-studio/">
+  <meta property="og:image" content="https://budlion.github.io/bandroom-studio/assets/jiangyue.webp">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="alternate" hreflang="en" href="https://budlion.github.io/bandroom-studio/?lang=en">
+  <link rel="alternate" hreflang="zh-CN" href="https://budlion.github.io/bandroom-studio/?lang=zh">
+  <link rel="stylesheet" href="room.css">
+  <script type="module" src="room.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.6" ry="10"/><path d="M2 12h20"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+  <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4.5q0-2 1.8-.97l13 7.5q1.7 1 0 2l-13 7.5Q6 21.55 6 19.5Z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4.5" stroke-linecap="butt" d="M8 4v16M16 4v16"/></symbol>
+  <symbol id="stop" viewBox="0 0 24 24"><rect fill="currentColor" x="5" y="5" width="14" height="14" rx="1"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2.5 8.2M3 4v6h6"/></symbol>
+  <symbol id="ear" viewBox="0 0 24 24"><path d="M3 16v-4a9 9 0 1 1 18 0v4M3 13h4v8H5q-2 0-2-2Zm18 0h-4v8h2q2 0 2-2Z"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  <symbol id="bars" viewBox="0 0 40 24"><path stroke-width="2.8" d="M2 11v2m6-6v10M14 2v20m6-16v12m6-14v16m6-12v8m6-5v2"/></symbol>
+</svg>
+<a class="skip" href="#listen"><span data-en="Skip to music">跳至试听</span></a>
+<header class="wrap masthead">
+  <a class="wordmark" href="#top" id="top"><img src="assets/mark.svg" width="36" height="36" alt="">Bandroom Studio</a>
+  <nav>
+    <a href="#listen"><span data-en="Listen">听音室</span></a>
+    <a href="#playground"><span data-en="Play a bar">四拍练习</span></a>
+    <a href="#studio"><span data-en="Studio">工作台</span></a>
+    <a class="guide" href="https://github.com/budlion/bandroom-studio/blob/v3.0.0/docs/Getting-Started.zh-CN.md"><span data-en="Guide">使用手册</span> <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
+  </nav>
+  <div class="tools">
+    <button type="button" id="lang" aria-label="Switch to English"><svg class="icon" aria-hidden="true"><use href="#globe"/></svg> <span>EN</span></button>
+    <a class="play-link" href="#playground"><svg class="icon" aria-hidden="true"><use href="#play"/></svg> <span data-en="Play a bar">试着弹</span></a>
+    <a class="get-link" href="#download"><svg class="icon" aria-hidden="true"><use href="#down"/></svg> <span data-en="Download">下载</span></a>
+  </div>
+</header>
+<main>
+  <section id="listen" class="wrap split hero" aria-labelledby="headline">
+    <div class="intro">
+      <p class="kicker"><svg class="icon" aria-hidden="true"><use href="#bars"/></svg> <span data-en="The listening room">编曲听音室</span> <i></i> VOL. 01</p>
+      <h1 id="headline"><span data-en="One canon,">同一首卡农，</span><br><span data-en="two ensembles">换支乐队</span><b><span data-en=".">。</span></b></h1>
+      <p class="lead"><span data-en="Trade guzheng and erhu for two electric guitars. Can you pick out the same tune over Pachelbel’s eight chords?">把古筝和二胡换成两把电吉他。八个和弦没变，你还能听出那句熟悉的旋律吗？</span></p>
+    </div>
+    <button id="record" type="button" aria-label="播放江月">
+      <span class="disc" aria-hidden="true"><span class="label"></span></span>
+      <span class="sleeve">
+        <img width="1024" height="1024" src="assets/jiangyue.webp" fetchpriority="high" alt="江月唱片封面，松树与山间的小舟" data-alt="Jiangyue sleeve with pines and a boat between blue hills">
+        <img width="1024" height="1024" src="assets/twin.webp" fetchpriority="low" alt="双弦回声唱片封面，夕阳中的电吉他" data-alt="Twin Echoes sleeve with a guitar at sunset" hidden>
+      </span>
+    </button>
+    <div class="player">
+      <div class="sides">
+        <button data-track="0" aria-pressed="true"><strong>A</strong> <span data-en="Jiangyue">江月</span> <small><span data-en="Chamber">民乐与弦乐</span></small></button>
+        <button data-track="1" aria-pressed="false"><strong>B</strong> <span data-en="Twin Echoes">双弦回声</span> <small><span data-en="Rock">摇滚</span></small></button>
+      </div>
+      <div class="transport">
+        <button id="toggle" aria-label="播放江月"><svg class="icon" aria-hidden="true"><use href="#play"/></svg> <svg class="icon" aria-hidden="true"><use href="#pause"/></svg></button>
+        <div class="wave">
+          <svg viewBox="0 0 440 60" preserveAspectRatio="none" aria-hidden="true">
+            <defs><linearGradient id="progress"><stop offset="0" stop-color="var(--red)"/><stop offset="0" stop-color="currentColor"/></linearGradient></defs>
+            <path id="peaks" stroke="url(#progress)" stroke-width="2.55" stroke-linecap="round"/>
+          </svg>
+          <input id="seek" type="range" aria-label="播放进度" min="0" max="30" value="0" step="0.1">
+        </div>
+        <time id="elapsed">0:00</time><span class="total">/ 0:30</span>
+      </div>
+      <p id="listen-for" class="hint" aria-live="polite"><svg class="icon" aria-hidden="true"><use href="#ear"/></svg> <span></span></p>
+      <p class="error" id="playError" role="status" hidden><span data-en="Playback failed.">暂时无法播放。</span> <a href="audio/Jiangyue.mp3"><span data-en="Open the audio file">打开音频文件</span></a></p>
+      <audio id="song" src="audio/Jiangyue.mp3" preload="none"></audio>
+      <noscript><p><a href="audio/Jiangyue.mp3">江月 · Jiangyue</a> / <a href="audio/Twin.mp3">双弦回声 · Twin Echoes</a></p></noscript>
+    </div>
+  </section>
+  <section id="playground" class="band" aria-labelledby="try-title">
+    <div class="wrap split practice">
+      <div class="lesson">
+        <p class="kicker"><svg class="icon" aria-hidden="true"><use href="#bars"/></svg> <span data-en="Play a bar">四拍练习</span></p>
+        <h2 id="try-title"><span data-en="What goes on beat three?">第三拍，弹什么？</span></h2>
+        <p class="lead"><span data-en="Listen for the gap on beat three. Fill it with Do, then try Fa. Which one would you keep?">先听一遍，第三拍空着。试试填一个 Do，再换成 Fa。你更喜欢哪一句？</span></p>
+        <div id="beats"></div>
+        <div class="actions">
+          <button class="solid" id="phrase"><svg class="icon" aria-hidden="true"><use href="#play"/></svg> <svg class="icon" aria-hidden="true"><use href="#stop"/></svg> <span></span></button>
+          <button id="resetBar"><svg class="icon" aria-hidden="true"><use href="#reset"/></svg> <span data-en="Reset">重新开始</span></button>
+        </div>
+      </div>
+      <div class="instrument">
+        <div class="console">
+          <div class="rail">
+            <div class="sounds">
+              <button data-voice="piano" aria-pressed="true"><span data-en="Piano">钢琴</span></button>
+              <button data-voice="guzheng" aria-pressed="false"><span data-en="Guzheng">古筝</span></button>
+              <button data-voice="guitar" aria-pressed="false"><span data-en="Guitar">电吉他</span></button>
+            </div>
+            <em>Bandroom</em>
+          </div>
+          <div id="keys"></div>
+        </div>
+        <p class="hint"><span data-en="Choose a beat, then play a key.">选一拍，再点琴键换音。</span> <span class="shortcut"><span data-en="A through K play the white keys.">电脑键盘 A 到 K 对应白键。</span></span></p>
+        <p id="playStatus" role="status" class="error" hidden></p>
+      </div>
+    </div>
+  </section>
+  <section class="wrap studio" id="studio" aria-labelledby="studio-title">
+    <p class="kicker"><svg class="icon" aria-hidden="true"><use href="#bars"/></svg> <span data-en="Inside the studio">走进工作台</span></p>
+    <h2 id="studio-title"><span data-en="From a phrase to a full band">从一句旋律到一支乐队</span></h2>
+    <p class="lead"><span data-en="Bandroom Studio is an open-source music workstation. We used it to render both arrangements and every note on the keyboard above.">Bandroom Studio 是一款开源编曲软件。刚才听到的两版卡农和弹过的琴声，都由它渲染。</span></p>
+    <div class="walk">
+      <div class="chapters">
+        <div class="chapter">
+          <h3><button aria-expanded="true" aria-controls="part0" data-image="largekeys" data-desc="双排钢琴键与彩色唱名" data-english="Double piano keyboard with colored solfège labels"><small>01</small> <span data-en="Play a phrase by ear">跟着唱名弹一句</span></button></h3>
+          <div class="detail" id="part0"><p><span data-en="Open Play instruments → Piano → Practice. Echo three to five notes or change the ending. Move the two rows across all 88 notes and switch from grand to electric piano.">打开「乐器演奏 → 钢琴 → 练一句」，听三到五个音，照着弹或另写结尾。双排琴键能移动到全部 88 个音，试试把三角钢琴换成电钢琴。</span></p></div>
+        </div>
+        <div class="chapter">
+          <h3><button aria-expanded="false" aria-controls="part1" data-image="session" data-desc="江月的多轨编曲与混音台" data-english="Jiangyue tracks above the mixer"><small>02</small> <span data-en="Build an ensemble">把独奏变成合奏</span></button></h3>
+          <div class="detail" id="part1" hidden><p><span data-en="Solo the guzheng in Jiangyue. Bring back the erhu, pipa and strings one track at a time. Record a MIDI keyboard or use an audio interface to add a live part.">在示范曲《江月》里，先独奏古筝，再逐轨加回二胡、琵琶和弦乐。想加一段自己的旋律，可以录 MIDI 键盘，也可以接声卡录一件真乐器。</span></p></div>
+        </div>
+        <div class="chapter">
+          <h3><button aria-expanded="false" aria-controls="part2" data-image="graphworkspace" data-desc="吉他效果器蓝图的连线和旋钮" data-english="Pedals, cables and knobs on the guitar blueprint"><small>03</small> <span data-en="Split a guitar signal">听听吉他的两条线路</span></button></h3>
+          <div class="detail" id="part2" hidden><p><span data-en="Keep one path dry in the pedal graph. Send the other through drive and delay. Ease back the second path until you can hear the pick hitting the strings.">在效果器蓝图里把吉他分成两路，一路保留原声，另一路接过载和延迟。拉低第二路的增益，听听拨弦的细节何时重新浮现。</span></p></div>
+        </div>
+        <div class="chapter">
+          <h3><button aria-expanded="false" aria-controls="part3" data-image="automation" data-desc="分轨音量自动化曲线" data-english="Track automation curves in the editor"><small>04</small> <span data-en="Make room for a melody">给旋律留出空间</span></button></h3>
+          <div class="detail" id="part3" hidden><p><span data-en="Draw a dip in the backing track’s volume curve. Try the two reverb sends to compare close plucks with a concert hall tail. Each track can also host Audio Units.">在伴奏的音量曲线上画一道缓坡，让旋律浮出来。试试两路混响，比较近处的拨弦声和音乐厅里的余韵。每轨还可以接入 Audio Units。</span></p></div>
+        </div>
+        <div class="chapter">
+          <h3><button aria-expanded="false" aria-controls="part4" data-image="arrange" data-desc="对比原曲与改编方案的试听窗口" data-english="Audition window for comparing arrangement ideas"><small>05</small> <span data-en="Write a reply for erhu">让二胡接一句</span></button></h3>
+          <div class="detail" id="part4" hidden><p><span data-en="In Jade Steps, select bars 49–52. Ask AI Arrange for fewer guzheng plucks or an erhu answer to the flute. Listen against the original before keeping a take. One undo restores the score.">在《玉阶听泉》里选第 49 至 52 小节。用 AI 编曲减少古筝的重复拨弦，或让二胡应答笛声。先和原曲对照听，选中喜欢的一版再写入，也可以撤销。</span></p></div>
+        </div>
+        <div class="chapter">
+          <h3><button aria-expanded="false" aria-controls="part5" data-image="strudel" data-desc="带语法高亮的 Strudel 编辑器" data-english="Strudel editor showing highlighted pattern syntax"><small>06</small> <span data-en="Write a rhythm in code">用代码写节奏</span></button></h3>
+          <div class="detail" id="part5" hidden><p><span data-en="Try the piano and drums example in the script editor. Change one note and listen for two cycles before adding tracks. Write in JavaScript or import and export the supported subset of Strudel.">在脚本编辑器试试钢琴和鼓的示例，改一个音，听两轮，再写入新轨。可用 JavaScript 编曲，也能导入和导出受支持的 Strudel 语法子集。</span></p><a href="https://github.com/budlion/bandroom-studio/blob/v3.0.0/docs/Strudel.md"><span data-en="Supported syntax">支持哪些写法</span> <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a></div>
+        </div>
+        <div class="chapter">
+          <h3><button aria-expanded="false" aria-controls="part6" data-image="lessons" data-desc="开发版学习中心的前两组练习" data-english="First two groups of lessons in the development build"><small>07</small> <span data-en="In development · 16 lessons">开发版 · 十六节小课</span></button></h3>
+          <div class="detail" id="part6" hidden><p><span data-en="In the development build, practice recording, effects and arrangement plug-ins on a separate four-bar score. Compare with the original without editing your project. These lessons are not in 3.0.0.">在开发版的「学习中心」，用独立的四小节练习曲练听辨、录音、效果器和编曲插件。随时播放原版作比较。练习不会改动自己的工程。3.0.0 尚未包含这套课程。</span></p><a href="https://github.com/budlion/bandroom-studio/blob/main/docs/Studio-Guide.md#practice-without-changing-a-project"><span data-en="Explore the syllabus">查看开发版课程</span> <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a></div>
+        </div>
+      </div>
+      <figure id="frame">
+        <button type="button" id="zoom"><img id="screen" loading="lazy" src="assets/largekeys.webp" alt="双排钢琴键与彩色唱名"><span><svg class="icon" aria-hidden="true"><use href="#expand"/></svg> <span data-en="Enlarge">放大</span></span></button>
+      </figure>
+    </div>
+    <dialog id="photo" aria-labelledby="photoTitle">
+      <div><p id="photoTitle"></p><button id="dismiss" aria-label="关闭"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button></div>
+      <div class="enlarged"><img alt=""></div>
+    </dialog>
+    <div class="afterword">
+      <h3><span data-en="When you finish">写完以后</span></h3>
+      <p><span data-en="Send a WAV to a friend, or keep editing the score with MIDI or MusicXML. To arrange together, share a project file. It includes the original recordings, even the parts you trimmed.">把整曲导出为 WAV 送给朋友，或用 MIDI、MusicXML 继续改谱。想一起编曲，可以分享工程文件。工程里包含录音原件，连剪掉的部分也在。</span></p>
+    </div>
+  </section>
+  <section class="download" id="download" aria-labelledby="get-title">
+    <div class="wrap">
+      <div>
+        <p class="kicker"><svg class="icon" aria-hidden="true"><use href="#bars"/></svg> <span data-en="Downloads and guides">下载与手册</span></p>
+        <h2 id="get-title">Bandroom Studio <small>3.0.0</small></h2>
+        <p><span data-en="Arrange on Mac, iPhone and iPad, with nine themes and a choice of English or Chinese.">在 Mac、iPhone 和 iPad 上编曲。支持中英文，可切换九种皮肤。</span></p>
+        <p><a class="guide" href="https://github.com/budlion/bandroom-studio/blob/v3.0.0/docs/Getting-Started.zh-CN.md"><span data-en="User guide">使用手册</span> <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
+          <a href="https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0"><span data-en="Release notes and checksums">版本说明与校验值</span> <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a></p>
+      </div>
+      <div class="files">
+        <div><a href="https://github.com/budlion/bandroom-studio/releases/download/v3.0.0/Bandroom-Studio-3.0.0-macOS-universal-unsigned.zip"><span data-en="Download for Mac">下载 Mac 版</span> <svg class="icon" aria-hidden="true"><use href="#down"/></svg></a>
+          <p>macOS 14+ · Apple silicon / Intel · ZIP · 101 MB<br><span data-en="Unsigned and unnotarized. macOS may block the app.">此版本未签名、未公证，macOS 可能阻止打开。</span></p></div>
+        <div><a href="https://github.com/budlion/bandroom-studio/releases/download/v3.0.0/Bandroom-Studio-3.0.0-iOS-Simulator-arm64-unsigned.zip"><span data-en="iOS Simulator">iOS 模拟器版</span> <svg class="icon" aria-hidden="true"><use href="#down"/></svg></a>
+          <p><span data-en="For the arm64 simulator only. On iPhone or iPad, build and sign in Xcode for iOS or iPadOS 17 or later.">仅适用于 arm64 模拟器。iPhone 或 iPad 真机需要 iOS 17 或更高版本，使用 Xcode 自行签名构建。</span></p></div>
+        <div><a href="https://github.com/budlion/bandroom-studio/releases/download/v3.0.0/Bandroom-Studio-3.0.0-docs-and-skill.zip"><span data-en="Guides, scripts and agent skill">手册、脚本示例与 Agent Skill</span> <svg class="icon" aria-hidden="true"><use href="#down"/></svg></a>
+          <p><span data-en="Some PDF screenshots predate 3.0.0. Follow the online guide for current controls.">旧版 PDF 的部分界面已有变化，操作步骤请看在线手册。</span></p></div>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="wrap">
+  <a class="wordmark" href="#top"><img src="assets/mark.svg" alt="" width="27" height="27">Bandroom Studio</a>
+  <a href="https://github.com/budlion/bandroom-studio">GitHub <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
+  <a href="https://github.com/budlion/bandroom-studio/blob/gh-pages/THIRD_PARTY_NOTICES.md"><span data-en="Music and credits">音乐与素材署名</span></a>
+  <a href="https://github.com/budlion/bandroom-studio/blob/gh-pages/LICENSE">Apache 2.0</a>
+</footer>
+</body>
+</html>
