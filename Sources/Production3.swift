@@ -1,5 +1,4 @@
 import AVFoundation
-import CryptoKit
 import Foundation
 import JavaScriptCore
 
@@ -81,15 +80,6 @@ extension Opus {
       if let old = try? Song.read(data) { return try Opus.from(old).checked() }
       return try read(data)
     }
-  }
-  func data3(limit: Int = Opus.maxProjectBytes) throws -> Data {
-    let e = JSONEncoder()
-    e.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-    let data = try e.encode(self)
-    guard data.count <= min(limit, Opus.maxProjectBytes) else {
-      throw OpusError("工程文件过大，请减少内嵌媒体。 Project too large. Reduce embedded media.")
-    }
-    return data
   }
   func differences(_ old: Opus, english: Bool = false) -> [String] {
     // The CLI and the live editing protocol keep their original, locale-independent summaries.
@@ -227,15 +217,8 @@ extension Opus {
     }
   }
 }
-enum Files3 {
-  static func read(_ url: URL) throws -> Data {
-    guard (try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) <= Opus.maxProjectBytes
-    else { throw OpusError("文件过大") }
-    return try Data(contentsOf: url, options: .mappedIfSafe)
-  }
-  static func hash(_ bytes: Data) -> String {
-    SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-  }
+
+extension Files3 {
   static func deliver(_ s: Opus, _ kind: String) throws -> Data {
     switch kind {
     case "mid": return try Exchange3.midi(s)

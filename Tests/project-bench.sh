@@ -2,32 +2,18 @@
 # Run from the repository root. CSV on stdout. macOS only.
 # Uses no physical devices, network, user preferences or existing recordings.
 set -euo pipefail
-d=$(mktemp -d "${TMPDIR:-/tmp}/bandroom-profile.XXXXXXXX")
-printf 'Temporary fixture directory %s\n' "$d" >&2
-trap 'rm -rf -- "$d"' EXIT
-export HOME="$d/home" TMPDIR="$d/tmp/" CFFIXED_USER_HOME="$d/home" MACOSX_DEPLOYMENT_TARGET=14.0
-mkdir -p "$HOME/Library/Preferences" "$TMPDIR"
+source "$(dirname "$0")/support.sh"
 python3 - "$d" <<'PY'
 import sys, math, wave, struct
 from pathlib import Path
 folder=Path(sys.argv[1])
-def lines(name,a,b):
- s=Path("Sources/"+name+".swift").read_text()
- left=s.index(a)
- return s[left:s.index(b,left)]
-# Use unchanged implementation bodies, including the private peak reader.
-body = 'import Foundation\nimport AVFoundation\nimport CryptoKit\nimport Accelerate\n'
-body += lines('WaveEdit3','private struct Peaks3:', '/// Clip-local')
-body += lines('Desk3','final class Vault3', 'struct BarLoop3')
-body += 'extension Opus {\n' + lines('Production3','  func data3(', '  func differences(') + '}\n'
-body += lines('Production3','enum Files3 {','  static func deliver(') + '}\n'
-(folder/'Profile.swift').write_text(body)
 with wave.open(str(folder/'Tone.wav'),'wb') as w:
  w.setparams((1,2,44100,0,'NONE','none'))
  s=b''.join(struct.pack('<h',int(9500*math.sin(math.tau*294*n/44100))) for n in range(44100))
  for _ in range(180):w.writeframesraw(s)
 PY
-cat >> "$d/Profile.swift" <<'SWIFT'
+cat > "$d/Profile.swift" <<'SWIFT'
+import Foundation
 @main struct Profile {
   static func measured<T>(_ run: () throws -> T) rethrows -> (Double, T) {
     let a = DispatchTime.now().uptimeNanoseconds
@@ -82,7 +68,6 @@ cat >> "$d/Profile.swift" <<'SWIFT'
 }
 SWIFT
 cp Art/Ensemble.{dat,json} Art/Jade.json Art/{Erhu,Zheng}*.wav "$d/"
-engine=(Sources/{Song,Routing,Guitar,Hall,Catalog,Arrangements,Audio,HallDSP,Ensemble,Opus,Master3,Render3,Library3,Plugins3,AUSource3}.swift)
-xcrun swiftc -swift-version 5 -O -whole-module-optimization -module-cache-path "$d/cache" "${engine[@]}" "$d/Profile.swift" -o "$d/profile"
+xcrun swiftc -swift-version 5 -O -whole-module-optimization -module-cache-path "$d/cache" "${engine[@]}" Sources/{Vault3,Peaks3}.swift "$d/Profile.swift" -o "$d/profile"
 cd "$d"
 ./profile

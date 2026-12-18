@@ -13,7 +13,7 @@ export HOME="$d/home" CFFIXED_USER_HOME="$d/home" TMPDIR="$d/tmp/"
 export MACOSX_DEPLOYMENT_TARGET=14.0
 mkdir -p "$HOME/Library/Preferences" "$TMPDIR"
 
-engine=(Sources/{Song,Routing,Guitar,Hall,Catalog,Arrangements,Audio,HallDSP,Ensemble,Opus,Master3,Render3,Library3,Plugins3,AUSource3}.swift)
+engine=(Sources/{Song,Routing,Guitar,Hall,Catalog,Arrangements,Audio,HallDSP,Ensemble,Opus,ProjectData3,Master3,Render3,Library3,Plugins3,AUSource3}.swift)
 compile_app_test() {
   local files=() file
   for file in Sources/*.swift; do
