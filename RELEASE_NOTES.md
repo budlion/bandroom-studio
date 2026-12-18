@@ -4,6 +4,8 @@
 
 These changes are available in source builds. The Preview 3 downloads are unchanged.
 
+- **Landscape and ultrawide layouts** — Keep transport visible on short screens, work on notes beside the mixer on wide desktops and open pedal controls without crowding the fretboard. Large windows can fit 88 keys or 24 frets. The Strudel editor moves its tools beside the code when space permits.
+
 - **Performance desk** — Stop recording to keep a recovery draft. Save directly in the full-screen instrument view. Returning to Studio leaves the production project untouched. Track exports retain the original track name if you switch tracks during rendering.
 - **Small screens** — Use **More** for extra tools, tap the bar number to jump or zoom, and choose **Focus** to give the piano more room. Tap a pedal in the blueprint overview to zoom in.
 - **AI Arrange** — Compare takes from the same bar. The editor asks for clarification when it detects a negative or conflicting request. It flags muted selections, Audio Units and oversized previews, and blocks silent or identical renders from acceptance.

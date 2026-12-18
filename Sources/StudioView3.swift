@@ -79,6 +79,24 @@ struct WAVTailPicker3: View {
   }
 }
 
+/// Use available workspace points rather than device names or orientation.
+struct StudioLayout3 {
+  let size: CGSize
+  var panoramic: Bool {
+    size.width >= 1500 && size.height >= 640 && size.width >= 2.05 * size.height
+  }
+  var landscape: Bool { size.width >= 540 && size.height < 560 }
+  // Reserve full mixer strips, including panel and scroll padding, then give
+  // the remaining width to the note or audio editor.
+  func editorWidth(tracks: Int) -> CGFloat {
+    let available = size.width - 34
+    let stride = Mixer3.stripWidth + Mixer3.spacing
+    let gutter = 26 - Mixer3.spacing
+    let count = min(CGFloat(tracks), ((available - 820 - gutter) / stride).rounded(.down))
+    return min(1250, max(740, available - max(1, count) * stride - gutter))
+  }
+}
+
 struct StudioView3: View {
   @AppStorage(StudioSkin.key) private var skin: StudioSkin = .initial
   @ObservedObject var s: Studio
@@ -89,6 +107,8 @@ struct StudioView3: View {
   @State private var zoom = 1
   @State private var pendingDelete = false
   @State private var details = false
+  @State private var paired = true
+  @State var editing = false
   private var tools: [String] {
     s.enMode
       ? ["Notes", "Automation", "Mixer", "Meter & Tempo", "Audio", "Tone & FX", "Space", "Master"]
@@ -100,25 +120,11 @@ struct StudioView3: View {
   ]
   var body: some View {
     GeometryReader { g in
-      let small = g.size.width < (s.enMode ? 1190 : 1060)
-      let h = max(g.size.height, small ? 700 : 680)
-      ScrollView(.vertical, showsIndicators: false) {
-        VStack(spacing: 7) {
-          header(small, compact: g.size.width < 560)
-          toolbar(width: g.size.width)
-          LaneBook3(d: d, zoom: $zoom, rename: { editName(2) }).frame(
-            height: h - (small ? 546 : 510))
-          tabs(width: g.size.width)
-          editor.frame(height: 282).settle3(d.tab, travel: 0).padding(.horizontal, 8).padding(.vertical, 5)
-            .background(skin.panel, in: RoundedRectangle(cornerRadius: skin.radius))
-            .overlay {
-              if skin != .classic {
-                RoundedRectangle(cornerRadius: skin.radius)
-                  .strokeBorder(skin.outline.opacity(0.5)).allowsHitTesting(false)
-              }
-            }
-          footer
-        }.padding(small ? 6 : 12).frame(width: g.size.width)
+      let layout = StudioLayout3(size: g.size)
+      if layout.landscape {
+        landscape(layout.size)
+      } else {
+        standard(layout)
       }
     }.background {
       if skin == .classic {
@@ -197,6 +203,131 @@ struct StudioView3: View {
     #endif
     .fontDesign(skin.isCandy || skin.isLight ? .rounded : nil)
   }
+  private func standard(_ layout: StudioLayout3) -> some View {
+    let width = layout.size.width
+    let small = width < (s.enMode ? 1190 : 1060)
+    let h = max(layout.size.height, small ? 700 : 680)
+    let split = layout.panoramic && paired
+    let editorWidth = layout.editorWidth(tracks: d.score.parts.count)
+    let primary = split && d.tab == 2 ? (d.part.instrument == 4 ? 4 : 0) : d.tab
+    return ScrollView(.vertical, showsIndicators: false) {
+      VStack(spacing: 7) {
+        header(small, compact: width < 560, centered: layout.panoramic)
+        toolbar(width: width)
+        LaneBook3(d: d, zoom: $zoom, rename: { editName(2) }).frame(
+          height: h - (small ? 546 : 510))
+        HStack(spacing: 10) {
+          tabs(width: split ? editorWidth : width, paired: split, selected: primary)
+            .frame(width: split ? editorWidth : nil)
+          if split {
+            Label(tools[2], systemImage: symbols[2]).font(.headline).foregroundStyle(skin.accent)
+            Text(tr(d.part.name)).lineLimit(1)
+            Spacer(minLength: 0)
+          }
+          if layout.panoramic {
+            pad(split ? s.l("单栏", "Single pane") : s.l("并排混音", "Split mixer"),
+              split ? "rectangle" : "rectangle.split.2x1", split, 32) { paired.toggle() }
+              .accessibilityValue(split ? s.l("双栏", "Two panes") : s.l("单栏", "One pane"))
+          }
+        }
+        HStack(spacing: 10) {
+          panel(primary).frame(width: split ? editorWidth : nil)
+          if split { panel(2) }
+        }
+        footer
+      }.padding(small ? 6 : 12).frame(width: width)
+    }
+  }
+
+  // Short screens keep transport visible. Only the workspace changes when a
+  // tool is selected. Returning to Tracks preserves the cursor, track and zoom.
+  private func landscape(_ size: CGSize) -> some View {
+    let width = size.width - 12
+    let roomy = width >= 735
+    return VStack(spacing: 5) {
+      HStack(spacing: 5) {
+        transport(compact: true).frame(maxWidth: 199)
+        Spacer(minLength: 0)
+        pad(s.l("音轨", "Tracks"), "music.note.list", !editing, 33) { editing = false }
+        if width >= 620 {
+          pad(tools[2], symbols[2], editing && d.tab == 2, 33) { d.tab = 2; editing = true }
+        }
+        Menu {
+          if editing {
+            Button(s.l("撤销", "Undo")) { d.history(false) }.disabled(d.undo.isEmpty)
+              .keyboardShortcut("z")
+            Button(s.l("重做", "Redo")) { d.history(true) }.disabled(d.redo.isEmpty)
+              .keyboardShortcut("z", modifiers: [.shift, .command])
+            Divider()
+          }
+          ForEach(tools.indices, id: \.self) { i in
+            Button {
+              d.tab = i
+              editing = true
+            } label: {
+              Label(tools[i], systemImage: editing && d.tab == i ? "checkmark" : symbols[i])
+            }
+          }
+          Divider()
+          Menu(s.l("选择音轨", "Select track")) {
+            ForEach(d.score.parts) { p in
+              Button {
+                d.focus = p.id
+              } label: {
+                Label(tr(p.name), systemImage: d.focus == p.id ? "checkmark" : "music.note")
+              }
+            }
+          }
+          if !roomy {
+            Button(s.l("切换到英文", "Switch to Chinese")) { s.enMode.toggle() }
+            Menu(s.l("皮肤", "Themes")) {
+              ForEach(StudioSkin.allCases, id: \.self) { style in
+                Button(style.title(s.enMode)) { skin = style }
+              }
+            }
+          }
+        } label: {
+          face(s.l("编辑", "Editor"), editing ? symbols[d.tab] : "slider.horizontal.3", editing, 33)
+        }.menuStyle(.borderlessButton).fixedSize()
+          .accessibilityValue(editing ? tools[d.tab] : s.l("音轨", "Tracks"))
+        Spacer(minLength: 0)
+        project(compact: true)
+        exports(compact: true)
+        if roomy {
+          language
+          SkinChooser(skin: $skin, english: s.enMode, compact: true)
+        }
+        pad(width >= 812 ? s.l("乐器", "Instruments") : "", "pianokeys", true, 33) {
+          s.openInstruments(d.part.instrument)
+        }.accessibilityLabel(s.l("乐器演奏", "Play instruments"))
+      }.rack(true, band: true)
+      if editing {
+        let minimum: CGFloat = d.tab == 2 ? 260 : d.tab == 0 ? 252 : 282
+        let height = max(minimum, min(282, size.height - 105))
+        ScrollView(.vertical) {
+          panel(d.tab, height: height)
+        }.scrollBounceBehavior(.basedOnSize, axes: .vertical)
+      } else {
+        toolbar(width: width)
+        LaneBook3(d: d, zoom: $zoom, rename: { editName(2) }, landscape: true)
+      }
+      footer
+    }.padding(6)
+      .onChange(of: d.tab) { _, _ in editing = true }
+  }
+
+  private func panel(_ tab: Int, height: CGFloat = 282) -> some View {
+    editor(tab).frame(maxWidth: .infinity).frame(height: height).settle3(tab, travel: 0)
+      .padding(.horizontal, 8).padding(.vertical, 5)
+      .background(skin.panel, in: RoundedRectangle(cornerRadius: skin.radius))
+      .overlay {
+        if skin != .classic {
+          RoundedRectangle(cornerRadius: skin.radius)
+            .strokeBorder(skin.outline.opacity(0.5)).allowsHitTesting(false)
+        }
+      }
+  }
+
   func editName(_ n: Int) {
     name = n == 1 ? d.score.title : d.part.name
     rename = n
@@ -221,7 +352,7 @@ struct StudioView3: View {
     pad(s.l("EN", "ZH"), "", false, 33) { s.enMode.toggle() }
       .accessibilityLabel(s.l("切换到英文", "Switch to Chinese"))
   }
-  func header(_ small: Bool, compact: Bool) -> some View {
+  func header(_ small: Bool, compact: Bool, centered: Bool) -> some View {
     VStack(spacing: 6) {
       HStack(spacing: 8) {
         if !compact && (!small || skin.isCandy || skin.isLight) {
@@ -255,10 +386,10 @@ struct StudioView3: View {
               )
             ).font(.caption).monospacedDigit().foregroundStyle(skin.muted).lineLimit(1)
           }
-        }.buttonStyle(.plain)
+        }.buttonStyle(.plain).frame(maxWidth: centered ? 305 : nil, alignment: .leading)
         Spacer(minLength: 0)
         if !small {
-          transport(compact: false)
+          if !centered { transport(compact: false) }
           language
           SkinChooser(skin: $skin, english: s.enMode)
         }
@@ -275,6 +406,7 @@ struct StudioView3: View {
         }
       }
     }.rack(true, band: true)
+      .overlay { if centered { transport(compact: false) } }
   }
   private func playInstruments(_ compact: Bool) -> some View {
     let title = s.l("乐器演奏", "Play instruments")
@@ -310,6 +442,10 @@ struct StudioView3: View {
   }
   func project(compact: Bool) -> some View {
     Menu {
+      if compact {
+        Text(tr(d.score.title))
+        Divider()
+      }
       Button(s.l("新建空白工程", "New blank project")) {
         d.save(version: true)
         d.install(Opus())
@@ -488,25 +624,26 @@ struct StudioView3: View {
     }.padding(.horizontal, 2).frame(minHeight: 35)
   }
 
-  private func tabs(width: CGFloat) -> some View {
-    let visible = width >= (s.enMode ? 910 : 775) ? Array(tools.indices)
-      : width >= 620 ? [0, 1, 2, 5] : [0, 2]
+  private func tabs(width: CGFloat, paired: Bool, selected: Int) -> some View {
+    let available = tools.indices.filter { !paired || $0 != 2 }
+    let visible = width >= (s.enMode ? 910 : 775) ? available
+      : (width >= 620 ? [0, 1, 2, 5] : [0, 2]).filter { !paired || $0 != 2 }
     return HStack(spacing: 6) {
       ForEach(visible, id: \.self) { i in
-        pad(tools[i], width < 360 ? "" : symbols[i], d.tab == i, 32) { d.tab = i }
+        pad(tools[i], width < 360 ? "" : symbols[i], selected == i, 32) { d.tab = i }
       }
-      if visible.count < tools.count {
-        let additional = !visible.contains(d.tab)
+      if visible.count < available.count {
+        let additional = !visible.contains(selected)
         Menu {
-          ForEach(tools.indices.filter { !visible.contains($0) }, id: \.self) { i in
+          ForEach(available.filter { !visible.contains($0) }, id: \.self) { i in
             Button { d.tab = i } label: {
-              Label(tools[i], systemImage: d.tab == i ? "checkmark" : symbols[i])
+              Label(tools[i], systemImage: selected == i ? "checkmark" : symbols[i])
             }
           }
         } label: {
-          face(additional ? tools[d.tab] : s.l("其他工具", "More tools"), "chevron.down", additional, 32)
+          face(additional ? tools[selected] : s.l("其他工具", "More tools"), "chevron.down", additional, 32)
         }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-      } else if skin.isCandy && width >= 980 {
+      } else if skin.isCandy && width >= 1050 {
         CandyBuddy(kind: 1).frame(width: 35, height: 35).padding(.leading, 6)
         Image(systemName: "music.note").foregroundStyle(skin.track(2))
         CandyBuddy(kind: 2).frame(width: 35, height: 35)
@@ -514,8 +651,8 @@ struct StudioView3: View {
       Spacer(minLength: 0)
     }.padding(.horizontal, 2).frame(minHeight: 38)
   }
-  @ViewBuilder var editor: some View {
-    switch d.tab {
+  @ViewBuilder private func editor(_ tab: Int) -> some View {
+    switch tab {
     case 0: NoteEdit3(part: d.part, clock: d.score.clock, at: d.at, apply: d.apply).id(d.focus)
       .environmentObject(d)
     case 1: Automation3(part: d.part, clock: d.score.clock, at: d.at, apply: d.apply).id(d.focus)

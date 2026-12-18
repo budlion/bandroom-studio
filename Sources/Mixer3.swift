@@ -313,11 +313,7 @@ private struct Strip3: View {
       controls
       key
     }.padding(.horizontal, 7).padding(.vertical, 7)
-      #if os(iOS)
-        .frame(width: 206)
-      #else
-        .frame(width: 166)
-      #endif
+      .frame(width: Mixer3.stripWidth)
       .background(
         LinearGradient(
           colors: colors, startPoint: .top, endPoint: .bottom), in: corners
@@ -333,6 +329,12 @@ private struct Strip3: View {
 }
 
 struct Mixer3: View {
+  #if os(iOS)
+    static let stripWidth: CGFloat = 206
+  #else
+    static let stripWidth: CGFloat = 166
+  #endif
+  static let spacing: CGFloat = 7
   @Environment(\.accessibilityReduceMotion) private var reduced
   @Environment(\.studioSkin) private var skin
   let score: Opus
@@ -342,7 +344,7 @@ struct Mixer3: View {
   var body: some View {
     ScrollViewReader { proxy in
       ScrollView(.horizontal) {
-        LazyHStack(spacing: 7) {
+        LazyHStack(spacing: Self.spacing) {
           ForEach(Array(score.parts.enumerated()), id: \.element.id) { index, p in
             Strip3(
               part: p, index: index, current: p.id == selected,

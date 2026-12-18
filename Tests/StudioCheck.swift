@@ -311,6 +311,102 @@ import SwiftUI
       "blueprint keeps the focused pedal centered through rotation")
   }
 
+  @MainActor private static func checkWideLayouts(_ check: (Bool, String) throws -> Void) throws {
+    let domain = "studio.sizes." + UUID().uuidString
+    guard let prefs = UserDefaults(suiteName: domain) else { throw Failure.invalid }
+    defer { prefs.removePersistentDomain(forName: domain) }
+    let s = Studio(restore: false)
+    let d = Desk3(vault: nil)
+    s.desk = d
+    s.enMode = true
+    d.tab = 0
+    d.seek(93)
+    let score = d.score, revision = d.revision, focus = d.focus, cursor = d.at
+    let rig = GuitarRig(pedals: (0..<12).map { _ in Pedal(kind: .delay) })
+    func render<V: View>(_ content: V, _ name: String, _ size: CGSize) throws {
+      try autoreleasepool {
+        let view = NSHostingView(rootView: content.frame(width: size.width, height: size.height)
+          .defaultAppStorage(prefs).preferredColorScheme(.dark))
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size),
+          styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = view
+        view.layoutSubtreeIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        view.layoutSubtreeIfNeeded()
+        guard let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)
+        else { throw Failure.invalid }
+        view.cacheDisplay(in: view.bounds, to: image)
+        guard let png = image.representation(using: .png, properties: [:]) else { throw Failure.invalid }
+        try check(view.bounds.size == size && png.count > 8192, name + " renders at requested size")
+        try png.write(to: URL(fileURLWithPath: name + ".png"))
+      }
+    }
+    let sizes: [(String, CGSize)] = [
+      ("Tall", CGSize(width: 390, height: 844)), ("Side", CGSize(width: 667, height: 375)),
+      ("Landscape", CGSize(width: 844, height: 390)), ("Cinema", CGSize(width: 2520, height: 1080)),
+      ("Ultra", CGSize(width: 3200, height: 900))]
+    for (name, size) in sizes {
+      let layout = StudioLayout3(size: size)
+      let wide = name == "Cinema" || name == "Ultra"
+      let short = name == "Side" || name == "Landscape"
+      let stage = StageLayout3(width: size.width, height: size.height)
+      try check(layout.panoramic == wide && layout.landscape == short &&
+        stage.floatingPedals == short && (!short || stage.compactBar) &&
+        BlueprintViewport3.shortToolbar(in: size) == short, name + " layout breakpoints")
+      if wide {
+        let left = layout.editorWidth(tracks: 13)
+        let strips = CGFloat(name == "Cinema" ? 9 : 13)
+        let required = strips * Mixer3.stripWidth + (strips - 1) * Mixer3.spacing
+        try check(left >= 740 && size.width - 60 - left >= required, name + " editor and mixer")
+      }
+      let canvas = CGSize(width: size.width - (short ? 12 : 24),
+        height: size.height - (short ? 98 : size.width < 550 ? 220 : 146))
+      for graph in [GuitarRig.crunch, .parallel, rig] {
+        let points = BlueprintViewport3.layout(graph, in: canvas)
+        let boxes = points.map { BlueprintViewport3.box($0.key, at: $0.value) }
+        let camera = BlueprintViewport3.fit(boxes, in: canvas)
+        let visible = boxes.allSatisfy { box in
+          let a = camera.screen(box.origin)
+          let b = camera.screen(CGPoint(x: box.maxX, y: box.maxY))
+          let p = CGPoint(x: box.midX, y: box.midY)
+          let detail = BlueprintViewport3.focused(on: p, in: canvas)
+          return a.x >= 23.99 && a.y >= 23.99 && b.x <= canvas.width - 23.99 &&
+            b.y <= canvas.height - 23.99 && !detail.overview &&
+            abs(detail.screen(p).x - canvas.width / 2) < 0.001 &&
+            abs(detail.screen(p).y - canvas.height / 2) < 0.001
+        }
+        try check(!boxes.isEmpty && visible, name + " fit and focus " + String(graph.pedals.count))
+      }
+      try render(StudioView3(s: s, d: d), name + "-Studio", size)
+      if short { try render(StudioView3(s: s, d: d, editing: true), name + "-Editor", size) }
+    }
+    try check(d.score == score && d.revision == revision && d.focus == focus && d.at == cursor,
+      "studio sizes preserve score, revision, selection and cursor")
+    let keys = PianoWindow3.notes(octave: 4, window: 0, large: false, width: 1716)
+    try check(keys == Array(21...108) &&
+      PianoWindow3.notes(octave: 4, window: 0, large: true, width: 2400).count == 25 &&
+      Instrument.fretCount(width: 1600, start: 0) == 24 &&
+      Instrument.fretCount(width: 1600, start: 8) == 16, "wide piano, large keys and fret limits")
+    let pads = Instrument.padZones(width: 320, height: 300)
+    try check(pads.map { $0.n }.sorted() == Array(0...10) && pads.allSatisfy { pad in
+      pad.rect.width >= 44 && pad.rect.height >= 44 &&
+        !pads.contains { $0.n != pad.n && $0.rect.intersects(pad.rect) }
+    }, "eleven distinct drum targets at least 44 points across")
+    s.full = true
+    s.select(0, 0)
+    try render(Rack(s: s), "Side-Keys", sizes[1].1)
+    try render(Rack(s: s), "Ultra-Keys", sizes[4].1)
+    s.select(1, 0)
+    try render(Rack(s: s), "Landscape-Guitar", sizes[2].1)
+    s.select(9, 0)
+    try render(Rack(s: s), "Tall-Strings", sizes[0].1)
+    s.select(1, 0)
+    s.song.rig = rig
+    try render(Blueprint(s: s), "Side-Blueprint", sizes[1].1)
+    try render(Blueprint(s: s), "Ultra-Blueprint", sizes[4].1)
+    try check(s.song.rig == rig && s.held.isEmpty && !s.dirty, "screen sizes preserve pedal wiring")
+  }
+
   @MainActor static func main() throws {
     func check(_ value: Bool, _ name: String) throws {
       if !value { throw OpusError("FAILED " + name) }
@@ -318,6 +414,10 @@ import SwiftUI
       fflush(stdout)
     }
     _ = NSApplication.shared
+    if CommandLine.arguments.contains("--sizes") {
+      try checkWideLayouts(check)
+      return
+    }
     let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
     let folder = root.appendingPathComponent("test-" + UUID().uuidString)
     let store = Vault3(folder)
@@ -441,6 +541,7 @@ import SwiftUI
       d.stop()
     }
     if CommandLine.arguments.contains("--themes") {
+      try checkWideLayouts(check)
       // Keep one hosting view alive through multiple changes. Use isolated preferences
       // so a desktop run never touches the user's chosen palette.
       let domain = "studio.test." + UUID().uuidString
