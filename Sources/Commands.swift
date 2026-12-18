@@ -56,7 +56,7 @@
       "selection": Task(.available, .partial,
         commands: ["studio --from", "studio --scope", "studio --context", "studio --expect"],
         methods: ["studio.part"], live: ["studioStatus", "studioTrack"], invitation: ["studioProposalContext"]),
-      "planning": Task(.available, .none, commands: ["studio --plan", "studio --plan-text"],
+      "planning": Task(.available, .none, commands: ["studio --plan", "studio --plan-text", "studio --plugin"],
         invitation: ["studioPropose"]),
       "intent": Task(.partial, .none, commands: ["studio --classify", "studio --plan-text"]),
       "preview": Task(.available, .none,

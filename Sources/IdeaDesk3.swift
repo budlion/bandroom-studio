@@ -204,6 +204,11 @@ struct IdeaDesk3: View {
             isOn: $model)
         }
         guidance
+        PluginPanel3(ready: scopeIssue == nil) { plugin in
+          do {
+            session.generate(d.score, scope: try selection(), plugin: plugin)
+          } catch { session.status = error.localizedDescription }
+        }
         #if os(macOS)
           DisclosureGroup(tr("仅允许本机 Agent 提案", "Invite a local agent to propose edits")) {
             VStack(alignment: .leading, spacing: 6) {

@@ -17,7 +17,7 @@
       studio --from PROJECT.json --scope FIRST COUNT TRACKS --compare A.json B.json --out NEW
       studio --classify TEXT    Inspect a single direction using offline rules, without opening a project.
       studio --from PROJECT.json --scope FIRST COUNT TRACKS (zero-based, e.g. 48 4 2,5)
-             [--context | --plan space|reply|soften|swell | --plan-text TEXT | --proposal PATCH.json]
+             [--context | --plan space|reply|soften|swell | --plan-text TEXT | --plugin FILE.plugin.json | --proposal PATCH.json]
              [--only mix --out NEW | --accept-proposal ID --only project --out NEW]
       """
     // Comparison emits only matched listening copies. The source and edits remain untouched.
@@ -94,7 +94,7 @@
       var stems = ""
       var remix = false
       var selection: (Int, Int, String)?
-      var plan, patch, accepted: String?
+      var plan, patch, accepted, plugin: String?
       var comparison: (String, String)?
       var context = false
       var rate = 44100
@@ -127,6 +127,9 @@
         case "--scope":
           guard selection == nil else { throw OpusError(usage) }
           selection = try (number(), number(), require())
+        case "--plugin":
+          guard plugin == nil else { throw OpusError(usage) }
+          plugin = try require()
         case "--plan":
           guard plan == nil else { throw OpusError(usage) }
           plan = try require()
@@ -229,10 +232,10 @@
         throw OpusError("版本冲突，重新读取源文件后再应用")
       }
       var s = old
-      if context || plan != nil || patch != nil || accepted != nil || selection != nil || comparison != nil {
+      if context || plan != nil || plugin != nil || patch != nil || accepted != nil || selection != nil || comparison != nil {
         guard let (first, count, tracks) = selection, let initial, url.pathExtension.lowercased() == "json",
           code == nil, assets.isEmpty, !remix, stems.isEmpty,
-          [context, plan != nil, patch != nil, comparison != nil].filter({ $0 }).count == 1
+          [context, plan != nil, plugin != nil, patch != nil, comparison != nil].filter({ $0 }).count == 1
         else { throw OpusError(usage) }
         // A frozen project already has stable IDs. Do not convert templates at proposal time.
         s = try Opus.read(initial)
@@ -246,6 +249,14 @@
             throw OpusError(usage)
           }
           try compare(s, scope, comparison, url, out)
+          return
+        }
+        if let plugin {
+          guard out == nil, only == nil, accepted == nil, tail == nil else { throw OpusError(usage) }
+          let data = try ArrangementPlugin3.read(URL(fileURLWithPath: plugin))
+          let manifest = try ArrangementPlugin3.parse(data)
+          let candidate = try ArrangementHost3.plan(manifest, source: s, scope: scope)
+          try Commands.printJSON(JSONSerialization.jsonObject(with: JSONEncoder().encode(candidate.proposal)))
           return
         }
         if context || plan != nil {

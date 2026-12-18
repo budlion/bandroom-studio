@@ -113,6 +113,20 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not (root / 'unsafe').exists()
     print('PASS English and Chinese rules, scope, ambiguous, negative and conflicting directions')
 
+    recipe = sources.parent / 'Art' / 'Chamber-Pulse.plugin.json'
+    payload = cli(*scope, '--plugin', recipe)
+    assert payload['base'] == digest and len(payload['edits']) == 2
+    assert payload['edits'][1]['note']['duration'] == 0.88
+    assert cli(*scope, '--plugin', recipe) == payload
+    for flags in (['--out', 'unsafe'], ['--plan', 'space'], ['--plugin', recipe], ['--context']):
+        cli(*scope, '--plugin', recipe, *flags, reject=True)
+    cli('studio', '--from', project, '--plugin', recipe, reject=True)
+    invalid = root / 'bad.plugin.json'
+    invalid.write_text(json.dumps(dict(json.loads(recipe.read_text()), script="doNothing")))
+    cli(*scope, '--plugin', invalid, reject=True)
+    assert not (root / 'unsafe').exists() and hashlib.sha256(project.read_bytes()).hexdigest() == digest
+    print('PASS deterministic plug-in proposals, scope, conflicting commands and invalid manifest')
+
     def put(name, edits):
         (root / name).write_text(json.dumps(dict(proposal, edits=edits)))
 
