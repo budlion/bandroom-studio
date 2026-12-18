@@ -2,6 +2,8 @@
 
 [English](#english) · [简体中文](#简体中文) · [Contributing](../CONTRIBUTING.md) · [Release process](RELEASING.md)
 
+[2026-12-18 · 工程评审补充报告 PDF](pdf/Bandroom-Engineering-Review-2026-12-18.pdf) · [Verification record](Verification-2026-12-18.md)
+
 ## English
 
 ### Scope
