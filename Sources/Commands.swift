@@ -1,9 +1,116 @@
 #if os(macOS)
   import Foundation
 
+  // Public discovery only. No project, device list or active invitation is read here.
+  enum AgentCapabilities3 {
+    enum Coverage: String { case available, partial, none }
+    struct Task {
+      let cli: Coverage
+      let js: Coverage
+      let commands, methods, live, edits, invitation: [String]
+
+      init(
+        _ cli: Coverage, _ js: Coverage, commands: [String] = [], methods: [String] = [],
+        live: [String] = [], edits: [String] = [], invitation: [String] = []
+      ) {
+        self.cli = cli
+        self.js = js
+        self.commands = commands
+        self.methods = methods
+        self.live = live
+        self.edits = edits
+        self.invitation = invitation
+      }
+
+      var json: [String: Any] {
+        ["skillCLI": cli.rawValue, "javascript": js.rawValue, "commands": commands,
+         "methods": methods, "live": live, "edits": edits, "invitation": invitation]
+      }
+    }
+
+    static let tasks: [String: Task] = [
+      "notes": Task(.available, .available,
+        commands: ["catalog", "render --abc", "render --js", "studio --js", "studio --strudel",
+                   "studio --cycles", "studio --start-bar"],
+        methods: ["studio.add", "studio.clone", "studio.part", "studio.note", "studio.transpose",
+                  "studio.importStrudel", "band.note", "band.chord", "band.pattern", "band.abc",
+                  "band.clear", "band.transpose", "band.piano"],
+        edits: ["add", "clone", "note", "erase"], invitation: ["studioPropose"]),
+      "phrases": Task(.available, .available,
+        commands: ["studio --js"], methods: ["studio.quantizeBars", "studio.repeatBars",
+          "studio.keySignature", "band.harmony", "band.section"]),
+      "tempo": Task(.available, .available,
+        commands: ["studio --js", "render --js"],
+        methods: ["studio.tempoRamp", "studio.curve", "studio.bar", "studio.at", "band.bars", "band.tempo"],
+        edits: ["tempoRamp", "curve", "bar"]),
+      "pedals": Task(.available, .available,
+        commands: ["render --js", "studio --js", "studio --au-list", "studio --instruments"],
+        methods: ["band.pedal", "band.routing", "band.rig", "band.scene", "studio.rig"], edits: ["rig"]),
+      "mix": Task(.available, .available,
+        commands: ["studio --js", "render --js"],
+        methods: ["studio.mix", "studio.room", "band.room", "band.send", "band.space", "band.track", "band.pan"],
+        edits: ["master", "mix", "room"]),
+      "media": Task(.available, .partial,
+        commands: ["studio --audio", "studio --bank", "studio --zone", "studio --irA", "studio --irB",
+                   "render --voice", "render --transcribe"], methods: ["studio.part"]),
+      "selection": Task(.available, .partial,
+        commands: ["studio --from", "studio --scope", "studio --context", "studio --expect"],
+        methods: ["studio.part"], live: ["studioStatus", "studioTrack"], invitation: ["studioProposalContext"]),
+      "planning": Task(.available, .none, commands: ["studio --plan", "studio --plan-text"],
+        invitation: ["studioPropose"]),
+      "intent": Task(.partial, .none, commands: ["studio --classify", "studio --plan-text"]),
+      "preview": Task(.available, .none,
+        commands: ["studio --proposal", "studio --only mix"], live: ["studioPreview"],
+        invitation: ["studioPropose"]),
+      "comparison": Task(.available, .none, commands: ["studio --compare"]),
+      "acceptance": Task(.partial, .partial,
+        commands: ["studio --accept-proposal", "studio --only project"],
+        live: ["studioApply", "studioUndo", "studioRedo"]),
+      "delivery": Task(.available, .partial,
+        commands: ["studio --out", "studio --rate", "studio --bits", "studio --stems",
+          "studio --only audio", "studio --only score", "studio --only strudel", "studio --only strudel-source",
+          "render --stems", "render --out"], methods: ["studio.exportStrudel"]),
+      "remix": Task(.available, .none, commands: ["studio --only mix", "studio --tail", "studio --remix"]),
+      "transport": Task(.partial, .partial,
+        commands: ["live", "apply --play", "push --play"], methods: ["band.loop"],
+        live: ["status", "play", "stop", "seek", "track", "hit", "loop", "metro", "studioPlay", "studioStop"]),
+      "devices": Task(.available, .none, commands: ["studio --devices"]),
+      "recording": Task(.partial, .none, live: ["record"]),
+      "practice": Task(.none, .none),
+      "appearance": Task(.none, .none, live: ["board", "full", "fold", "mode"]),
+      "projects": Task(.partial, .partial,
+        commands: ["render --from", "studio --only project", "apply", "push"], methods: ["band.title"],
+        live: ["apply", "project", "undo", "save", "studioSave"], edits: ["rename", "title"]),
+    ]
+
+    static let fullActions = Set(tasks.values.flatMap(\.live))
+    // Never derive this allowlist from the general control surface.
+    static let invitationActions: Set<String> = ["studioProposalContext", "studioPropose"]
+    static let revisionActions: Set<String> = [
+      "studioTrack", "studioPreview", "studioApply", "studioPlay", "studioUndo", "studioRedo", "studioSave",
+    ]
+
+    static func report(_ name: String?) throws -> [String: Any] {
+      let selected = tasks.filter { name == nil || name == $0.key }
+      guard !selected.isEmpty else { throw ScoreError("Unknown task. Run capabilities to list task IDs.") }
+      return [
+        "schema": 1, "tasks": selected.mapValues(\.json),
+        "discovery": ["capabilities", "help", "--help", "studio --help"],
+        "policy": [
+          "default": "deny", "fullActions": fullActions.sorted(),
+          "revisionRequired": revisionActions.sorted(), "invitationActions": invitationActions.sorted(),
+          "invitationEdits": ["erase", "note"], "invitationLimit": 1,
+          "invitationCanApply": false, "remoteMicrophone": false, "remoteDeviceRouting": false,
+          "jsFileAccess": false, "jsNetworkAccess": false,
+        ] as [String: Any],
+      ]
+    }
+  }
+
   enum Commands {
     static let help = """
       Bandroom CLI · macOS
+        --cli capabilities [TASK_ID]
         --cli catalog
         --cli studio --help
         --cli render [--from blank|rock|classical|canon|jade|stars|FILE.json] [--js FILE.js | --abc FILE.abc]
@@ -58,6 +165,9 @@
       }
       switch cmd {
       case "studio": try Runner3.main(Array(args.dropFirst()))
+      case "capabilities":
+        guard args.count <= 2 else { throw ScoreError(help) }
+        try printJSON(AgentCapabilities3.report(args.dropFirst().first))
       case "catalog":
         let pedals: [[String: Any]] = EffectKind.allCases.map {
           [

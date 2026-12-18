@@ -14,11 +14,78 @@
       --only audio  Include the editable project, embedded media and report alongside the audio.
       --tail        Render 0–12 seconds of decay after the score (default 0, total at most 900).
       --remix       Add dry stems, A/B returns and premaster at 44.1 kHz float32. No --stems or --only mix.
+      studio --from PROJECT.json --scope FIRST COUNT TRACKS --compare A.json B.json --out NEW
+      studio --classify TEXT    Inspect a single direction using offline rules, without opening a project.
       studio --from PROJECT.json --scope FIRST COUNT TRACKS (zero-based, e.g. 48 4 2,5)
-             [--context | --plan space|reply|soften|swell | --proposal PATCH.json]
+             [--context | --plan space|reply|soften|swell | --plan-text TEXT | --proposal PATCH.json]
              [--only mix --out NEW | --accept-proposal ID --only project --out NEW]
       """
+    // Comparison emits only matched listening copies. The source and edits remain untouched.
+    private static func compare(
+      _ project: Opus, _ scope: Selection3, _ paths: (String, String), _ url: URL, _ destination: String
+    ) throws {
+      let fm = FileManager.default
+      let dest = URL(fileURLWithPath: destination, isDirectory: true)
+      guard !fm.fileExists(atPath: dest.path) else { throw OpusError("Choose a new output directory.") }
+      func candidate(_ path: String, _ name: String) throws -> Candidate3 {
+        let file = URL(fileURLWithPath: path)
+        let attrs = try file.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+        guard path != "-", attrs.isRegularFile == true, let size = attrs.fileSize, size <= 1_048_576 else {
+          throw OpusError("Each proposal must be a regular file of at most 1 MiB.")
+        }
+        return try Candidate3(project, scope, NoteProposal3.parse(Commands.bytes(path)), name: name)
+      }
+      let first = try candidate(paths.0, "A"), second = try candidate(paths.1, "B")
+      guard first.id != second.id else { throw OpusError("Choose two different proposals.") }
+      var ideas = [first, second]
+      // Overlapping edits or a combination beyond 512 edits cannot be kept together.
+      if let combined = try? first.merged(second, from: project) { ideas.append(combined) }
+      let clips = try Audition3.render(project, ideas, matchFiles: true)
+      for clip in clips {
+        if let blocked = clip.blocked { throw OpusError(blocked) }
+        guard clip.lufs.isFinite, clip.lufs > -70 else { throw OpusError("Cannot match this quiet take.") }
+      }
+      let temp = dest.deletingLastPathComponent().appendingPathComponent("Bandroom-Listen-" + UUID().uuidString)
+      try fm.createDirectory(at: temp, withIntermediateDirectories: true)
+      defer { try? fm.removeItem(at: temp) }
+      let names = ["original", "A", "B", "AB"]
+      var rows = [[String: Any]]()
+      for (index, clip) in clips.enumerated() {
+        let file = names[index] + ".wav"
+        try clip.wav.write(to: temp.appendingPathComponent(file), options: .atomic)
+        var entry: [String: Any] = [
+          "file": file, "originalLUFS": clip.lufs, "appliedGain": Double(clip.gain), "seconds": clip.seconds,
+        ]
+        if index > 0 { entry["proposalId"] = ideas[index - 1].id }
+        rows.append(entry)
+      }
+      let report: [String: Any] = [
+        "schema": 1, "rate": 44100, "bits": 24, "clips": rows,
+        "combined": ideas.count == 3, "targetLUFS": clips.map(\.lufs).min()!,
+      ]
+      let data = try JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys])
+      try data.write(to: temp.appendingPathComponent("comparison.json"), options: .atomic)
+      guard try Files3.hash(Files3.read(url)) == scope.base else {
+        throw OpusError("Project changed while rendering.")
+      }
+      try fm.moveItem(at: temp, to: dest)
+      try Commands.printJSON(report)
+    }
     static func execute(_ args: [String]) throws {
+      if args.first == "--classify" {
+        guard args.count == 2 else { throw OpusError(usage) }
+        var info = ["engine": "rules"]
+        switch PhrasePlanner3.inspect(args[1]) {
+        case .recognized(let method):
+          info["status"] = "recognized"
+          info["direction"] = method.rawValue
+        case .manual: info["status"] = "manual"
+        case .clarify: info["status"] = "clarify"
+        case .unknown: info["status"] = "unknown"
+        }
+        try Commands.printJSON(info)
+        return
+      }
       var source = "blank"
       var code: String?
       var patternFile: String?, cycles: Int?, startBar: Int?
@@ -28,6 +95,7 @@
       var remix = false
       var selection: (Int, Int, String)?
       var plan, patch, accepted: String?
+      var comparison: (String, String)?
       var context = false
       var rate = 44100
       var bits = 24
@@ -59,7 +127,19 @@
         case "--scope":
           guard selection == nil else { throw OpusError(usage) }
           selection = try (number(), number(), require())
-        case "--plan": plan = try require()
+        case "--plan":
+          guard plan == nil else { throw OpusError(usage) }
+          plan = try require()
+        case "--plan-text":
+          guard plan == nil else { throw OpusError(usage) }
+          switch PhrasePlanner3.inspect(try require()) {
+          case .recognized(let method): plan = method.rawValue
+          case .unknown: throw OpusError(PhrasePlanner3.unknown)
+          case .clarify, .manual: throw OpusError(PhrasePlanner3.clarify)
+          }
+        case "--compare":
+          guard comparison == nil else { throw OpusError(usage) }
+          comparison = try (require(), require())
         case "--context": context = true
         case "--proposal": patch = try require()
         case "--accept-proposal": accepted = try require()
@@ -89,6 +169,7 @@
           guard let q = Double(try require()), q.isFinite, q >= 0 else { throw Failure.invalid }
           assets.append(("audio", i, file, q, 0, 0))
         case "--devices":
+          guard args.count == 1 else { throw OpusError(usage) }
           func ports(_ outputs: Bool) -> [[String: Any]] {
             AudioPort3.list(outputs: outputs).map { p in
               ["name": p.name, "channels": p.channels, "labels": p.labels, "rate": p.sampleRate]
@@ -100,6 +181,7 @@
           ] as [String: Any])
           return
         case "--au-list", "--instruments":
+          guard args.count == 1 else { throw OpusError(usage) }
           try Commands.printJSON(
             Plugins3.list(instrument: flag == "--instruments").map {
               ["id": $0.id, "name": $0.name, "maker": $0.maker]
@@ -147,10 +229,10 @@
         throw OpusError("版本冲突，重新读取源文件后再应用")
       }
       var s = old
-      if context || plan != nil || patch != nil || accepted != nil || selection != nil {
+      if context || plan != nil || patch != nil || accepted != nil || selection != nil || comparison != nil {
         guard let (first, count, tracks) = selection, let initial, url.pathExtension.lowercased() == "json",
           code == nil, assets.isEmpty, !remix, stems.isEmpty,
-          [context, plan != nil, patch != nil].filter({ $0 }).count == 1
+          [context, plan != nil, patch != nil, comparison != nil].filter({ $0 }).count == 1
         else { throw OpusError(usage) }
         // A frozen project already has stable IDs. Do not convert templates at proposal time.
         s = try Opus.read(initial)
@@ -159,6 +241,13 @@
           return s.parts[i].id
         }
         let scope = try Selection3(s, base: hash, first: first, count: count, tracks: Set(ids))
+        if let comparison {
+          guard let out, accepted == nil, only == nil, tail == nil, rate == 44100, bits == 24 else {
+            throw OpusError(usage)
+          }
+          try compare(s, scope, comparison, url, out)
+          return
+        }
         if context || plan != nil {
           guard out == nil, only == nil, accepted == nil else { throw OpusError(usage) }
           if let plan, let method = Idea3(rawValue: plan) {

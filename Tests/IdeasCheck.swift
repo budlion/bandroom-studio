@@ -49,12 +49,27 @@ import SwiftUI
     d.inviteDeadline = Date().addingTimeInterval(300)
     let context = try request("studioProposalContext")
     try check(context["ok"] as? Bool == true && context["context"] != nil, "live redacted context")
-    for op in [
-      "status", "play", "hit", "save", "apply", "studioApply", "studioTrack", "studioPreview",
-      "studioStatus", "studioUndo", "studioRedo", "studioSave", "studioPlay", "studioScript",
-    ] {
+    let revision = d.revision
+    try check(
+      AgentCapabilities3.invitationActions == ["studioProposalContext", "studioPropose"]
+        && AgentCapabilities3.fullActions.isDisjoint(with: AgentCapabilities3.invitationActions),
+      "invitation and full-control actions stay separate")
+    let forbidden = AgentCapabilities3.fullActions.union([
+      "studioScript", "studioAccept", "studioAcceptProposal", "studioDevices", "devices",
+      "connectMIDI", "selectInput", "selectOutput", "microphone", "studioRecord", "capabilities",
+    ])
+    for op in forbidden.sorted() {
       try check(try request(op)["ok"] as? Bool == false, "proposal socket blocks " + op)
     }
+    let edits: [Message] = [["op": "title", "name": "Unexpected mutation"]]
+    let write: Message = ["revision": revision.uuidString, "edits": edits]
+    let denied = try request("studioApply", write)
+    let capture = try request("record", ["enabled": true, "track": 0, "bar": 1])
+    let extended = try request("studioProposalContext", ["devices": true])
+    try check(
+      denied["ok"] as? Bool == false && capture["ok"] as? Bool == false
+        && extended["ok"] as? Bool == false && d.revision == revision && !s.rec
+        && d.incomingIdea == nil, "well-formed write and recording rejected before side effects")
     let patch = try JSONSerialization.jsonObject(with: JSONEncoder().encode(a.proposal))
     try check(
       try request("studioPropose", ["proposal": patch, "play": true])["ok"] as? Bool == false,

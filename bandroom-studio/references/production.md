@@ -20,6 +20,31 @@ Mac 上通过 `"$BR" studio --devices` 读取输入、输出及 MIDI 来源。�
 
 重混使用 `--only audio --remix`，与 `--stems` 和 `--only mix` 互斥。新目录下的 remix/manifest.json 列出参与混音的轨道、dry 文件、两条混响返回和 premaster.wav。按单位增益相加 dry 与 returns 可还原母带前信号。这些文件始终采用双声道 44.1 kHz float32，外层 mix.wav 单独遵循 --rate 与 --bits。
 
+## 代理动作清单
+
+先用 `"$BR" capabilities` 获取构建支持的全部动作，或用 `"$BR" capabilities comparison` 查询一个任务。返回 schema 1，tasks 中每项包含 skillCLI 和 javascript 的覆盖状态（available、partial、none）以及对应的命令 commands、脚本方法 methods、完整会话动作 live、制作台修改 edits、邀请会话动作 invitation。读取 policy.revisionRequired 核对版本要求。未知任务、未知版本或缺失动作时停止，不要猜测。查询命令不会打开工程、声卡或窗口。
+
+清单只描述能力，不授予权限。受邀时只用 invitation 内的动作，永远不要从完整控制列表补选。没有麦克风、硬件路由、采纳或远程执行脚本的权限。只有本机完整控制下的 record 可以录制演奏台乐器事件。其他权限和边界见[动作表](../../docs/Agent-Capabilities.md)。
+
+## 指令和等响试听
+
+`"$BR" studio --classify "轻奏"` 在本机运行中英文关键词规则。只在 status 为 recognized 时读取 direction。空白返回 manual，未知返回 unknown，否定或多个方向返回 clarify。不会调用系统模型。使用 `--plan-text` 生成提案时只接受一个识别出的方向，遇到「不要轻奏」或「轻奏并渐强」会失败，不会写入工程。
+
+在新的工作目录中，以下例子为不同的轨道分别生成提案。目标工程必须与生成提案时完全相同。
+
+```sh
+printf '%s\n' 'score.bars.length=1; studio.note(0,60,0,1); studio.note(studio.add(0,"II"),67,2,1);' > duo.js
+"$BR" studio --from blank --js duo.js --only project --out frozen
+src=frozen/project.json
+"$BR" studio --from "$src" --scope 0 1 0 --plan-text "轻奏" > A.json
+"$BR" studio --from "$src" --scope 0 1 1 --plan-text "soften" > B.json
+"$BR" studio --from "$src" --scope 0 1 0,1 --compare A.json B.json --out listen
+```
+
+listen 中的 original.wav、A.wav、B.wav 和可合并时的 AB.wav 均为 44.1 kHz 双声道 24 位 PCM。comparison.json 的 combined 表示是否生成组合版，appliedGain 已写入音频，无需再乘。以最轻一版为响度目标，只衰减。试听混音包含其余可听轨道、选区前最多两秒和后最多三秒。分享前要确认这些内容可以交付。
+
+每份提案必须是本地普通文件，最多 1 MiB、512 项修改。版本失效、越界、两份提案相同、静音、无听感差异、含 AU、试听窗口超过 90 秒或输出目录已存在时拒绝。两个方案分别有效但合并冲突时，保留三个独立试听文件。比较不会采纳或写工程，不可与 --accept-proposal 混用。
+
 ## 选区与提案协议
 
 由用户在 Mac 的「AI 编曲」选择小节与可写声部，并点「允许 5 分钟」。同一登录账户下的其他进程也能访问。仅有两个允许的调用。
