@@ -4,13 +4,13 @@
 
 Press **Space** to play or stop a project on the Mac. Use **ZH** or **EN** in the header to change languages. The production desk and the performance desk keep separate projects.
 
-[Play and arrange](#play-and-arrange) · [Audio and MIDI](#connect-an-audio-interface-or-midi-keyboard) · [Themes](#pick-a-theme) · [Terminal](#render-a-project-from-the-terminal) · [Audio engine](#how-the-audio-travels)
+[Play and arrange](#play-and-arrange) · [Record four bars](#record-four-bars-with-the-project) · [Compare rigs](#compare-two-rigs-in-the-mix) · [Strudel](#turn-a-strudel-pattern-into-tracks) · [Audio and MIDI](#connect-an-audio-interface-or-midi-keyboard) · [Themes](#pick-a-theme) · [Terminal](#render-a-project-from-the-terminal) · [Audio engine](#how-the-audio-travels)
 
 [User guide in English](pdf/Bandroom-Studio-Guide-en.pdf) · [User guide in Chinese](pdf/Bandroom-Studio-Guide-zh-CN.pdf) · [Architecture report in Chinese](pdf/Bandroom-Studio-Architecture-zh-CN.pdf)
 
 Both PDF guides use the same page numbers. Start on page 3 to export your first mix, page 10 to route two guitars, page 12 to blend room and hall reverb, or page 17 to preview and apply agent edits. The architecture report covers project data, timing, signal flow, recovery and test coverage.
 
-This guide covers [3.0.0](../RELEASE_NOTES.md#version-300). The PDF guides show an earlier interface. For Strudel, recording recovery and landscape layouts, use this page.
+This guide covers the development build after [3.0.0](../RELEASE_NOTES.md#version-300). The PDF guides and screenshots in the 2026-12-18 repository snapshot show earlier controls. Follow the steps below for the current workspace, recording and previews.
 
 ## Listen and explore
 
@@ -29,9 +29,19 @@ With very large text, the bar picker can show the number alone. Tap it to jump t
 
 ## Record into an arrangement
 
+### Record four bars with the project
+
+1. In Studio, place the playhead in the first bar of the phrase. Leave four full bars in the project. An active **Loop** takes priority and must span exactly four bars. For example, set a loop over bars 19–22.
+2. Open **Record → 4-bar take**. Pick a sound under **New track** and choose **On-screen keys** or a MIDI input. Use **−** and **+** to change octaves before recording. The screen keys also work with MIDI connected.
+3. Press **Record**. Wait for one bar of clicks at the starting meter and tempo. Notes played during the count-in are ignored. The backing follows the project tempo map. MIDI velocity and sustain affect the recorded notes. Held notes end at the last barline. Use **Stop** to finish early.
+4. Press **Listen** to hear the new part with the backing. Let it finish to enable **Insert track**. **Retry** starts a fresh pass and **Discard** clears the take. Only insertion changes the project. One undo removes the new track.
+
+If other tracks are soloed, the new track joins the solo group. If the project, selected track, playhead or loop changes, reopen **Record** to start again. Use **MIDI** to overdub an existing track or **Audio** for a microphone or interface. Finish or discard pending recordings there before starting a four-bar take.
+
+### Bring in a performance from the other desk
+
 1. Move the playhead to the entry point. Select **Play instruments**, record a phrase and stop. Return to **Studio**.
 2. Choose **Insert take** at the bottom or **Project → Insert take on new tracks**. Choose **Cursor** or **Bar start**, then **Add tracks**. The original parts stay in place. One undo removes the insert and any extra bars. Play another take only after inserting the one you want. [Timing and recovery](Take-Transfer.md)
-3. For two independent lines, try `note("{d4 e4 f4, a4 b4}%4").s("gm_oboe")` in the Strudel editor. Try `note("d4 _ a4!2").s("guqin")` to compare a tied D with two separate attacks. [Syntax and limits](Strudel.md)
 
 Switching to an instrument queues the current project for saving. Backgrounding the app flushes pending work even on the performance desk. A manual version remains useful before a long recording session.
 
@@ -41,25 +51,53 @@ Use [capabilities and comparisons](Agent-Capabilities.md) to check what an agent
 
 Choose **Play instruments** at the top right or under **Tone & FX**. You land on the instrument itself. Use **Library** to change instruments, **Studio** to return and the diagonal arrows to show the timeline. The performance desk has its own song. If the production instrument is already in that song it is selected automatically.
 
-- **Piano** → **Double** opens [two rows of large keys](images/LargeKeys.png). The middle pitch is shared by both rows. Use the octave arrows to move across all 88 notes. **Smaller** shows four octaves, and **Larger** returns to two. The size of each layout is remembered separately.
+- **Piano → Double** starts with [large keys](images/LargeKeys.png). Each row covers an octave and both rows include the middle pitch. Use the octave arrows to reach all 88 notes. **Smaller** shows 48 notes or, with 1,716 usable points, all 88. **Larger** restores the 25-note range. Single and double rows remember their key sizes independently.
 - **Piano** → **Practice** plays a three- to five-note phrase. Answer by pitch, ask for a hint, try it an octave higher or change the ending. Listen to both endings or export the answer as MIDI. Practice stays in memory. The lesson ignores timing and demo playback.
-- **Blueprint** fills the window on both desks. Drag the grid to pan. Use **Fit all**, the zoom controls or the Mac full-screen button. [Select a cable](images/GraphWorkspace.png) to mute it or set its gain from −60 to +12 dB. A muted cable still counts toward the parallel mix divisor.
+- **Blueprint** opens the selected track’s pedal graph. [Edit a chain](#edit-a-pedal-blueprint) or [compare two presets on the same passage](#compare-two-rigs-in-the-mix).
 - **Notes → Bar edits** previews multi-track quantization, repeats and key changes. Repeats require equal beat lengths and copy whole notes with new IDs. Audio, automation and crossing sustains stay put. MIDI and MusicXML preserve major/minor declarations at barlines.
 - **Loop** repeats a bar range from the cached mix, with a hard cut and no overlapping tails. Edits clear the loop. Exports keep the entire song. **Versions** shows project and backup sizes.
 
 ### Arrange across a wide screen
 
-On a wide desktop, Studio places the mixer beside the editor. The split starts at 1,500 × 640 usable points and an aspect ratio of at least 2.05. Choose **Single pane** for more room to edit, then **Split mixer** to bring the channels back. Changing the layout leaves the project and playhead alone.
+Choose **Notes** and select a part. Click the active tab again to hide or restore the editor. The chevron beside **Layout** does the same. Look under **More tools** or **More** for hidden tabs. Use these controls to change the view without editing the project.
 
-On a short landscape screen, choose **Tracks**, **Mixer** or **Editor** in the top row. Swipe across the note tools to reach the remaining controls. The Strudel editor moves its file and preview controls beside the code when there is room. In the instrument view, **Pedals** opens a separate panel on short screens. Tap a pedal in an overview to edit it, or locate it from the focus menu.
+| Task | Control |
+| --- | --- |
+| See the whole arrangement | Hide the editor with **⌘E** on Mac. Open the bar number and choose **Fit song** to see the full timeline. |
+| Give the editor more room | Drag the handle in the tab row, or adjust **Editor height** with VoiceOver. Double-click the handle or use **Layout → Reset height** for automatic sizing. Narrow, desktop and panoramic windows remember separate heights. |
+| Work on one part | Choose **Layout → Maximize editor** and return with **Show tracks**. On Mac, **⇧⌘E** switches between them. |
+| Fit more tracks or channels on Mac | Turn on **Layout → Compact tracks** for 32-point rows. The **Slim mixer strips** option keeps the fader, pan, mute and solo at hand. Use **Details** for EQ, sends and sidechain, or turn off slim strips for full channels. |
 
-The piano starts with two rows on compact screens. Use **Single** or **Double** to switch and hold the row button for **Auto**. The regular keyboard fits all 88 keys in 1,716 usable points. Large mode keeps a 25-note range. A wide guitar can display up to 24 frets.
+On wide screens, **Split mixer** places the channels beside the editor. This option appears at 1,500 × 640 usable points or larger with an aspect ratio of at least 2.05. Choose **Single pane** to reclaim the width. **Tone & FX** adapts to its own available width. Below 600 points choose **Play**, **Samples** or **Scenes**. From 600 to 867 points the performance controls stay on the left. At 868 points all three sections appear together.
+
+On a narrow touch screen, tap a track name, then use **M** or **S** above the ruler to mute or solo that track. On a short landscape screen, switch between **Tracks** and **Editor** in the top row. The **Editor** menu also has **Select track**. Swipe across the note tools for additional commands.
+
+### Make room for keys and strings
+
+Small screens default to double rows. Choose **Single** or **Double**, or open the row button’s context menu and choose **Auto**. On a wide piano, the tone dials move out of the way if hiding them makes all 88 keys fit. Use **Tone** to edit them or the pin button **Pin tone dials** to keep them beside the keys.
+
+For guzheng or harp, choose **Strings** to pluck or **Keys** to play pitches. On a short display, decorative art disappears and **Pedals** opens separately for guitar. A wide guitar can show up to 24 frets.
+
+### Edit a pedal blueprint
+
+1. Select a track and open **Blueprint** in Studio. On the performance desk choose guitar, then **Pedals → Blueprint**. **Test** plays a short guitar chord through the chain. Use **Compare rigs** in Studio for your own material. On narrow screens, **Test**, **Add node**, **Undo** and **Done** stay visible. Look under **…** for zoom, routing and redo when those controls are hidden.
+2. Drag the grid to pan. Press **Fit all** to see the chain. Below 100% zoom, tap a node to open it at editing size. Tap **Parameters** or its title for the three dials. Drag a dial vertically and double-tap to reset. Drag the title to move the node.
+3. Drag an output to an input or tap the ports in sequence. Use the location menu to focus a distant node between taps. Tap a cable or use **Select cable** in that menu. Numbered endpoints distinguish identical pedals. Set gain from −60 to +12 dB, mute or cut the cable. On narrow screens open **Cable tools** beside the gain. Muted cables still count toward parallel mix normalization.
+4. **Serial** rewires the current pedals and retains hand-placed positions. **Arrange** recalculates positions. Use **Undo** for a mistake, then **Done** to return. The window remembers the last manual view when the same nodes and positions reopen.
+
+### Compare two rigs in the mix
+
+1. Select a guitar or audio track and choose **Project → Compare rigs**. The command is also in **Track** or **More**. Start in a bar where the track plays. The comparison covers up to four bars, ending earlier at the end of the song.
+2. Pick two different built-in presets and press **Prepare comparison**. Play **Original**, **A** and **B** to hear the same passage with the backing. Each version uses the original instrument and recordings. The displayed gain matches listening levels for preview only.
+3. Finish listening to the version you want, then choose **Keep A** or **Keep B**. This adds a rig scene on that track at the start of the passage. At the end, the previous chain resumes unless another scene already starts there. One undo restores the original. **Close** without keeping to leave the project unchanged.
+
+The selected bars must be free of existing rig scenes, including at the start. Check mute, solo, levels and the notes or clips in the range. Use a project without Audio Units and a passage of at most 90 seconds. A silent or unchanged version cannot be kept. Prepare again after changing the project, track, playhead, start bar or presets.
 
 ### Record and find your way back
 
-- On a narrow screen choose **Instruments**. When playback and recording are stopped, **Focus** gives the full-screen piano more room. Choose **Controls** to bring the controls back. Look under the piano’s **More** (…) for key hints and practice.
-- Stop recording to queue a recovery draft. Use the down-arrow save button to update the saved performance. **Studio** checks the draft before leaving. If saving fails, stay on the performance desk and retry. Reopening that style restores the draft first. To bring the whole song across, choose **Project → Copy current song from the performance desk**. This saves a version of the current project and opens the performance in its place. To record notes directly into the production project, use **Record → MIDI keyboard** there.
-- On the production desk, tap the bar number to jump to a bar or adjust zoom. **Fit song** shows the full timeline. On a narrow screen, extra actions are under **More**. In the blueprint overview, tap a pedal to zoom in and edit its controls.
+- On a compact screen choose **Instruments**. When playback and recording are stopped, use **Focus** on the full-screen piano or strings to hide controls. Choose **Controls** to bring them back. Open the piano’s **More** (…) for key hints and practice.
+- Stop recording to queue a recovery draft. Use the down-arrow save button to update the saved performance. **Studio** checks the draft before leaving. If saving fails, stay on the performance desk and retry. Reopening that style restores the draft first. To bring the whole song across, choose **Project → Copy current song from the performance desk**. This saves a version of the current project and opens the performance in its place. To record notes directly into the production project, use **Record → MIDI** or [record four bars with the project](#record-four-bars-with-the-project).
+- Tap the bar number to jump to a bar or adjust zoom. On a narrow screen, extra track actions are under **More**.
 
 ### Audition a phrase with AI Arrange
 
@@ -88,18 +126,21 @@ stack(
 )
 ```
 
-1. Press **Preview**, then **Listen**. The piano ends on E the first time and G the second. You hear the new tracks alone. Each cycle spans four quarter notes in any meter. Omit `setcpm` to follow project tempo.
-2. Type part of an instrument name inside the quotes after `.s(` and choose a suggestion below the editor. Swipe horizontally for more choices. Preview again. **Add tracks** commits the preview in one undoable step. If the parts disappear in the full mix, check for soloed tracks.
-3. **Export** offers the editor draft, the last imported source, the project’s current notes or a WAV of the new tracks. Earlier source stays as imported after note edits. Save project JSON to retain recordings, effects and mix settings.
+1. Press **Preview**, then **Listen** with **New tracks** selected. The piano ends on E the first time and G the second. Each cycle spans four quarter notes in any meter. Omit `setcpm` to follow project tempo.
+2. Select **Original** and press **Listen**. Switch to **Mix** and press **Listen** again. The first comparison renders both complete versions for the same passage and matches listening levels. Projects with Audio Units can still use **New tracks**. Check solo settings if the mix sounds unchanged.
+3. To try another sound, type inside the quotes after `.s(` and choose a suggestion. Preview again after changing the draft, project, bar or cycle count. **Add tracks** inserts the previewed parts in one undoable step. The comparison is optional.
+4. **Export → New tracks WAV** always saves the isolated parts. You can also export the draft, the last imported source or the project’s current notes. Keep project JSON for recordings, effects and mix settings.
+
+Try `note("{d4 e4 f4, a4 b4}%4").s("gm_oboe")` for two independent lines. Try `note("d4 _ a4!2").s("guqin")` to compare a tied D with two separate attacks.
 
 The [supported subset](Strudel.md) reads patterns as data. Use 1–64 cycles within the song, up to 8,192 expanded notes and 90 seconds for an in-app preview. Files must be UTF-8 and at most 256 KiB. Above 32,768 UTF-16 units the editor switches to plain text. Suggestions pause beyond that position. Editing and validation still work. Current-note export requires mapped instruments, constant-tempo 4/4, up to 64 bars and 2,048 notes, with no audio clips or unsupported articulations.
 
 ## Connect an audio interface or MIDI keyboard
 
 1. On Mac, choose **Master → Audio output** on the production desk. Select the interface or keep the system default. This changes the app's stereo output without rewriting the system default. On iPhone and iPad, audio output follows the system route.
-2. For a guitar or line input, open **Record → Mic / interface**. Select the device, then **Separate mono** for individual tracks or **Stereo pair** for one linked track. On a MOTU M4, try IN 1 for guitar or IN 3–4 for a stereo line source. Extra channels labeled **Loopback** can carry sound from the computer. Check the driver's channel names before recording. Software monitoring sums to mono. The recorded stereo file keeps both channels.
+2. For a guitar or line input, open **Record → Audio**. Select the device, then **Separate mono** for individual tracks or **Stereo pair** for one linked track. On a MOTU M4, try IN 1 for guitar or IN 3–4 for a stereo line source. Extra channels labeled **Loopback** can carry sound from the computer. Check the driver's channel names before recording. Software monitoring sums to mono. The recorded stereo file keeps both channels.
 3. For live keys, open **Play instruments → MIDI** on an instrument track. Select the keyboard's musical port and **All** or a channel, then **Connect**. For a five-pin cable, connect keyboard MIDI OUT to the interface MIDI IN and select the interface's MIDI source. A DAW control surface port may send different messages. Use **All notes off** to clear held voices. Reconnect explicitly after unplugging.
-4. To edit a performance as notes, use **Record → MIDI keyboard** on the production desk. Choose an instrument track, source and channel, then connect, record, stop and select **Add to project**. The recorder supports velocity, CC64 sustain, CC11 expression and pitch bend. Each track has one sustain curve. Use separate passes for independent pedal parts.
+4. To edit a performance as notes, use **Record → MIDI** on the production desk. Choose an instrument track, source and channel, then connect, record, stop and select **Add to project**. The recorder supports velocity, CC64 sustain, CC11 expression and pitch bend. Each track has one sustain curve. Use separate passes for independent pedal parts.
 
 On Mac, run `"$BR" studio --devices` for a read-only inventory of channel names, sample rates and MIDI sources. See [MOTU's M Series manual](https://cdn-data.motu.com/manuals/usb-c-audio/M_Series_User_Guide.pdf) and [Apple MIDI Studio](https://support.apple.com/guide/audio-midi-setup/ams1001/mac) for cabling and device discovery. Connection tests cover enumeration and port setup. See [preview limitations](../RELEASE_NOTES.md#compatibility-and-limits) for hardware checks still pending.
 
@@ -160,7 +201,7 @@ For a listening copy, `--only mix` creates just `mix.wav`. Use **Master → WAV 
 
 For remixing, run `"$BR" studio --from rock --only audio --remix --tail 3 --out exports/remix`. The `remix/` subdirectory includes aligned stereo 44.1 kHz float32 dry stems, shared A/B wet returns, a pre-master reference and a manifest. Sum the dry files and both returns at unity gain to compare with the reference. Do not include the reference or mastered mix in the sum. Use a new destination. The project and manifest can include private material.
 
-Save the example above as `phrase.strudel`. Try either command with a fresh output folder. The second starts at bar 5 because the CLI counts from zero.
+Save the [piano and drum pattern](#turn-a-strudel-pattern-into-tracks) as `phrase.strudel`. Try either command with a fresh output folder. The second starts at bar 5 because the CLI counts from zero.
 
 ```sh
 "$BR" studio --from phrase.strudel --cycles 2 --only mix --out exports/pattern
@@ -217,5 +258,3 @@ Open [Actions](https://github.com/budlion/bandroom-studio/actions/workflows/ci.y
 ## Licensing
 
 The original code, documentation and artwork are licensed under the [Apache License, Version 2.0](../LICENSE). Section 3 covers the patent grant. See [NOTICE](../NOTICE) for attribution. See [third-party notices](../THIRD_PARTY_NOTICES.md) for the FluidR3-derived bank, the recorded instruments, the Detmold impulse response, abcjs, sprintf and Acorn. Preserve their credits when redistributing the assets. The reference handbook and its extracted artwork are excluded.
-
-In a pedal blueprint, open the location menu and choose **Select cable**. Numbered endpoints distinguish identical pedals. Select a connection to adjust gain, mute it or cut it.

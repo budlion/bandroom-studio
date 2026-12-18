@@ -4,7 +4,7 @@
 
 ## Play a pattern
 
-Open **Studio → Project → Script editor → Strudel**. Type `no`, tap the **note** suggestion and edit the quoted notes. The keyboard, pointer and suggestion strip all use the same selection. This example plays a melody over drums.
+Open **Studio → Project → Script editor · JS / Strudel → Strudel**. Type `no`, tap the **note** suggestion and edit the quoted notes. The keyboard, pointer and suggestion strip all use the same selection. This example plays a melody over drums.
 
 ```js
 stack(
@@ -13,9 +13,21 @@ stack(
 )
 ```
 
-Choose two cycles and a starting bar with enough room. **Preview** validates the source and renders just the new tracks, for up to 90 seconds. **Listen** plays the temporary audio. **Add tracks** keeps existing parts and adds a single undo point. A change to the project, text, starting bar or length invalidates the preview. A soloed existing part can hide the new tracks after insertion.
+Choose two cycles and a starting bar with at least eight quarter notes left. Press **Preview** to check the pattern and render the new parts. The preview can last up to 90 seconds. Pick a mode and press **Listen**. Changing modes stops playback. Press **Listen** again to start the same passage from the beginning.
 
-**Open file** in the editor replaces the draft. **Export** saves the draft, the last imported source, a new pattern for the current project notes, or the new tracks as a WAV. Save a draft before closing the editor. Syntax colors distinguish comments, strings, notes, functions and parameters. Suggestions follow the caret, skip comments and wait for marked text to commit. Above 32,768 UTF-16 units the editor pauses full highlighting and limits completion to the initial range. Validation still reads the whole input.
+| Mode | What you hear |
+| --- | --- |
+| **New tracks** | Only the new parts. This is the default. It uses a temporary mix without the project's existing recordings or Audio Units. |
+| **Original** | The existing project over the chosen range, before insertion. |
+| **Mix** | The same passage with the new parts added to the arrangement. |
+
+The first **Listen** in **Original** or **Mix** renders both versions, including their sends, sidechains and master processing. They share the same start and end times. Listening levels are matched for this pair only. **Cancel** stops rendering without writing to the project.
+
+If the project uses Audio Units, choose **New tracks** or compare in a copy with the plug-ins removed. A silent version or a mix identical to the original is unavailable for comparison. Check whether an existing solo masks the new parts.
+
+**Add tracks** inserts the current preview and selects the first added track at the starting bar. The comparison is optional. Undo once to remove the whole import. Editing the draft, project, starting bar or cycle count invalidates the preview. Press **Preview** again before inserting.
+
+**Open file** in the editor replaces the draft. **Export** saves the draft, the last imported source, a new pattern for the current project notes, or the new tracks as a WAV. **New tracks WAV** always contains just the isolated parts, even after listening to **Mix**. Save a draft before closing the editor. Syntax colors distinguish comments, strings, notes, functions and parameters. Suggestions follow the caret, skip comments and wait for marked text to commit. Above 32,768 UTF-16 units the editor pauses full highlighting and limits completion to the initial range. Validation still reads the whole input.
 
 ## File contract
 
@@ -66,18 +78,32 @@ The last command previews a change without writing. Append `--expect SHA256 --on
 2. Keep fractional step counts, random choices and unmapped sounds out of a portable pattern. Use existing MIDI import for printed notes from an external live session. A transport-synced live bridge still needs clock drift, loop, stop and reconnect tests.
 3. A full REPL would need a separately reviewed runtime, licensing, sample provenance, isolation, CPU limits and an emergency stop. See the upstream [project guide](https://strudel.cc/technical-manual/project-start/), [mini-notation](https://strudel.cc/learn/mini-notation/) and [input/output guide](https://strudel.cc/learn/input-output/). The app ships its own reader and no upstream runtime.
 
+The [live runtime assessment](Strudel-Live-Decision.md) explains why file import remains separate from program execution.
+
 ## 简体中文
 
-进入**制作台 → 工程 → 脚本编曲 → Strudel**。输入 `no` 选择 `note` 补全，或粘贴上面的钢琴和鼓示例。选两个周期和留有足够空间的起始小节，依次点**预览、试听、写入新轨**。试听只渲染新增轨，最长 90 秒。工程、脚本、起点或周期数改变后要重新预览。一次撤销可移除本次导入。工程里已有独奏轨时，写入后可能听不到新轨。
+进入 **制作台 → 工程 → 脚本编曲 · JS / Strudel → Strudel**。输入 `no` 选择 `note` 补全，或粘贴上面的钢琴和鼓示例。选择两个周期，从至少还剩八个四分拍的小节开始。点「预览」校验乐句并渲染新增声部，最长 90 秒。选好模式后点「试听」。切换模式会停止播放，再点「试听」从同一段开头听起。
 
-编辑器按上下文提示函数、音色、鼓件和参数，输入法组词期间暂停补全。超过 32,768 个 UTF-16 单元时暂停全文着色，超出的区域也暂停实时提示。**打开文件**会替换草稿。关闭前请用**导出**保存。可以导出草稿、上次导入原文、当前工程的音符或新增轨试听 WAV。原文可能含私密注释，工程会保存这份原文，修改音符不会改写它。
+| 试听模式 | 听到的内容 |
+| --- | --- |
+| **新轨** | 默认只听新增声部，使用临时混音，不载入原工程的录音或 Audio Units。 |
+| **原稿** | 写入前的工程在所选区间内的声音。 |
+| **合奏** | 同一段编曲加入新增声部后的声音。 |
+
+首次在「原稿」或「合奏」点「试听」，会分别渲染两份完整工程，保留各自的发送、侧链和母带处理。两版起止时间相同，试听响度只在这两版之间匹配。点「取消」可停止渲染，工程保持不变。
+
+工程含 Audio Units 时，可用「新轨」单独试听，或在工程副本里移除插件再对比。近乎无声的版本、与原稿完全相同的合奏无法对比。请检查已有独奏轨是否让新轨听不见。
+
+点「写入新轨」即可插入当前预览，自动选中第一条新增轨并定位到起始小节。是否对比由你决定。一次撤销可移除本次导入。改动草稿、工程、起始小节或周期数后，需要重新点「预览」。
+
+编辑器按上下文提示函数、音色、鼓件和参数，输入法组词期间暂停补全。超过 32,768 个 UTF-16 单元时暂停全文着色，超出的区域也暂停实时提示。**打开文件**会替换草稿。关闭前请用**导出**保存。可以导出草稿、上次导入原文、当前工程的音符或新增轨试听 WAV。即使刚听过「合奏」，「新增轨试听 WAV」也只包含新增声部。原文可能含私密注释，工程会保存这份原文，修改音符不会改写它。
 
 独立导入默认四个周期、4/4 拍、120 BPM。`setcpm(24)` 对应 96 BPM。一个周期固定为四个四分拍，在其他拍号下可能跨小节。插入现有工程时沿用工程速度。如果遇到速度冲突，请移除 `setcpm` 或单独打开。界面小节从 1 开始，命令行 `--start-bar` 从 0 开始。`--cycles` 优先于文件中的周期标记。
 
 第二段示例中，双簧管两条声部每周期前进四步，三步一轮的声部从第二周期的 E 音继续。省略 `%4` 时按第一条声部的总步数前进，每周期限 1–64 步。`[d4 e4 f4]` 把一个时值分成三份。`d4 _ _ e4` 让 D 持续三步，`d4!3 e4` 则连奏三次 D。下划线前要有空格，`d4_` 会被拒绝。多次重复的片段要先加方括号再延长。`<d4 _ e4>` 以三个周期为一轮。整组 `stack(...).fast(2)` 和 `.slow(2)` 可与声部变速组合，每层累计速度限原速的 1/64 至 64 倍。
 
-上表列出 31 个旋律音色名称。古筝、二胡、古琴和琵琶分别写作 `guzheng`、`erhu`、`guqin`、`pipa`，其他播放器可能需要另外指定音源。仅接受 UTF-8，最多 256 KiB、1–64 周期、导入 8,192 个音符，合计不超过 96 轨。暂不运行任意 JS、随机函数、外部采样及实时循环。音符越过选区末尾时请延长选区或缩短音符。导出当前音符要求恒速 4/4、1–64 小节、最多 2,048 个音符，每轨有支持的音色及普通音符，不能包含音频片段、滑音、延迟或特殊奏法。混音、效果器、自动化和采样请用工程 JSON 保留。
+[语法表](#file-contract)列出 31 个旋律音色名称。古筝、二胡、古琴和琵琶分别写作 `guzheng`、`erhu`、`guqin`、`pipa`，其他播放器可能需要另外指定音源。仅接受 UTF-8，最多 256 KiB、1–64 周期、导入 8,192 个音符，合计不超过 96 轨。暂不运行任意 JS、随机函数、外部采样及实时循环。音符越过选区末尾时请延长选区或缩短音符。导出当前音符要求恒速 4/4、1–64 小节、最多 2,048 个音符，每轨有支持的音色及普通音符，不能包含音频片段、滑音、延迟或特殊奏法。混音、效果器、自动化和采样请用工程 JSON 保留。
 
 命令示例见上节。`--only strudel-source` 返回导入时的原始字节，`--only strudel` 根据当前音符重新生成。脚本和 Agent 调用详见[制作台协议](../bandroom-studio/references/production.md)。官方引擎对照用例覆盖卡农和 18 轨复节拍样例，核对音高、力度、音色标识、起点与时值，音色采样由各播放器决定。完整实时执行还需解决授权、隔离、资源上限、时钟同步和紧急停止。
 
-The [live runtime assessment](Strudel-Live-Decision.md) explains why file import remains separate from program execution.
+详见[实时运行环境评估](Strudel-Live-Decision.md)，了解文件导入与程序执行的区别。
