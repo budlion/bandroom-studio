@@ -29,9 +29,13 @@ final class Vault3 {
     }
     return nil
   }
+  // Accessed only by the serial writer. A digest is valid only after the
+  // checked score has reached disk. Unknown bytes always take the full decoder.
+  private var lastWrittenDigest: String?
   func store(_ score: Opus, version: Bool = false) throws {
     let fm = FileManager.default
     try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+    _ = try score.checked()
     let data = try score.data3(limit: byteLimit)
     if version {
       let formatter = DateFormatter()
@@ -44,10 +48,14 @@ final class Vault3 {
         + ".json"
       try data.write(to: folder.appendingPathComponent(String(file)), options: .atomic)
     } else {
-      if let raw = try? Files3.read(current), (try? Opus.read(raw)) != nil {
-        try raw.write(to: backup, options: .atomic)
+      if let raw = try? Files3.read(current) {
+        let unchanged = lastWrittenDigest.map { Files3.hash(raw) == $0 } ?? false
+        if unchanged || (try? Opus.read(raw)) != nil {
+          try raw.write(to: backup, options: .atomic)
+        }
       }
       try data.write(to: current, options: .atomic)
+      lastWrittenDigest = Files3.hash(data)
     }
   }
   func versions() -> [URL] {
@@ -280,7 +288,7 @@ final class Desk3: ObservableObject {
       install(prev, restoring: true)
     }
   }
-  func save(version: Bool = false, now: Bool = false) {
+  func save(version: Bool = false, now: Bool = false, leavingDesk: Bool = false) {
     guard let vault, version || edited else { return }
     if !version { pending?.cancel() }
     let snapshot = score
@@ -308,7 +316,11 @@ final class Desk3: ObservableObject {
       vault.io.sync(execute: item)
     } else {
       pending = item
-      vault.io.asyncAfter(deadline: .now() + 0.55, execute: item)
+      if leavingDesk {
+        vault.io.async(execute: item)
+      } else {
+        vault.io.asyncAfter(deadline: .now() + 0.55, execute: item)
+      }
     }
   }
   func seek(_ beat: Double) {
