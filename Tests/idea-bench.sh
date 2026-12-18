@@ -23,6 +23,6 @@ output=$(cd "$output" && pwd -P)
 source "$(dirname "$0")/support.sh"
 cp Art/Ensemble.{dat,json} Art/Jade.json Art/{Erhu,Zheng}*.wav "$d/"
 xcrun swiftc -swift-version 5 -O -whole-module-optimization -module-cache-path "$d/cache" \
-  "${engine[@]}" Sources/{Production3,Strudel3,Proposals3,ScoreScript,Language,Exchange3,Notation3}.swift \
+  "${engine[@]}" Sources/{Production3,Strudel3,Proposals3,Audition3,ScoreScript,Language,Exchange3,Notation3}.swift \
   Tests/IdeaBench.swift -o "$d/idea-bench"
 "$d/idea-bench" "$output" "$iterations"
