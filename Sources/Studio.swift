@@ -13,7 +13,131 @@ struct Document: FileDocument {
     FileWrapper(regularFileWithContents: data)
   }
 }
+/// Session-local recording snapshot. Never include accompaniment, other takes or
+/// an old microphone file. Only an explicit insert can add it to an Opus.
+struct PerformanceTake3 {
+  let id = UUID()
+  let parts: [Part3]
+  let bpm: Int
+
+  init?(_ song: Song, events: [Note], first: Int, micFrames: Int) {
+    let selected = Set(song.tracks)
+    guard let end = events.map(\.end).max(), first >= 0,
+      events.allSatisfy({ $0.s >= first && selected.contains($0.t) && $0.d > 0 })
+    else { return nil }
+    var pass = song
+    pass.events = events
+    if events.contains(where: { $0.t == 4 }) {
+      guard micFrames > 0, pass.voice != nil else { return nil }
+    } else {
+      pass.voice = nil
+    }
+    let start = Double(first) / 4
+    let stop = Double(end) / 4
+    var tracks = Opus.from(pass).parts.filter { !$0.notes.isEmpty || !$0.clips.isEmpty }
+    guard !tracks.isEmpty else { return nil }
+    for i in tracks.indices {
+      var p = tracks[i]
+      p.solo = false
+      p.mute = false
+      for j in p.notes.indices { p.notes[j].start -= start }
+      for j in p.clips.indices {
+        p.clips[j].start -= start
+        // The stage rounds a recording up to a grid step. The actual frame
+        // count is authoritative, including when a step ends between samples.
+        p.clips[j].duration = Double(micFrames) / 44100
+      }
+      if p.instrument == 1 {
+        p.rig = song.rigAt(first)
+        p.rigCues = p.rigCues.compactMap { cue in
+          guard start < cue.beat && cue.beat < stop else { return nil }
+          return RigCue3(beat: cue.beat - start, rig: cue.rig)
+        }
+      }
+      if let sends = p.curves.removeValue(forKey: "sendA") {
+        p.sendA = sends.last(where: { $0.beat <= start })?.value ?? p.sendA
+        let future = sends.filter { start < $0.beat && $0.beat < stop }
+        if !future.isEmpty {
+          p.curves["sendA"] = [Knot3(beat: 0, value: p.sendA, shape: "hold")]
+            + future.map { Knot3(beat: $0.beat - start, value: $0.value, shape: "hold") }
+        }
+      }
+      tracks[i] = p
+    }
+    parts = tracks
+    bpm = song.bpm
+  }
+
+  /// Each note occupies its original number of quarter beats. Mic clips retain
+  /// their real duration. Preserve the destination meter, ramps and room buses.
+  func adding(to original: Opus, at beat: Double) throws -> Opus {
+    guard (0..<original.length).contains(beat), let last = original.bars.last else {
+      throw OpusError(tr("请选择工程内的起点。", "Choose a position inside the project."))
+    }
+    var score = original
+    var requiredBeat = beat
+    var requiredSeconds = 0.0
+    let clock = original.clock
+    let extra = Bar3(n: last.n, d: last.d, bpm: last.endBPM, endBPM: last.endBPM)
+    func time(_ q: Double) -> Double {
+      clock.seconds(q) + max(0, q - clock.length) * 60 / last.endBPM
+    }
+    for var p in parts {
+      for i in p.notes.indices {
+        p.notes[i].start += beat
+        let n = p.notes[i]
+        let end = n.start + n.duration
+        requiredBeat = max(requiredBeat, end)
+        requiredSeconds = max(requiredSeconds, time(end) + n.lag)
+      }
+      for i in p.clips.indices {
+        p.clips[i].start += beat
+        let region = p.clips[i]
+        requiredSeconds = max(requiredSeconds, time(region.start) + region.duration)
+      }
+      for i in p.rigCues.indices { p.rigCues[i].beat += beat }
+      if let sends = p.curves["sendA"] {
+        // A voice recording can finish before its grid endpoint at the new tempo.
+        let audible = sends.filter { point in
+          guard let region = p.clips.first else { return true }
+          return time(point.beat + beat) < time(region.start) + region.duration
+        }
+        p.curves["sendA"] = audible.map {
+          Knot3(beat: $0.beat + beat, value: $0.value, shape: $0.shape)
+        }
+      }
+      score.parts.append(p)
+    }
+    var length = clock.length
+    while length < requiredBeat || time(length) + 1e-8 < requiredSeconds {
+      guard score.bars.count < 512 else {
+        throw OpusError(tr("超过 512 小节。请提前插入。", "Exceeds 512 bars. Try an earlier position."))
+      }
+      score.bars.append(extra)
+      length += extra.beats
+    }
+    return try score.checked()
+  }
+}
+
 final class Studio: ObservableObject {
+  @Published private(set) var lastTake: PerformanceTake3?
+  private var recorded = [Note]()
+
+  func insertTake(_ id: UUID, revision: UUID, at beat: Double) throws {
+    guard let desk, producing, !rec, let take = lastTake, take.id == id, revision == desk.revision else {
+      throw OpusError(l("录音或工程已改变，请重新打开。", "Take or project changed. Reopen the insert panel."))
+    }
+    let candidate = try take.adding(to: desk.score, at: beat)
+    desk.install(candidate)
+    guard desk.score == candidate else { throw OpusError(desk.error) }
+    desk.focus = take.parts[0].id
+    desk.seek(beat)
+    desk.tab = take.parts[0].instrument == 4 ? 4 : 0
+    desk.hint = l("已插入演奏，可一步撤销。", "Take inserted. Undo removes the entire take.")
+    lastTake = nil
+  }
+
   @Published var producing=true
   weak var desk:Desk3?
   @Published var agentEnabled = false
@@ -174,6 +298,7 @@ final class Studio: ObservableObject {
       let voice = value.voice == song.voice ? mic : try value.voice.map { try decode($0) } ?? []
       stop()
       snapshot()
+      lastTake = nil
       song = value
       mic = voice
       page = 0
@@ -290,6 +415,7 @@ final class Studio: ObservableObject {
         song: song, track: track, bar: bar, history: undoStack, dirty: dirty)
       workspaces[a.genre] = nil
     }
+    lastTake = nil
     song = a
     audio.mix.setGuitar(a)
     mic = voice
@@ -307,6 +433,7 @@ final class Studio: ObservableObject {
     stop()
     guard let a = undoStack.popLast() else { return }
     if song.voice != a.voice { mic = (try? a.voice.map { try decode($0) }) ?? [] }
+    lastTake = nil
     song = a
     dirty = true
     select(song.tracks.contains(track) ? track : 0, min(bar, song.bars - 1))
@@ -361,6 +488,7 @@ final class Studio: ObservableObject {
     queueStart = bar
     let first = bar * 16
     limit = (!audition && song.loop ? song.hi + 1 : song.bars) * 16
+    if record { lastTake = nil }
     rec = record
     running = true
     let recordMic = record && track == 4
@@ -496,10 +624,16 @@ final class Studio: ObservableObject {
         song.voice = data
         mic = samples
         song.events.removeAll { $0.t == 4 }
-        song.events.append(Note(t: 4, n: 0, s: micBar * 16, d: d, v: 112))
+        let event = Note(t: 4, n: 0, s: micBar * 16, d: d, v: 112)
+        song.events.append(event)
+        recorded.append(event)
       } catch { alert = l("未取得有效录音", "No recording captured") }
     }
-    if wasRecording && checkpoint { checkpointRecording() }
+    if wasRecording {
+      lastTake = PerformanceTake3(song, events: recorded, first: queueStart * 16, micFrames: mic.count)
+      recorded.removeAll()
+      if checkpoint { checkpointRecording() }
+    }
   }
   func hit(_ key: Int, _ n: Int, _ u: Double = 0.5, _ string: Int? = nil, _ fret: Int? = nil) {
     guard track != 4, (low[track]...high[track]).contains(n) else { return }
@@ -547,6 +681,7 @@ final class Studio: ObservableObject {
           limit - e.s)
       }
       song.events.append(e)
+      recorded.append(e)
       dirty = true
     }
   }
