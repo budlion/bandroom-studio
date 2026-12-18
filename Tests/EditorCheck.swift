@@ -10,6 +10,61 @@ import SwiftUI
     let pieces = marked.components(separatedBy: "|")
     return StrudelGuide3.guide(pieces.joined(), NSRange(location: pieces[0].utf16.count, length: 0))
   }
+  static func panelLayouts() throws {
+    let previous = StudioLanguage.shared.english
+    defer { StudioLanguage.shared.english = previous }
+    let desk = Desk3(vault: nil)
+    let rev = desk.revision
+    let song = desk.score
+    let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    var text = Strudel3.example
+    let binding = Binding(get: { text }, set: { text = $0 })
+    for (width, height, lang, skin) in [
+      (390.0, 580.0, true, StudioSkin.candy), (390.0, 580.0, false, .candy),
+      (718.0, 500.0, true, .candyBlue),
+    ] {
+      StudioLanguage.shared.english = lang
+      try check(
+        StrudelPanel3.cycleLabel(1) == (lang ? "1 cycle" : "1 周期")
+          && StrudelPanel3.cycleLabel(64) == (lang ? "64 cycles" : "64 周期"),
+        "cycle labels in the active language")
+      let host = NSHostingView(
+        rootView: StrudelPanel3(d: desk, code: binding)
+          .padding(16).frame(width: width, height: height).background(skin.panel)
+          .environment(\.studioSkin, skin).environment(\.colorScheme, skin.scheme).fontDesign(
+            .rounded))
+      let window = NSWindow(
+        contentRect: NSRect(x: 0, y: 0, width: width, height: height),
+        styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+      window.contentView = host
+      window.appearance = NSAppearance(named: skin.isLight ? .aqua : .darkAqua)
+      RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+      host.layoutSubtreeIfNeeded()
+      func find(_ view: NSView) -> NSTextView? {
+        if let e = view as? NSTextView, e.string == text { return e }
+        for child in view.subviews { if let e = find(child) { return e } }
+        return nil
+      }
+      guard let editor = find(host) else { throw Failure.invalid }
+      window.makeFirstResponder(editor)
+      let token = (text as NSString).range(of: "piano")
+      editor.setSelectedRange(NSRange(location: token.location, length: 0))
+      RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+      host.layoutSubtreeIfNeeded()
+      guard text == Strudel3.example, rev == desk.revision, song == desk.score,
+        let image = host.bitmapImageRepForCachingDisplay(in: host.bounds)
+      else { throw Failure.invalid }
+      host.cacheDisplay(in: host.bounds, to: image)
+      let id = "EditorPanel-\(Int(width))-\(lang ? "en":"zh")"
+      try image.representation(using: .png, properties: [:])?.write(
+        to: root.appendingPathComponent(id + ".png"))
+      let frame = editor.convert(editor.visibleRect, to: host)
+      try check(
+        host.bounds.contains(frame) && frame.width > width * 0.7 && frame.height >= 90
+          && editor.selectedRange().location == token.location,
+        id + " editor and selection remain visible")
+    }
+  }
   static func main() throws {
     let app = NSApplication.shared
     func suggestions(_ marked: String) -> [String] { guide(marked).choices.map(\.label) }
@@ -124,14 +179,22 @@ import SwiftUI
     base.bars = Array(repeating: Bar3(n: 3, d: 4, bpm: 120, endBPM: 120), count: 3)
     desk.install(base)
     let revision = desk.revision
-    let take = try StrudelTake3.build(Strudel3.example, in: base, revision: revision, bar: 1, cycles: 1)
-    try check(desk.score == base && desk.revision == revision && take.start == 3 &&
-      take.duration == 2 && take.audio.starts(with: Data("RIFF".utf8)) &&
-      take.project.parts.count == base.parts.count + 2, "non-destructive cross-bar 3/4 preview")
+    let take = try StrudelTake3.build(
+      Strudel3.example, in: base, revision: revision, bar: 1, cycles: 1)
+    try check(
+      desk.score == base && desk.revision == revision && take.start == 3 && take.duration == 2
+        && take.audio.starts(with: Data("RIFF".utf8))
+        && take.project.parts.count == base.parts.count + 2, "non-destructive cross-bar 3/4 preview"
+    )
     desk.install(take.project)
-    try check(desk.revision != take.revision && desk.score.strudelOriginal != nil, "stale take invalidation")
+    try check(
+      desk.revision != take.revision && desk.score.strudelOriginal != nil, "stale take invalidation"
+    )
     desk.history(false)
-    try check(desk.score == base && desk.score.strudelOriginal == nil, "single undo restores previous score and source")
+    try check(
+      desk.score == base && desk.score.strudelOriginal == nil,
+      "single undo restores previous score and source")
+    try panelLayouts()
     _ = app
   }
 }
