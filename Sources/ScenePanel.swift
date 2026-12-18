@@ -3,6 +3,7 @@ import SwiftUI
 /// Edit the cue's position/name separately from its sound. A selected cue never
 /// follows changes to the live pedalboard until the user explicitly replaces it.
 struct ScenePanel: View {
+  @Environment(\.studioSkin) private var skin
   @ObservedObject var s: Studio
   @State private var selected: UUID?
   @State private var cursor = 0
@@ -138,7 +139,7 @@ struct ScenePanel: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       HStack(spacing: 8) {
-        Text(s.l("吉他效果编排", "Guitar cues")).font(.title3.bold()).foregroundStyle(gold)
+        Text(s.l("吉他效果编排", "Guitar cues")).font(.title3.bold()).foregroundStyle(skin.accent)
         Spacer()
         Toggle(s.l("启用", "On"), isOn: automation).toggleStyle(.switch).fixedSize()
         pad("", "xmark", false, 30) { s.sheet = "" }.accessibilityLabel(s.l("关闭", "Close"))
@@ -150,7 +151,8 @@ struct ScenePanel: View {
             editor.id("editor")
             HStack {
               Text(s.l("时间顺序", "Timeline")).font(.headline)
-              Text("\(cues.count) / \(maximum)").monospacedDigit().foregroundStyle(.secondary)
+              Text("\(cues.count) / \(maximum)").monospacedDigit().foregroundStyle(
+                skin.isLight ? skin.muted : Color.secondary)
               Spacer()
               pad(s.l("新快照", "New"), "plus", false, 28) { newCue() }.disabled(atLimit).opacity(
                 atLimit ? 0.4 : 1)
@@ -161,7 +163,8 @@ struct ScenePanel: View {
                   "选好位置后保存当前蓝图。播放到该格时，吉他会切换到快照里的效果。",
                   "Capture a rig at a position. Playback switches to it at that step.")
               )
-              .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+              .foregroundStyle(skin.isLight ? skin.muted : Color.secondary).fixedSize(
+                horizontal: false, vertical: true)
             }
             LazyVStack(spacing: 6) {
               ForEach(cues) { scene in row(scene).id(scene.id) }
@@ -184,8 +187,10 @@ struct ScenePanel: View {
     }
     .font(.system(size: 13)).padding(16)
     .frame(idealWidth: 670, maxWidth: 760, idealHeight: 616, maxHeight: 790)
-    .background(gradient([0x302721, 0x191615, 0x141110]))
-    .preferredColorScheme(.dark)
+    .background {
+      if skin == .classic { gradient([0x302721, 0x191615, 0x141110]) } else { skin.base }
+    }
+    .preferredColorScheme(skin.scheme)
     .onAppear {
       cursor = min(lastStep, max(0, s.bar * 16))
       if let scene = occupied { choose(scene, scroll: false) }
@@ -221,7 +226,7 @@ struct ScenePanel: View {
     VStack(alignment: .leading, spacing: 8) {
       HStack {
         Text(s.l("当前蓝图", "Current rig")).font(.headline)
-        Text(s.song.rig.source.title(s.enMode)).foregroundStyle(gold).lineLimit(1)
+        Text(s.song.rig.source.title(s.enMode)).foregroundStyle(skin.accent).lineLimit(1)
         Spacer()
         pad(s.l("试听", "Test"), "play.fill", false, 28) {
           s.stop()
@@ -232,14 +237,17 @@ struct ScenePanel: View {
       chain(s.song.rig)
       if !s.song.automation {
         Text(s.l("编排已关闭，播放时仅使用当前蓝图。", "Cues are off. Playback uses the current rig."))
-          .foregroundStyle(gold).font(.caption)
+          .foregroundStyle(skin.accent).font(.caption)
       }
-    }.padding(10).background(.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 7))
+    }.padding(10).background(
+      skin == .classic ? .black.opacity(0.3) : skin.panel,
+      in: RoundedRectangle(cornerRadius: skin.radius))
   }
   private func chain(_ rig: GuitarRig) -> some View {
     HStack(spacing: 5) {
       if rig.bypass || rig.pedals.isEmpty {
-        Text(rig.bypass ? s.l("总旁通", "Bypass") : s.l("直通", "Dry")).foregroundStyle(.secondary)
+        Text(rig.bypass ? s.l("总旁通", "Bypass") : s.l("直通", "Dry")).foregroundStyle(
+          skin.isLight ? skin.muted : Color.secondary)
       } else {
         ForEach(rig.pedals) { p in
           Text(p.kind.title(s.enMode)).font(.system(size: 11, weight: .bold)).padding(
@@ -271,7 +279,7 @@ struct ScenePanel: View {
         ForEach(0..<4, id: \.self) { beat in beatCells(beat) }
       }
       Text(s.l("小节 · 拍 · 十六分格    金点表示已有快照", "Bar · Beat · Sixteenth     Gold dots mark cues"))
-        .foregroundStyle(.secondary).font(.caption)
+        .foregroundStyle(skin.isLight ? skin.muted : Color.secondary).font(.caption)
       TextField(s.l("快照名称", "Cue name"), text: $name).textFieldStyle(.roundedBorder)
         .onChange(of: name) { _, v in if v.count > 32 { name = String(v.prefix(32)) } }
       HStack(spacing: 7) {
@@ -289,15 +297,16 @@ struct ScenePanel: View {
       }
       if collision {
         Text(s.l("此处已有快照，请选择空位或点击下方快照。", "Occupied. Pick an empty step or select its cue below."))
-          .foregroundStyle(gold)
+          .foregroundStyle(skin.accent)
       } else if !notice.isEmpty {
-        Text(notice).font(.caption).foregroundStyle(gold)
+        Text(notice).font(.caption).foregroundStyle(skin.accent)
       }
     }
   }
   private func beatCells(_ beat: Int) -> some View {
     VStack(spacing: 3) {
-      Text(s.l("第 \(beat+1) 拍", "Beat \(beat+1)")).font(.caption).foregroundStyle(.secondary)
+      Text(s.l("第 \(beat+1) 拍", "Beat \(beat+1)")).font(.caption).foregroundStyle(
+        skin.isLight ? skin.muted : Color.secondary)
       HStack(spacing: 2) {
         ForEach(0..<4, id: \.self) { sixteenth in
           let pos = bar * 16 + beat * 4 + sixteenth
@@ -308,11 +317,13 @@ struct ScenePanel: View {
           } label: {
             VStack(spacing: 2) {
               Text("\(sixteenth+1)").font(.system(size: 12, weight: .semibold, design: .monospaced))
-              Circle().fill(marked ? (current ? ink : gold) : Color.clear).frame(
+              Circle().fill(marked ? (current ? skin.onAccent : skin.accent) : Color.clear).frame(
                 width: 4, height: 4)
             }.frame(maxWidth: .infinity, minHeight: 32)
-              .foregroundStyle(current ? ink : Color.white)
-              .background(current ? gold : rgb(0x453c34), in: RoundedRectangle(cornerRadius: 3))
+              .foregroundStyle(current ? skin.onAccent : skin.text)
+              .background(
+                current ? skin.accent : (skin == .classic ? rgb(0x453c34) : skin.surface),
+                in: RoundedRectangle(cornerRadius: 3))
           }.buttonStyle(.plain).accessibilityLabel(location(pos))
         }
       }
@@ -327,8 +338,8 @@ struct ScenePanel: View {
           focusEditor = true
         } label: {
           HStack(spacing: 7) {
-            Text(location(scene.step)).monospacedDigit().foregroundStyle(gold)
-            Text(scene.name).font(.headline).lineLimit(1)
+            Text(location(scene.step)).monospacedDigit().foregroundStyle(skin.accent)
+            Text(tr(scene.name)).font(.headline).lineLimit(1)
             Spacer(minLength: 0)
           }.frame(minHeight: 28).contentShape(Rectangle())
         }.buttonStyle(.plain)
@@ -342,13 +353,16 @@ struct ScenePanel: View {
           s.l("删除快照", "Delete cue"))
       }
       HStack(spacing: 8) {
-        Text(scene.rig.source.title(s.enMode)).font(.caption).foregroundStyle(.secondary)
+        Text(scene.rig.source.title(s.enMode)).font(.caption).foregroundStyle(
+          skin.isLight ? skin.muted : Color.secondary)
         chain(scene.rig)
       }
     }.padding(8).background(
-      current ? gold.opacity(0.14) : .black.opacity(0.25), in: RoundedRectangle(cornerRadius: 6)
+      current ? skin.accent.opacity(0.14) : (skin.isLight ? skin.panel : .black.opacity(0.25)),
+      in: RoundedRectangle(cornerRadius: 6)
     )
     .overlay(
-      RoundedRectangle(cornerRadius: 6).strokeBorder(current ? gold : Color.white.opacity(0.11)))
+      RoundedRectangle(cornerRadius: 6).strokeBorder(
+        current ? skin.accent : skin.outline.opacity(0.36)))
   }
 }

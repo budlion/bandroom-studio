@@ -108,7 +108,82 @@ import SwiftUI
       print("SILENT DEVICE PROBE", advanced, d.at, d.hint, d.error)
       d.stop()
     }
+    if CommandLine.arguments.contains("--themes") {
+      // Keep one hosting view alive through multiple changes. Use isolated preferences
+      // so a desktop run never touches the user's chosen palette.
+      let domain = "studio.test." + UUID().uuidString
+      guard let prefs = UserDefaults(suiteName: domain) else { throw Failure.invalid }
+      defer { prefs.removePersistentDomain(forName: domain) }
+      d.tab = 2
+      d.seek(93)
+      let savedLanguage = s.enMode
+      defer { s.enMode = savedLanguage }
+      s.enMode = false
+      try check(tr("钢琴") == "钢琴" && s.name(0) == "钢琴", "Simplified Chinese on both desks")
+      s.enMode = true
+      try check(tr("钢琴") == "Piano" && s.name(0) == "Piano" && tr(d.score.title) == "Jiangyue",
+        "English on both desks")
+      try check(tr("我的乐曲 1") == "我的乐曲 1", "custom titles preserved")
+      let score = d.score, revision = d.revision, focus = d.focus, cursor = d.at
+      let undo = d.undo, redo = d.redo
+      func exercise<V: View>(_ scene: V, _ label: String, _ width: Double, _ height: Double) throws {
+        let view = NSHostingView(rootView: scene.frame(width: width, height: height)
+          .defaultAppStorage(prefs).preferredColorScheme(.dark))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
+          styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = view
+        var images: [[Int]] = []
+        let palettes = StudioSkin.allCases
+        for skin in palettes + [.classic] {
+          prefs.set(skin.rawValue, forKey: StudioSkin.key)
+          RunLoop.current.run(until: Date().addingTimeInterval(0.55))
+          view.layoutSubtreeIfNeeded()
+          guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+            throw Failure.invalid
+          }
+          view.cacheDisplay(in: view.bounds, to: bitmap)
+          if images.count < palettes.count {
+            let name = label + "-" + skin.rawValue + ".png"
+            try bitmap.representation(using: .png, properties: [:])?.write(
+              to: root.appendingPathComponent(name))
+          }
+          var samples: [Int] = []
+          for y in stride(from: 12, to: bitmap.pixelsHigh, by: 29) {
+            for x in stride(from: 12, to: bitmap.pixelsWide, by: 31) {
+              guard let c = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else {
+                throw Failure.invalid
+              }
+              samples += [c.redComponent, c.greenComponent, c.blueComponent].map { Int($0 * 255) }
+            }
+          }
+          images.append(samples)
+          try check(d.score == score && d.revision == revision && d.focus == focus && d.at == cursor
+            && d.undo == undo && d.redo == redo && d.tab == 2, label + " preserved the session")
+        }
+        func changed(_ a: Int, _ b: Int) -> Double {
+          let delta = zip(images[a], images[b]).filter { abs($0 - $1) > 12 }.count
+          return Double(delta) / Double(max(1, images[a].count))
+        }
+        for i in palettes.indices {
+          for j in 0..<i {
+            try check(changed(i, j) > 0.045, label + " distinct: " + palettes[i].rawValue
+              + " / " + palettes[j].rawValue)
+          }
+        }
+        try check(changed(0, palettes.count) < 0.05, label + " original palette restored")
+      }
+      try exercise(StudioView3(s: s, d: d), "Studio", 1410, 975)
+      try exercise(StudioView3(s: s, d: d), "Compact", 390, 825)
+      s.select(0, 0)
+      try exercise(Rack(s: s), "Keys", 1380, 920)
+      try check(s.track == 0, "selected piano preserved")
+      if CommandLine.arguments.contains("--preview") {
+        s.select(1, 0)
+        try exercise(Rack(s: s), "Stage", 1380, 920)
+      }
+    }
     if CommandLine.arguments.contains("--preview") {
+      s.enMode = true
       func capture(_ file: String, _ width: Double = 1410, _ height: Double = 975) throws {
         let size = NSSize(width: width, height: height)
         let view = NSHostingView(

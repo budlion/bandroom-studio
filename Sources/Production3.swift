@@ -86,38 +86,53 @@ extension Opus {
     e.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
     return try e.encode(self)
   }
-  func differences(_ old: Opus) -> [String] {
-    var changes = [String]()
-    if title != old.title { changes.append("曲名 → " + title) }
-    if bars != old.bars { changes.append("时间轴 \(old.bars.count) → \(bars.count) 小节") }
-    if halls != old.halls || rooms != old.rooms || impulses != old.impulses {
-      changes.append("空间与混响")
+  func differences(_ old: Opus, english: Bool = false) -> [String] {
+    // The CLI and the live editing protocol keep their original, locale-independent summaries.
+    func label(_ zh: String, _ en: String) -> String { english ? en : zh }
+    func name(_ value: String) -> String {
+      english ? StudioLanguage.labels[value] ?? value : value
     }
-    if master != old.master { changes.append("母带设置") }
+    var changes = [String]()
+    if title != old.title { changes.append(label("曲名 → ", "Title → ") + name(title)) }
+    if bars != old.bars {
+      changes.append(
+        label("时间轴 \(old.bars.count) → \(bars.count) 小节", "Bars \(old.bars.count) → \(bars.count)"))
+    }
+    if halls != old.halls || rooms != old.rooms || impulses != old.impulses {
+      changes.append(label("空间与混响", "Space and reverb"))
+    }
+    if master != old.master { changes.append(label("母带设置", "Master settings")) }
     if parts.map(\.id) != old.parts.map(\.id) {
-      changes.append("轨道顺序或数量 \(old.parts.count) → \(parts.count)")
+      changes.append(
+        label("轨道顺序或数量", "Track order or count") + " \(old.parts.count) → \(parts.count)")
     }
     for p in parts {
       if let a = old.parts.first(where: { $0.id == p.id }) {
         if p != a {
           var fields = [String]()
-          if p.notes != a.notes { fields.append("音符 \(a.notes.count) → \(p.notes.count)") }
-          if p.clips != a.clips { fields.append("片段 \(a.clips.count) → \(p.clips.count)") }
-          if p.curves != a.curves { fields.append("自动化") }
+          if p.notes != a.notes {
+            fields.append(label("音符", "Notes") + " \(a.notes.count) → \(p.notes.count)")
+          }
+          if p.clips != a.clips {
+            fields.append(label("片段", "Clips") + " \(a.clips.count) → \(p.clips.count)")
+          }
+          if p.curves != a.curves { fields.append(label("自动化", "Automation")) }
           if p.rig != a.rig || p.au != a.au || p.auInstrument != a.auInstrument
             || p.rigCues != a.rigCues
           {
-            fields.append("效果器")
+            fields.append(label("效果器", "Effects"))
           }
           changes.append(
-            p.name + "  " + (fields.isEmpty ? "轨道设置" : fields.joined(separator: " · ")))
+            name(p.name) + "  "
+              + (fields.isEmpty ? label("轨道设置", "Track settings") : fields.joined(separator: " · "))
+          )
         }
       } else {
-        changes.append("＋ " + p.name)
+        changes.append("＋ " + name(p.name))
       }
     }
     for a in old.parts where !parts.contains(where: { $0.id == a.id }) {
-      changes.append("－ " + a.name)
+      changes.append("－ " + name(a.name))
     }
     return changes
   }

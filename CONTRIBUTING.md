@@ -36,6 +36,14 @@ For a faster feedback cycle, run an individual check.
 
 When changing target settings or adding source files, update [project.yml](project.yml) as needed, run `xcodegen generate` and include the regenerated project in the same pull request. Ordinary builds use the checked-in project.
 
+## Check presentation changes
+
+Run `python3 -I scripts/check-repository.py` from the checkout to validate links, scripts, samples and documentation. With qpdf installed it also checks PDF syntax. The Actions runner includes qpdf.
+
+Run `./Tests/studio3.sh --themes` on a Mac desktop to switch languages and cycle each desk through all nine palettes, including a compact layout. The test compares rendered pixels, restores the original palette and checks the score, cursor, selected track and undo history. To keep screenshots for inspection, set `DEST` to an empty temporary directory and add `--preview`. The hosted checks use simulated inputs and do not cover physical device latency.
+
+See [release builds and drafts](docs/RELEASING.md) for downloadable artifacts and tag handling.
+
 ## Open a pull request
 
 - Target `main`. Describe the user-visible change, link any related issue and list the checks you ran.

@@ -7,6 +7,7 @@ func labelNote(_ t: Int, _ n: Int) -> String {
 }
 struct Roll: View {
   @ObservedObject var s: Studio
+  @Environment(\.studioSkin) private var skin
   @State var zoom = 1.0
   var t: Int { s.track }
   var body: some View {
@@ -37,7 +38,7 @@ struct Roll: View {
                     } label: {
                       Text(labelNote(t, n)).foregroundStyle(black(n) ? .white : .black).frame(
                         width: 63, height: 39
-                      ).background(black(n) ? rgb(0x141414) : rgb(0xefe8da))
+                      ).background(black(n) ? rgb(0x141414) : keyColor(n))
                     }.frame(height: 40).id(n)
                   }
                 }.frame(width: 65)
@@ -59,6 +60,10 @@ struct Roll: View {
       }
     }
   }
+  private func keyColor(_ n: Int) -> Color {
+    if skin.isCandy && t != 3 { return CandyScale.color(n) }
+    return skin == .classic ? rgb(0xefe8da) : .white
+  }
   func grid(_ b: Int, _ w: CGFloat) -> some View {
     let start = b * 16
     let list = s.song.events.filter { $0.t == t && $0.s < start + 16 && $0.end > start }
@@ -67,30 +72,36 @@ struct Roll: View {
         let y = Double(high[t] - n) * 40 + 32
         c.fill(
           Path(CGRect(x: 0, y: y, width: g.width, height: 39)),
-          with: .color(rgb(black(n) ? 0x212121 : 0x333333)))
+          with: .color(
+            skin == .classic
+              ? rgb(black(n) ? 0x212121 : 0x333333)
+              : black(n) ? skin.surface : skin.panel))
       }
       for i in 0..<16 {
         let x = w * Double(i)
         c.fill(
           Path(CGRect(x: x, y: 32, width: i % 4 == 0 ? 2 : 1, height: g.height - 32)),
-          with: .color(.black.opacity(0.66)))
+          with: .color(skin == .classic ? Color.black.opacity(0.66) : skin.outline.opacity(0.55)))
         c.draw(
-          Text("\(b+1).\(i+1)").font(.caption2).foregroundColor(i % 4 == 0 ? gold : .white),
+          Text("\(b+1).\(i+1)").font(.caption2).foregroundColor(
+            i % 4 == 0 ? skin.accent : skin.text),
           at: CGPoint(x: x + w / 2, y: 16))
       }
       for e in list {
         let x = Double(max(0, e.s - start)) * w
         let y = Double(high[t] - e.n) * 40 + 33
         let r = CGRect(x: x, y: y, width: Double(min(16, e.end - start)) * w - x - 1, height: 37)
-        c.fill(Path(roundedRect: r, cornerRadius: 3), with: .color(gold))
+        let tone = skin.isCandy && t != 3 ? CandyScale.color(e.n) : skin.accent
+        c.fill(Path(roundedRect: r, cornerRadius: skin.isCandy ? 9 : 3), with: .color(tone))
         c.draw(
-          Text(labelNote(t, e.n)).font(.caption.bold()).foregroundColor(.black),
+          Text(labelNote(t, e.n)).font(.caption.bold()).foregroundColor(
+            skin.isLight ? .white : .black),
           at: CGPoint(x: r.midX, y: r.midY))
       }
       if s.running {
         c.fill(
           Path(CGRect(x: (s.pos - Double(start)) * w, y: 0, width: 2, height: g.height)),
-          with: .color(.white))
+          with: .color(skin.text))
       }
     }.frame(width: w * 16, height: 32 + CGFloat(high[t] - low[t] + 1) * 40).contentShape(
       Rectangle()
@@ -111,6 +122,7 @@ struct Roll: View {
 }
 struct Panel: View {
   @ObservedObject var s: Studio
+  @Environment(\.studioSkin) private var skin
   @State var amount = 4
   @State var from = 1
   @State var to = 4
@@ -134,7 +146,7 @@ struct Panel: View {
     VStack(spacing: 18) {
       HStack {
         Text("BANDROOM").font(.system(size: 18, weight: .black, design: .rounded)).italic()
-          .foregroundStyle(gold)
+          .foregroundStyle(skin.accent)
         Spacer()
         pad("", "xmark") { s.sheet = "" }
       }
@@ -187,9 +199,9 @@ struct Panel: View {
         }
       default:
         VStack(spacing: 10) {
-          Text(loadAction).font(.title3.bold()).foregroundStyle(gold).multilineTextAlignment(
+          Text(loadAction).font(.title3.bold()).foregroundStyle(skin.accent).multilineTextAlignment(
             .center)
-          Text(s.l("当前作品《" + s.song.title + "》", "Current project · " + s.song.title))
+          Text(s.l("当前作品《" + s.song.title + "》", "Current project · " + tr(s.song.title)))
             .font(.headline).lineLimit(2)
           Text(
             s.l(
@@ -215,7 +227,7 @@ struct Panel: View {
           }
         }
       }
-      if !warning.isEmpty { Text(warning).foregroundStyle(gold) }
+      if !warning.isEmpty { Text(warning).foregroundStyle(skin.accent) }
     }.padding(24).frame(idealWidth: 430, maxWidth: 480).onAppear {
       amount = s.song.bars
       from = s.song.lo + 1

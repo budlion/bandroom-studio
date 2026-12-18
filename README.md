@@ -1,6 +1,6 @@
 # Bandroom Studio
 
-**English** · [简体中文](README.zh-CN.md) · [Contributing](CONTRIBUTING.md) · [Apache 2.0](LICENSE) · [![Build and test](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml)
+**English** · [Simplified Chinese guide](docs/Getting-Started.zh-CN.md) · [Contributing](CONTRIBUTING.md) · [Apache 2.0](LICENSE) · [![Build and test](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml)
 
 Arrange a string section, put two electric guitars through different pedal chains, or score a dialogue between erhu and guzheng. Bandroom Studio is a local-first SwiftUI music workstation for macOS, iPhone and iPad. The Mac command line renders the same project files as the production desk.
 
@@ -8,11 +8,11 @@ Arrange a string section, put two electric guitars through different pedal chain
 
 **Version 3.0** · macOS 14+ · iOS and iPadOS 17+ · SwiftUI, AVFoundation, CoreMIDI, Accelerate and JavaScriptCore
 
-The production desk currently uses Chinese labels. The performance desk also offers English. The project is an independent implementation and has no affiliation with the publisher of the original handbook.
+Both desks support English and Simplified Chinese. Use **ZH** or **EN** in the header to switch at any time. The project is an independent implementation and has no affiliation with the publisher of the original handbook.
 
 ## Documentation
 
-[User guide in English](docs/pdf/Bandroom-Studio-Guide-en.pdf) · [中文使用手册](docs/pdf/Bandroom-Studio-Guide-zh-CN.pdf) · [Architecture report in Chinese](docs/pdf/Bandroom-Studio-Architecture-zh-CN.pdf)
+[User guide in English](docs/pdf/Bandroom-Studio-Guide-en.pdf) · [User guide in Chinese](docs/pdf/Bandroom-Studio-Guide-zh-CN.pdf) · [Architecture report in Chinese](docs/pdf/Bandroom-Studio-Architecture-zh-CN.pdf)
 
 Both PDF guides use the same page numbers. Start on page 3 to export your first mix, page 10 to route two guitars, page 12 to blend room and hall reverb, or page 17 to preview and apply agent edits. The architecture report covers project data, timing, signal flow, recovery and test coverage.
 
@@ -22,10 +22,22 @@ These 30-second excerpts were rendered locally with the included sounds. Both ar
 
 | Arrangement | Listen | What to try |
 | --- | --- | --- |
-| **Jiangyue** · 烟雨渡 · 江月 | [Chamber and Chinese instruments](docs/audio/Jiangyue.mp3) | Open the built-in demo. Compare the scene changes on return A with the measured hall response on B. |
-| **Twin Echoes** · 双弦回声 | [Rock ensemble](docs/audio/Twin.mp3) | Run [Twin.js](Examples/Twin.js) on the rock canon. Listen for the second guitar's high answer and its independent automation. |
+| **Jiangyue** | [Chamber and Chinese instruments](docs/audio/Jiangyue.mp3) | Open the built-in demo. Compare the scene changes on return A with the measured hall response on B. |
+| **Twin Echoes** | [Rock ensemble](docs/audio/Twin.mp3) | Run [Twin.js](Examples/Twin.js) on the rock canon. Listen for the second guitar's high answer and its independent automation. |
 
 Play with a computer keyboard or touch controls on the [performance desk](docs/images/Stage.png). Choose from ten keyboard voices including concert grand, bright grand and electric pianos, or try accordion, harmonica, pipa, erhu and guzheng. On the production desk you can layer several tracks of the same instrument, each with its own [pedal routing](docs/images/BlueprintEN.png) and [automation](docs/images/Automation.png).
+
+## Pick a theme
+
+Use **Themes** or the palette button on either desk. Your theme and language stay on this device. Sharing a project leaves the recipient's preferences alone.
+
+| [Candy Purple](docs/images/CandyPurple.png) | [Candy Pink](docs/images/CandyPink.png) |
+| --- | --- |
+| ![Purple piano with solfege labels](docs/images/CandyPurple.png) | ![Pink piano with the same scale labels](docs/images/CandyPink.png) |
+| [Candy Blue](docs/images/CandyBlue.png) | [Candy Green](docs/images/CandyGreen.png) |
+| ![Blue piano](docs/images/CandyBlue.png) | ![Green piano](docs/images/CandyGreen.png) |
+
+The four Candy themes pair each white key with a fixed-do syllable and a color. Try playing **C, D, E** and following **Do, Re, Mi**. The other options are [Classic](docs/images/Mixer.png), [Moonlit Celadon](docs/images/Celadon.png), [Pink & White](docs/images/Rose.png), [Blue & White](docs/images/Sky.png) and [Green & White](docs/images/Mint.png).
 
 ## Build and run
 
@@ -39,7 +51,7 @@ open Bandroom.xcodeproj
 
 Select **Bandroom** for macOS or **BandroomMobile** for an iPhone or iPad simulator. For a physical device, select your signing team and a unique bundle identifier. XcodeGen is only needed when regenerating the project from [project.yml](project.yml).
 
-On first launch, click the ruler to choose a start point and press **Space**. Use **工程 → 示范作品** to reopen a demo. Choose **导出 → 工程 JSON** to save an editable copy. To play the on-screen instruments, open **演奏**. Return via its project menu and select **工程 → 从演奏台复制当前作品** to import that performance into the production desk.
+On first launch, click the ruler to choose a start point and press **Space**. Use **Project → Demos** to reopen a demo. Choose **Export → Project JSON** to save an editable copy. To play the on-screen instruments, open **Stage**. Return via its project menu and select **Project → Copy current song from the performance desk** to import that performance into the production desk.
 
 ## Render a project from the terminal
 
@@ -99,6 +111,10 @@ Run `./scripts/verify.sh --with-ios` for the [CI checks](.github/workflows/ci.ym
 **Device status.** Offline rendering is tested. Default and built-in audio output timed out on the development Mac, including a separate test with the system player. Physical recording, keyboard latency, third-party Audio Units and iOS device playback still need hardware validation. The built-in samples use one recorded velocity layer per root note.
 
 **Privacy.** Project JSON embeds source recordings, including audio outside visible cuts. Inspect projects before sharing. Review scripts and Audio Units before loading them. The JavaScript loop guard is cooperative.
+
+## Continuous delivery
+
+Open [Actions](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml) and select a successful main-branch run. Its artifacts include a stress report, an unsigned universal Mac build, an arm64 iOS Simulator build and a documentation bundle with the agent skill. See the [release guide](docs/RELEASING.md) for checksum verification and the version-tag workflow. The simulator package cannot run on a physical iPhone.
 
 ## Licensing
 

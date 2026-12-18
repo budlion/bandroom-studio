@@ -1,0 +1,115 @@
+# Bandroom Studio
+
+[English](../README.md) · **简体中文** · [贡献指南](../CONTRIBUTING.md) · [Apache 2.0 许可](../LICENSE) · [![构建与测试](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml)
+
+用弦乐写一段卡农，让两把电吉他通过不同效果链轮奏，再加上二胡和古筝的问答。Bandroom Studio 是面向 Mac、iPhone 和 iPad 的本地音乐工作台，基于 SwiftUI 开发。Mac 命令行工具与制作台共享工程格式和离线渲染引擎。
+
+![《烟雨渡 · 江月》的 13 轨编配与混音台](images/Mixer.png)
+
+**3.0 版** · macOS 14+ · iOS / iPadOS 17+ · SwiftUI、AVFoundation、CoreMIDI、Accelerate、JavaScriptCore
+
+演奏台和制作台都支持中英文。点标题栏的 ZH 或 EN 即可切换。本项目独立开发，与参考手册的原发行方没有隶属关系。
+
+## 文档
+
+[中文使用手册](pdf/Bandroom-Studio-Guide-zh-CN.pdf) · [English user guide](pdf/Bandroom-Studio-Guide-en.pdf) · [系统架构报告](pdf/Bandroom-Studio-Architecture-zh-CN.pdf)
+
+两本 PDF 手册的页码一致。第 3 页从示范曲开始导出，第 10 页讲解双吉他并联，第 12 页介绍两路混响与实测音乐厅，第 17 页演示如何让 Agent 预览并提交修改。架构报告介绍工程模型、时间映射、信号路径、恢复机制与测试范围。
+
+## 先听两首卡农
+
+以下是本机渲染的 30 秒片段。两首作品均取材于帕赫贝尔《D 大调卡农》。
+
+| 曲目 | 试听 | 打开工程后可以尝试 |
+| --- | --- | --- |
+| 烟雨渡 · 江月 | [室内乐与中国乐器](audio/Jiangyue.mp3) | 打开内置示范曲，在「空间」中分别试听 A 路场景与 B 路实测音乐厅。 |
+| 双弦回声 | [古典摇滚](audio/Twin.mp3) | 在摇滚卡农上运行 [Twin.js](../Examples/Twin.js)，观察第二把吉他的高八度应答与独立声像。 |
+
+在[演奏台](images/Stage.png)用电脑键盘或触控演奏。10 种键盘音色包括古典三角钢琴、现代明亮钢琴和电钢琴。也可以选手风琴、口琴、琵琶、二胡和古筝。在制作台为同一乐器建立多条独立音轨，编排[效果器蓝图](images/BlueprintEN.png)和[自动化曲线](images/Automation.png)。
+
+## 语言与皮肤
+
+两张工作台共用语言和皮肤偏好。点「皮肤」或调色板图标切换，设置仅保存在当前设备。糖果乐团的紫、粉、蓝、绿四种颜色都提供小动物贴纸与彩色固定唱名。另有经典舞台、月下青瓷、粉白、蓝白和绿白。
+
+[糖果紫](images/CandyPurple.png) · [糖果粉](images/CandyPink.png) · [糖果蓝](images/CandyBlue.png) · [糖果绿](images/CandyGreen.png)
+
+## 编译与启动
+
+需要装有完整 Xcode 的 Mac。仓库已提交 Xcode 工程、音库与脚本。最大的文件为约 78 MiB 的 `Art/Ensemble.dat`，普通 Git 克隆即可取得。
+
+```sh
+git clone https://github.com/budlion/bandroom-studio.git
+cd bandroom-studio
+open Bandroom.xcodeproj
+```
+
+Mac 选择 **Bandroom**，iPhone 或 iPad 模拟器选择 **BandroomMobile**。安装到真机前需要选择自己的签名团队和唯一的包标识。仅在根据 [project.yml](../project.yml) 重新生成工程时需要 XcodeGen。
+
+首次启动会打开《烟雨渡 · 江月》。点击标尺定位，按空格播放。「工程 → 示范作品」可重开示范曲。「导出 → 工程 JSON」保存可编辑副本。点击「演奏」进入触控和电脑键盘演奏台。从演奏台的工程菜单返回制作台，再选「工程 → 从演奏台复制当前作品」导入录好的作品。
+
+## 用命令行导出
+
+在 Mac 的仓库根目录执行。每次导出要使用新目录。省略 `--out` 只校验工程并显示变化摘要。
+
+```sh
+xcodebuild -quiet -project Bandroom.xcodeproj -scheme Bandroom \
+  -configuration Release -destination 'platform=macOS' \
+  -derivedDataPath "$PWD/build" CODE_SIGNING_ALLOWED=NO build
+
+export BANDROOM_BIN="$PWD/build/Build/Products/Release/Bandroom.app/Contents/MacOS/Bandroom"
+BR="$PWD/bandroom-studio/scripts/bandroom"
+"$BR" studio --from demo
+"$BR" studio --from demo --rate 48000 --bits 24 --out exports/jiangyue
+"$BR" studio --from canon --js Examples/Twin.js --stems 1,7 --out exports/twin
+```
+
+用 `mix.wav` 试听，打开 `project.json` 接着改。默认还导出 JSON 测量报告、MIDI、MusicXML 和可打印的 HTML 谱面。独奏分轨保留各轨效果与母带处理，直接相加可能与整曲混音不同。
+
+### 写一段自己的旋律
+
+保存为 `phrase.js`，执行 `"$BR" studio --from blank --js phrase.js --out exports/phrase`。脚本的音轨和小节从 0 开始，1 拍固定为四分音符。
+
+```js
+score.title = "双声部"
+studio.bar(0, 72, 84, 4, 4)
+studio.note(0, [50, 57, 66], 0, 3, 70)
+const violin = studio.add("小提琴", "应答")
+for (const [i, key] of [69, 71, 74].entries()) {
+  studio.note(violin, key, 1 + i / 3, 1 / 3, 84, "legato")
+}
+studio.curve(violin, "expression", [[0, 0.45], [3, 1]], "smooth")
+```
+
+- [双吉他与钢琴](../Examples/duet.js) 展示两套效果链、变拍和渐慢。
+- [制作台脚本参考](../bandroom-studio/references/production.md) 介绍采样分层、混响发送、自动化与版本校验。运行 `"$BR" studio --help` 查看参数。
+- [Agent 技能](../bandroom-studio/SKILL.md) 附带脚本与调用入口。离线工作无需开启本机接口。只有手动开启后，同一 Mac 用户下的进程才能读写当前制作台。先读取 studioStatus，以 studioPreview 查看变化，最后用同一版本号和修改集提交 studioApply。
+
+## 从音符到混音
+
+![吉他蓝图分成两路后汇入混响](images/BlueprintEN.png)
+
+| 环节 | 实现 |
+| --- | --- |
+| 工程与时间 | [Opus](../Sources/Opus.swift) 将音色与轨道身份分离，BeatClock3 处理速度渐变、拍号与细分时值。 |
+| 音源与效果 | [Render3](../Sources/Render3.swift) 混合内置音色或 AU 音源与音频片段。每轨可配置[效果器蓝图](../Sources/Routing.swift)、均衡与 AU 效果。 |
+| 混音与母带 | 七种自动化、侧链和双混响返回进入[母带](../Sources/Master3.swift)。内部 44.1 kHz，WAV 可输出 44.1、48、96 kHz 和 16/24 位 PCM、32 位浮点。 |
+| 录音与交换 | [Devices3](../Sources/Devices3.swift) 接收 MIDI 和音频。[Exchange3](../Sources/Exchange3.swift) 读写 PPQ 计时的 SMF 0/1 与未压缩的 score-partwise MusicXML。 |
+| 保存与脚本 | [Desk3](../Sources/Desk3.swift) 管理版本、撤销和恢复。[Bridge3](../Sources/Bridge3.swift) 校验并批量应用本机编辑请求。 |
+
+## 验证与限制
+
+制作台先渲染后播放，后续复用缓存。编辑会使缓存失效。演奏台在独立会话中即时演奏。工程上限为 96 轨、512 小节、10 万音符、15 分钟，另有 180 MiB 的内嵌素材预算，实际可用规模取决于设备内存和效果链。
+
+运行 `./scripts/verify.sh --with-ios` 复现 [CI](../.github/workflows/ci.yml) 的 Mac 与模拟器构建、96 轨导出、异常输入、谱面往返及音频处理检查。单项命令见[贡献指南](../CONTRIBUTING.md)。
+
+**设备状态**　已验证离线渲染。开发机的默认和内置输出均遇到启动超时，独立调用系统播放器也超时。物理录音、键盘演奏延迟、第三方 AU 兼容性和 iOS 真机播放仍需实测。内置古筝、二胡实录每个根音只有一个力度层。
+
+**隐私**　工程 JSON 内嵌原始录音，可能包含已裁掉的音频。分享前请检查内容。只加载信任的脚本与插件。JavaScript 循环超时采用协作式检查。
+
+## 自动构建与发行
+
+在 [Actions](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml) 中选择成功的主分支运行，可下载压力测试报告、未签名的通用 Mac 构建、arm64 版 iOS 模拟器构建以及文档与 Agent 技能包。版本标签触发发行草稿。校验方式见[发行说明](RELEASING.md)。
+
+## 许可
+
+原创代码、文档与美术资源采用 [Apache License 2.0](../LICENSE)，第 3 条说明专利授权。署名见 [NOTICE](../NOTICE)。FluidR3 音库、民族乐器录音、德特莫尔德音乐厅响应、abcjs、sprintf 与 Acorn 沿用原许可，详见[第三方声明](../THIRD_PARTY_NOTICES.md)。分发素材时请保留署名。公开版不包含参考手册及其提取图片。

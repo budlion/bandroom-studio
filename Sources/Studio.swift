@@ -42,8 +42,8 @@ final class Studio: ObservableObject {
   @Published var silent = false
   @Published var full = false
   @Published var fold = false
-  @Published var enMode = UserDefaults.standard.bool(forKey: "english") {
-    didSet { UserDefaults.standard.set(enMode, forKey: "english") }
+  @Published var enMode = StudioLanguage.shared.english {
+    didSet { StudioLanguage.shared.english = enMode }
   }
   @Published var running = false
   @Published var rec = false
@@ -99,7 +99,7 @@ final class Studio: ObservableObject {
       let last =
         Genre(rawValue: UserDefaults.standard.string(forKey: "Bandroom3.LastGenre") ?? "") ?? .rock
       if let d = try? Data(contentsOf: sessionURL(last)) {
-        do { try install(Song.read(d)) } catch { alert = "Session unreadable / 无法读取上次保存" }
+        do { try install(Song.read(d)) } catch { alert = l("无法读取上次保存", "Session unreadable") }
       }
     }
   }
@@ -172,7 +172,7 @@ final class Studio: ObservableObject {
   func name(_ t: Int) -> String { (enMode ? en : cn)[t] }
   func sectionName(_ i: Int) -> String {
     let s = song.sections[i]
-    return enMode ? s : (["Intro": "前奏", "Verse": "主歌", "Chorus": "副歌", "Outro": "尾奏"][s] ?? s)
+    return enMode ? tr(s) : (["Intro": "前奏", "Verse": "主歌", "Chorus": "副歌", "Outro": "尾奏"][s] ?? s)
   }
   func save() {
     do {

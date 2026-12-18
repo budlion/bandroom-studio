@@ -52,7 +52,7 @@ def main():
     # Use Git spellings even if the local volume ignores case.
     paths = set(files) | {d.as_posix() for name in files for d in Path(name).parents}
     required = {
-        "README.md", "README.zh-CN.md", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md",
+        "README.md", "docs/Getting-Started.zh-CN.md", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md",
         "Art/Ensemble.dat", "Art/Ensemble.json", "Art/SpaceIR.wav", "Art/Yanyu.json",
         "Art/Jade.json", "Art/Stars.csv", "Bandroom.xcodeproj/project.pbxproj",
         "bandroom-studio/SKILL.md", "bandroom-studio/scripts/bandroom", "scripts/verify.sh",
@@ -79,6 +79,8 @@ def main():
             continue
         try:
             if path.suffix == ".md":
+                if name == "README.md" and re.search(r"[\u3400-\u9fff]", path.read_text(encoding="utf-8")):
+                    problems.append("Keep the main README in English. Use the Chinese guide for translations.")
                 for target in local_links(path):
                     links += 1
                     if target not in paths:

@@ -3,6 +3,7 @@ import SwiftUI
 
 /// The view edits one draft during a pointer gesture and commits once on release.
 struct NoteEdit3: View {
+  @Environment(\.studioSkin) private var skin
   let part: Part3, clock: BeatClock3, at: Double
   let apply: (Part3) -> Void
   @State private var grid = 4
@@ -18,10 +19,13 @@ struct NoteEdit3: View {
   @State private var info = ""
   @State private var drawLength = 2
   @State private var eraser = false
-  private static let grids = [
-    (1, "1/4"), (2, "1/8"), (3, "1/8 三连"), (4, "1/16"), (6, "1/16 三连"), (8, "1/32"),
-    (12, "1/32 三连"), (16, "1/64"),
-  ]
+  private static var grids: [(Int, String)] {
+    [
+      (1, "1/4"), (2, "1/8"), (3, tr("1/8 三连", "1/8 triplet")), (4, "1/16"),
+      (6, tr("1/16 三连", "1/16 triplet")), (8, "1/32"),
+      (12, tr("1/32 三连", "1/32 triplet")), (16, "1/64"),
+    ]
+  }
   private enum DragMode {
     case draw(Tone3)
     case move(Tone3)
@@ -50,7 +54,13 @@ struct NoteEdit3: View {
   private let ruler = 19.0
   private var row: Double { (164 - ruler) / Double(max(1, rows)) }
   private func label(_ n: Int) -> String {
-    drum ? ["底鼓", "军鼓", "闭镲", "中嗵鼓", "碎镲", "开镲", "高嗵鼓", "地嗵鼓", "叮叮镲", "鼓边", "踏镲"][n] : pitch(n)
+    guard drum else { return pitch(n) }
+    return tr(
+      ["底鼓", "军鼓", "闭镲", "中嗵鼓", "碎镲", "开镲", "高嗵鼓", "地嗵鼓", "叮叮镲", "鼓边", "踏镲"][n],
+      [
+        "Kick", "Snare", "Closed", "Mid tom", "Crash", "Open", "Hi tom", "Floor", "Ride", "Rim",
+        "Pedal",
+      ][n])
   }
   private func center(_ n: Int) {
     bottom = clip(n - rows / 2, low[t], max(low[t], high[t] - rows + 1))
@@ -83,7 +93,7 @@ struct NoteEdit3: View {
       }
     } else {
       guard p.notes.count < 100000 else {
-        info = "已达音符上限"
+        info = tr("已达音符上限", "Note limit reached.")
         return
       }
       p.notes.append(n)
@@ -146,7 +156,9 @@ struct NoteEdit3: View {
   var body: some View {
     Group {
       if t == 4 {
-        Label("录音轨请在波形编辑器里剪辑。", systemImage: "waveform").foregroundStyle(gold).frame(
+        Label(
+          tr("录音轨请在波形编辑器里剪辑。", "Use the waveform editor for audio tracks."), systemImage: "waveform"
+        ).foregroundStyle(skin.accent).frame(
           maxWidth: .infinity, minHeight: 140)
       } else {
         VStack(alignment: .leading, spacing: 5) {
@@ -156,7 +168,12 @@ struct NoteEdit3: View {
             inspector(n)
           } else {
             ScrollView(.horizontal, showsIndicators: false) {
-              Text("点空格写音 · 横拖定长 · 拖音符移调 · 拖右端改时值 · 点左侧琴键试听").font(.caption).foregroundStyle(gold)
+              Text(
+                tr(
+                  "点空格写音 · 横拖定长 · 拖音符移调 · 拖右端改时值 · 点左侧琴键试听",
+                  "Tap to add · Drag to set length or move · Drag the right edge to resize · Tap a key to preview"
+                )
+              ).font(.caption).foregroundStyle(skin.accent)
             }.frame(height: 32)
           }
         }
@@ -164,10 +181,13 @@ struct NoteEdit3: View {
     }.onAppear { reset() }.onChange(of: part.id) { _, _ in reset() }
       .onChange(of: start) { _, _ in if page == nil { focus() } }
       .onDisappear { stop() }
-      .alert("音符编辑", isPresented: Binding(get: { !info.isEmpty }, set: { if !$0 { info = "" } })) {
-        Button("知道了") { info = "" }
+      .alert(
+        tr("音符编辑", "Note editor"),
+        isPresented: Binding(get: { !info.isEmpty }, set: { if !$0 { info = "" } })
+      ) {
+        Button(tr("知道了", "OK")) { info = "" }
       } message: {
-        Text(info)
+        Text(tr(info))
       }
   }
   private var toolbar: some View {
@@ -177,7 +197,8 @@ struct NoteEdit3: View {
           page = max(0, start - span)
           focus()
         }.disabled(start == 0)
-        pad("第 \(clock.bar(start)+1) 小节", "scope", page == nil, 30) {
+        pad(tr("第 \(clock.bar(start)+1) 小节", "Bar \(clock.bar(start)+1)"), "scope", page == nil, 30)
+        {
           page = nil
           focus()
         }
@@ -190,7 +211,7 @@ struct NoteEdit3: View {
             Button(Self.grids[i].1) { grid = Self.grids[i].0 }
           }
         } label: {
-          face(Self.grids.first { $0.0 == grid }?.1 ?? "网格", "grid", true, 30)
+          face(Self.grids.first { $0.0 == grid }?.1 ?? tr("网格", "Grid"), "grid", true, 30)
         }.menuStyle(.borderlessButton).fixedSize()
         if !drum {
           pad("", "arrow.down", false, 30) { center(first + rows / 2 - 6) }.disabled(
@@ -206,13 +227,14 @@ struct NoteEdit3: View {
           window = max(1, window / 2)
         }.disabled(window <= 1)
         Menu {
-          ForEach([1, 2, 3, 4, 6, 8, 12, 16], id: \.self) { k in Button("\(k) 格") { drawLength = k }
+          ForEach([1, 2, 3, 4, 6, 8, 12, 16], id: \.self) { k in
+            Button(tr("\(k) 格", k == 1 ? "1 step" : "\(k) steps")) { drawLength = k }
           }
         } label: {
-          face("写入 \(drawLength) 格", "pencil", false, 30)
+          face(tr("写入 \(drawLength) 格", "Draw · \(drawLength)"), "pencil", false, 30)
         }.menuStyle(.borderlessButton).fixedSize()
-        pad("擦除", "eraser", eraser, 30) { eraser.toggle() }
-        pad("试听", "speaker.wave.2", audition, 30) {
+        pad(tr("擦除", "Erase"), "eraser", eraser, 30) { eraser.toggle() }
+        pad(tr("试听", "Preview"), "speaker.wave.2", audition, 30) {
           audition.toggle()
           if !audition { stop() }
         }
@@ -224,62 +246,64 @@ struct NoteEdit3: View {
       HStack(spacing: 6) {
         pad("", "trash", false, 30) { remove(n.id) }
         pad(label(n.pitch), "speaker.wave.2", true, 30) { sound(n) }
-        pair("移调") { j in
+        pair(tr("移调", "Pitch")) { j in
           var a = n
           a.pitch = clip(n.pitch + j, low[t], high[t])
           commit(a, true)
         }
-        pair(String(format: "位置 %.3f", n.start)) { j in
+        pair(String(format: tr("位置 %.3f", "Start %.3f"), n.start)) { j in
           var a = n
           a.start = clip(n.start + Double(j) * step, 0, max(0, clock.length - n.duration))
           commit(a)
         }
-        pair(String(format: "时长 %.3f", n.duration)) { j in
+        pair(String(format: tr("时长 %.3f", "Length %.3f"), n.duration)) { j in
           var a = n
           a.duration = min(
             clock.length - n.start,
             max(1.0 / 3840, min(step, n.duration), n.duration + Double(j) * step))
           commit(a)
         }
-        NoteFader3(title: "力度", value: Double(n.velocity), range: 1...127, step: 1) { v in
+        NoteFader3(title: tr("力度", "Velocity"), value: Double(n.velocity), range: 1...127, step: 1)
+        { v in
           var a = n
           a.velocity = Int(v.rounded())
           commit(a, true)
         }
         Menu {
           ForEach(Tone3.styles.indices, id: \.self) { i in
-            Button(Tone3.names[i]) {
+            Button(tr(Tone3.names[i])) {
               var a = n
               a.style = Tone3.styles[i]
               commit(a, true)
             }
           }
         } label: {
-          face(Tone3.names[Tone3.styles.firstIndex(of: n.style) ?? 0], "music.note", false, 30)
+          face(tr(Tone3.names[Tone3.styles.firstIndex(of: n.style) ?? 0]), "music.note", false, 30)
         }.menuStyle(.borderlessButton).fixedSize()
-        NoteFader3(title: "弯音", value: n.bend, range: (-24)...24, step: 0.1) { v in
+        NoteFader3(title: tr("弯音", "Bend"), value: n.bend, range: (-24)...24, step: 0.1) { v in
           var a = n
           a.bend = v
           if abs(v) > 0.001 && a.style == "normal" { a.style = "bend" }
           commit(a, true)
         }
-        NoteFader3(title: "延迟 ms", value: n.lag * 1000, range: 0...300, step: 1) { v in
+        NoteFader3(title: tr("延迟 ms", "Lag ms"), value: n.lag * 1000, range: 0...300, step: 1) {
+          v in
           var a = n
           a.lag = v / 1000
           commit(a)
         }
-        pad("复制", "plus.square.on.square", false, 30) {
+        pad(tr("复制", "Copy"), "plus.square.on.square", false, 30) {
           var a = n
           a.id = UUID()
           a.start = n.start + n.duration
           guard a.start + 1.0 / 3840 <= clock.length else {
-            info = "工程末端没有空间"
+            info = tr("工程末端没有空间", "No space left at the end of the project.")
             return
           }
           a.duration = min(n.duration, clock.length - a.start)
           commit(a, true)
         }
-        pad("量化", "grid", false, 30) {
+        pad(tr("量化", "Quantize"), "grid", false, 30) {
           var a = n
           a.start = snap(n.start, nearest: true)
           a.duration = min(clock.length - a.start, max(step, (n.duration / step).rounded() * step))
@@ -291,7 +315,7 @@ struct NoteEdit3: View {
   private func pair(_ label: String, _ action: @escaping (Int) -> Void) -> some View {
     HStack(spacing: 3) {
       pad("", "minus", false, 28) { action(-1) }
-      Text(label).font(.system(size: 11, design: .monospaced)).foregroundStyle(gold)
+      Text(label).font(.system(size: 11, design: .monospaced)).foregroundStyle(skin.accent)
       pad("", "plus", false, 28) { action(1) }
     }
   }
@@ -370,7 +394,22 @@ struct NoteEdit3: View {
   }
 
   private var piano: some View {
-    GeometryReader { geo in
+    let style = skin
+    let beatLabel = tr("拍", "Beat")
+    let accent = style.accent
+    let classic = style == .classic
+    let candy = style.isCandy
+    let keys = (0..<12).map(CandyScale.color)
+    let lightTheme = style.isLight
+    let gridColor = style.grid
+    let labelColor = style.text
+    let selectedLabel = style.onAccent
+    let darkKey = classic ? rgb(0x292622) : (lightTheme ? style.text : style.base)
+    let lightKey = classic ? rgb(0xeee6d6) : (lightTheme ? Color.white : style.muted)
+    let darkRow = classic ? rgb(0x1d2023) : (lightTheme ? style.surface : style.panel)
+    let lightRow = classic ? rgb(0x2a2e31) : (lightTheme ? Color.white : style.surface)
+    let noteColor = classic ? rgb(0x76d4be) : style.track(3)
+    return GeometryReader { geo in
       Canvas { c, size in
         guard size.width > left else { return }
         let px = (size.width - left) / span
@@ -386,11 +425,13 @@ struct NoteEdit3: View {
         for k in first...top {
           let y = ruler + Double(top - k) * row
           let dark = drum ? k % 2 == 0 : black(k)
-          rect(0, y, left - 1, row - 0.7, dark ? rgb(0x292622) : rgb(0xeee6d6))
-          rect(left, y, size.width - left, row - 0.7, dark ? rgb(0x1d2023) : rgb(0x2a2e31))
+          let light = candy ? keys[k % 12] : lightKey
+          rect(0, y, left - 1, row - 0.7, dark ? darkKey : light)
+          if candy && dark { rect(0, y, 4, row - 0.7, light) }
+          rect(left, y, size.width - left, row - 0.7, dark ? darkRow : lightRow)
           caption(label(k), left / 2, y + row / 2, dark ? .white : ink)
         }
-        caption("拍", left / 2, ruler / 2, gold)
+        caption(beatLabel, left / 2, ruler / 2, accent)
         var previous = -100.0
         for j in clock.bar(start)...clock.bar(end) {
           let base = clock.start(of: j)
@@ -404,10 +445,10 @@ struct NoteEdit3: View {
             let x = pos(beat)
             let strong = k % grid == 0
             let tint: Color =
-              k == 0 ? gold.opacity(0.85) : Color.white.opacity(strong ? 0.30 : 0.10)
+              k == 0 ? accent.opacity(0.85) : gridColor.opacity(strong ? 0.30 : 0.10)
             rect(x, ruler, strong ? 1.2 : 0.6, size.height - ruler, tint)
             if strong && x - previous >= 26 {
-              caption("\(j+1).\(k/grid+1)", x + 13, ruler / 2, k == 0 ? gold : .white)
+              caption("\(j+1).\(k/grid+1)", x + 13, ruler / 2, k == 0 ? accent : labelColor)
               previous = x
             }
           }
@@ -421,22 +462,34 @@ struct NoteEdit3: View {
           let w = max(3, r - x - 1)
           let y = ruler + Double(top - n.pitch) * row + 1
           let rect = CGRect(x: x, y: y, width: w, height: row - 2)
-          let shape = Path(roundedRect: rect, cornerRadius: 2)
-          let color = on ? gold : rgb(0x76d4be).opacity(0.40 + Double(n.velocity) * 0.0046)
+          let shape = Path(roundedRect: rect, cornerRadius: candy ? 6 : 2)
+          let baseTint = candy ? keys[n.pitch % 12] : noteColor
+          let opacity =
+            candy
+            ? 0.68 + Double(n.velocity) * 0.0025 : 0.40 + Double(n.velocity) * 0.0046
+          let strength = lightTheme ? 0.16 + Double(n.velocity) * 0.0014 : opacity
+          let color = on ? accent : baseTint.opacity(strength)
+          let lettering = lightTheme ? (on ? selectedLabel : labelColor) : ink
           c.fill(shape, with: .color(color))
-          if on { c.stroke(shape, with: .color(.white), lineWidth: 1) }
-          if w > 29 { caption(label(n.pitch), x + 15, y + row / 2 - 1, ink) }
+          if on {
+            c.stroke(shape, with: .color(labelColor), lineWidth: candy ? 2 : 1)
+          } else if lightTheme {
+            c.stroke(shape, with: .color(baseTint), lineWidth: 0.85)
+          }
+          if w > 29 { caption(label(n.pitch), x + 15, y + row / 2 - 1, lettering) }
           if w >= 12 {
             c.fill(
               Path(CGRect(x: x + w - 4, y: y + 2, width: 1.6, height: row - 6)),
-              with: .color(ink.opacity(0.56)))
+              with: .color(lettering.opacity(0.56)))
           }
         }
         for n in part.notes where n.id != chosen && n.id != ghost?.id { draw(n, false) }
         if let n = active, n.id != ghost?.id { draw(n, true) }
         if let n = ghost { draw(n, true) }
-        if at >= start && at <= end { rect(pos(at), 0, 1.6, size.height, rgb(0xff956b)) }
-      }.background(ink).contentShape(Rectangle()).clipped()
+        if at >= start && at <= end {
+          rect(pos(at), 0, 1.6, size.height, lightTheme ? rgb(0xac4316) : rgb(0xff956b))
+        }
+      }.background(style.base).contentShape(Rectangle()).clipped()
         .gesture(
           DragGesture(minimumDistance: 0).onChanged { gesture($0, geo.size.width, false) }.onEnded {
             gesture($0, geo.size.width, true)
@@ -445,13 +498,14 @@ struct NoteEdit3: View {
   }
 }
 private struct NoteFader3: View {
+  @Environment(\.studioSkin) private var skin
   let title: String, value: Double, range: ClosedRange<Double>, step: Double,
     commit: (Double) -> Void
   @State private var next: Double?
   var body: some View {
     HStack(spacing: 4) {
       Text(title + " " + String(format: step == 1 ? "%.0f" : "%.1f", next ?? value))
-        .font(.system(size: 11, design: .monospaced)).foregroundStyle(gold)
+        .font(.system(size: 11, design: .monospaced)).foregroundStyle(skin.accent)
       Slider(
         value: Binding(get: { next ?? value }, set: { next = $0 }), in: range, step: step,
         onEditingChanged: { editing in
@@ -460,7 +514,7 @@ private struct NoteFader3: View {
             commit(v)
           }
         }
-      ).tint(gold).frame(width: 130)
+      ).tint(skin.accent).frame(width: 130)
     }
   }
 }

@@ -7,6 +7,7 @@ let shapes = [
 ]
 struct Instrument: View {
   @ObservedObject var s: Studio
+  @Environment(\.studioSkin) private var skin
   @Binding var computerOctave: Int
   var t: Int { s.track }
   var classical: Bool { s.song.genre == .classical }
@@ -38,7 +39,8 @@ struct Instrument: View {
             } else {
               keyboard(w, h, split)
             }
-          }.frame(width: w).background(.black).clipShape(RoundedRectangle(cornerRadius: 8))
+          }.frame(width: w).background(skin == .classic ? Color.black : skin.base)
+            .clipShape(RoundedRectangle(cornerRadius: skin.isCandy ? 14 : 8))
           if wide { Dials(s: s).frame(width: 190) }
         }
         if g.size.height > 243 && t != 4 {
@@ -47,7 +49,8 @@ struct Instrument: View {
         }
       }
     }.padding(8).background(
-      rgb(classical ? 0x0d1713 : 0x171211), in: RoundedRectangle(cornerRadius: 10))
+      skin == .classic ? rgb(classical ? 0x0d1713 : 0x171211) : skin.panel,
+      in: RoundedRectangle(cornerRadius: skin.isCandy ? 18 : 10))
   }
   var keyHint: String {
     s.l(
@@ -103,8 +106,10 @@ struct Instrument: View {
           ][t] ?? en[t].uppercased())
         )
         .tracking(1.3).font(
-          .system(size: 15, weight: .black, design: classical ? .serif : .default)
-        ).foregroundStyle(gold)
+          .system(
+            size: 15, weight: .black,
+            design: skin.isCandy ? .rounded : classical ? .serif : .default)
+        ).foregroundStyle(skin.accent)
       }
       if t == 0 {
         pad("", "minus", false, 25) { movePiano(-1) }.disabled(s.oct == 0)
@@ -131,7 +136,7 @@ struct Instrument: View {
           Menu {
             ForEach(-1...24, id: \.self) { j in Button(j < 0 ? "×" : "\(j)") { s.shape[i] = j } }
           } label: {
-            Text(s.shape[i] < 0 ? "×" : "\(s.shape[i])").foregroundStyle(gold)
+            Text(s.shape[i] < 0 ? "×" : "\(s.shape[i])").foregroundStyle(skin.accent)
           }.fixedSize()
         }
       }
@@ -152,7 +157,7 @@ struct Instrument: View {
           value: Binding(
             get: { Double(s.velocity) / 127 }, set: { s.velocity = max(1, Int($0 * 127)) })
         ).frame(width: 92)
-        Text("\(s.velocity)").monospacedDigit().foregroundStyle(gold)
+        Text("\(s.velocity)").monospacedDigit().foregroundStyle(skin.accent)
       }
       pad("", "slider.horizontal.3", false, 25) { s.sheet = "tone" }
     }
@@ -173,20 +178,24 @@ struct Instrument: View {
     return ScrollViewReader { proxy in
       ScrollView(.horizontal, showsIndicators: false) {
         VStack(spacing: 0) {
-          if [0, 5, 6, 7, 9].contains(t) {
+          if skin.isCandy {
+            CandyStaff(title: s.name(t), note: s.held.values.map(\.n).filter { $0 >= 0 }.max())
+              .frame(width: width, height: top)
+          } else if [0, 5, 6, 7, 9].contains(t) {
             artwork(String(t)).resizable().frame(width: width, height: top)
           } else {
             ZStack {
-              gradient([0x0e0c0a, 0x473322, 0x15100d])
+              gradient(
+                skin == .classic ? [0x0e0c0a, 0x473322, 0x15100d] : [0x0c2431, 0x2a605e, 0x0c2431])
               HStack {
                 ForEach(0..<65, id: \.self) { i in
-                  Capsule().fill(gold.opacity(0.22)).frame(
+                  Capsule().fill(skin.accent.opacity(0.22)).frame(
                     width: 2, height: top * (0.2 + 0.65 * abs(sin(Double(i) * 0.36))))
                 }
               }
               Text(en[t].uppercased() + "   ·   " + pitch(low[t]) + " – " + pitch(high[t])).font(
                 .headline
-              ).tracking(3).shadow(radius: 3)
+              ).tracking(3).foregroundStyle(.white).shadow(radius: 3)
             }.frame(width: width, height: top).clipped()
           }
           Canvas { c, size in
@@ -195,32 +204,49 @@ struct Instrument: View {
               let n = z.n
               let on = s.held.values.contains { $0.n == n }
               if pluck {
-                c.fill(Path(r), with: .color(rgb(on ? 0x96541d : 0x34190c)))
+                let wood =
+                  skin == .classic
+                  ? rgb(on ? 0x96541d : 0x34190c) : (on ? skin.selected : skin.base)
+                c.fill(Path(r), with: .color(wood))
                 c.fill(
                   Path(CGRect(x: r.midX, y: 0, width: 1.6, height: height - 23)),
-                  with: .color(n % 12 == 0 ? .red : trackColor(0)))
+                  with: .color(
+                    skin.isCandy ? CandyScale.color(n) : n % 12 == 0 ? .red : skin.track(0)))
               } else {
                 let dark = black(n)
                 let box = Path(roundedRect: r.insetBy(dx: 0.6, dy: 1), cornerRadius: 3)
-                let colors =
-                  on
-                  ? [0xffb54a, 0xffda91]
-                  : dark
-                    ? [0x111111, 0x363636, 0x181818, 0x050505]
-                    : [0x9c9c9c, 0xf5f5f5, 0xffffff, 0xdfdfdf]
+                let colors: [Color]
+                if on && skin.isCandy {
+                  colors = [CandyScale.color(n), rgb(0xfff5de), CandyScale.color(n)]
+                } else if on {
+                  colors =
+                    skin == .classic
+                    ? [rgb(0xffb54a), rgb(0xffda91)] : [skin.accent, rgb(0xdafbef)]
+                } else if dark {
+                  colors =
+                    skin == .classic || skin.isLight
+                    ? [0x111111, 0x363636, 0x181818, 0x050505].map(rgb)
+                    : [skin.base, skin.surface, skin.base]
+                } else {
+                  colors = [0x9c9c9c, 0xf5f5f5, 0xffffff, 0xdfdfdf].map(rgb)
+                }
                 c.fill(
                   box,
                   with: .linearGradient(
-                    Gradient(colors: colors.map(rgb)), startPoint: r.origin,
+                    Gradient(colors: colors), startPoint: r.origin,
                     endPoint: CGPoint(x: r.minX, y: r.maxY)))
                 if dark {
                   c.stroke(box, with: .color(.black), lineWidth: 1.5)
                   continue
                 }
               }
+              if skin.isCandy && !pluck {
+                drawScaleKey(n, in: r, context: &c)
+                continue
+              }
               c.draw(
                 Text(pitch(n)).font(.system(size: min(11, r.width * 0.36), weight: .semibold))
-                  .foregroundColor(pluck ? .white : .black.opacity(0.7)),
+                  .foregroundColor(pluck ? skin.text : .black.opacity(0.7)),
                 at: CGPoint(x: r.midX, y: r.maxY - 14))
             }
           }.frame(width: width, height: height)
@@ -245,6 +271,25 @@ struct Instrument: View {
         }
     }
   }
+  // The lower 39% is always clear of black keys, including on a two-row keyboard.
+  private func drawScaleKey(_ n: Int, in r: CGRect, context c: inout GraphicsContext) {
+    let height = min(20, r.height * 0.30)
+    let width = min(38, r.width - 3)
+    let box = CGRect(x: r.midX - width / 2, y: r.maxY - height - 4, width: width, height: height)
+    let label = CandyScale.names[CandyScale.step(n)]
+    let textColor = rgb(0x262044)
+    c.fill(Path(roundedRect: box, cornerRadius: height / 2), with: .color(CandyScale.color(n)))
+    let size = min(13, height * 0.68, width * 0.47)
+    c.draw(
+      Text(label).font(.system(size: size, weight: .heavy, design: .rounded)).foregroundColor(
+        textColor),
+      at: CGPoint(x: r.midX, y: box.midY))
+    if r.height * 0.39 > height + 20 {
+      c.draw(
+        Text(pitch(n)).font(.system(size: 10, weight: .medium)).foregroundColor(textColor),
+        at: CGPoint(x: r.midX, y: box.minY - 8))
+    }
+  }
   func drum(_ w: CGFloat, _ h: CGFloat) -> some View {
     let a = min(w, h * 2)
     let b = a / 2
@@ -257,10 +302,22 @@ struct Instrument: View {
     return artwork("3").resizable().frame(width: a, height: b).overlay {
       Canvas { c, _ in
         for z in zones where s.held.values.contains(where: { $0.n == z.n }) {
-          c.stroke(Path(ellipseIn: z.rect), with: .color(gold), lineWidth: 3)
+          c.stroke(
+            Path(ellipseIn: z.rect), with: .color(skin.isCandy ? skin.track(z.n) : skin.accent),
+            lineWidth: 3)
         }
       }
     }.overlay(PlaySurface(s: s, zones: zones)).frame(width: w, height: h)
+      .background {
+        if skin.isCandy {
+          HStack {
+            let side = min(h * 0.45, max(0, (w - a) * 0.42))
+            CandyBuddy(kind: 1).frame(width: side, height: side)
+            Spacer().frame(width: a)
+            CandyBuddy(kind: 2).frame(width: side, height: side)
+          }
+        }
+      }
   }
   func neck(_ w: CGFloat, _ h: CGFloat) -> some View {
     let strings = t == 1 ? [64, 59, 55, 50, 45, 40] : [43, 38, 33, 28]
@@ -291,7 +348,14 @@ struct Instrument: View {
       } else {
         artwork(String(t)).resizable().frame(width: w, height: top)
       }
-      Rosewood().frame(width: w, height: h - top)
+      if skin == .classic {
+        Rosewood().frame(width: w, height: h - top)
+      } else {
+        LinearGradient(
+          colors: [skin.base, skin.surface, skin.panel], startPoint: .top, endPoint: .bottom
+        )
+        .frame(width: w, height: h - top)
+      }
     }.frame(width: w, height: h).overlay {
       Canvas { c, _ in
         for z in zones where z.rect.minY >= top {
@@ -319,7 +383,9 @@ struct Instrument: View {
             }
           }
           c.fill(Path(wire.offsetBy(dx: 0, dy: 1.25)), with: .color(.black.opacity(0.6)))
-          c.fill(Path(wire), with: .color(rgb(0xd4cabe)))
+          let tone =
+            skin.isCandy ? skin.track(z.string ?? 0) : skin.isLight ? skin.accent : rgb(0xd4cabe)
+          c.fill(Path(wire), with: .color(tone))
           c.fill(
             Path(CGRect(x: r.minX, y: wire.minY, width: r.width, height: 0.65)),
             with: .color(.white.opacity(0.8)))
@@ -329,12 +395,13 @@ struct Instrument: View {
             c.draw(
               Text(fret == 0 ? pitch(z.n) : String(fret)).font(
                 .system(size: 10, weight: .bold, design: .serif)
-              ).foregroundColor(rgb(0xffefd7)), at: CGPoint(x: r.midX, y: r.midY))
+              ).foregroundColor(skin.isCandy ? tone : rgb(0xffefd7)),
+              at: CGPoint(x: r.midX, y: r.midY))
           }
           if s.held.values.contains(where: { $0.n == z.n && $0.string == z.string }) {
             c.fill(
               Path(ellipseIn: CGRect(x: r.midX - 10, y: r.midY - 10, width: 20, height: 20)),
-              with: .color(gold))
+              with: .color(skin.isCandy ? tone : skin.accent))
           }
         }
       }
@@ -351,7 +418,7 @@ struct Instrument: View {
               abs(CGFloat(s.mic[Int(Double(i) / size.width * Double(s.mic.count))])) * size.height
             c.fill(
               Path(CGRect(x: CGFloat(i), y: size.height / 2 - amp, width: 1, height: 2 * amp + 1)),
-              with: .color(trackColor(4)))
+              with: .color(skin.track(4)))
           }
         }.frame(height: 65)
       }
@@ -363,11 +430,12 @@ struct Instrument: View {
 }
 struct Dials: View {
   @ObservedObject var s: Studio
+  @Environment(\.studioSkin) private var skin
   @State var base: Double?
   var body: some View {
     VStack(spacing: 12) {
       HStack {
-        Text(s.name(s.track)).foregroundStyle(gold)
+        Text(s.name(s.track)).foregroundStyle(skin.accent)
         Spacer()
         pad("", "arrow.counterclockwise", false, 26) {
           s.snapshot()
@@ -381,24 +449,34 @@ struct Dials: View {
         }
       }
     }.frame(maxWidth: .infinity, maxHeight: .infinity).background(
-      gradient(
-        s.song.genre == .classical
-          ? [0x2a473a, 0x172a20, 0x12221c] : [0x49251d, 0x211a18, 0x2d1c19]),
+      skin == .classic
+        ? gradient(
+          s.song.genre == .classical
+            ? [0x2a473a, 0x172a20, 0x12221c] : [0x49251d, 0x211a18, 0x2d1c19])
+        : LinearGradient(colors: [skin.surface, skin.base], startPoint: .top, endPoint: .bottom),
       in: RoundedRectangle(cornerRadius: 9))
   }
   func dial(_ i: Int) -> some View {
     let x = (s.song.tones[s.track] ?? standard)[i]
+    let accent = skin.isCandy ? skin.track(i) : skin.accent
     return VStack(spacing: 3) {
       Text((s.enMode ? ["Gain", "Bright", "Decay", "Space"] : ["音量", "亮度", "衰减", "空间"])[i])
         .foregroundStyle(.secondary)
       ZStack {
-        Circle().fill(.black)
-        Circle().trim(from: 0, to: x * 0.75).stroke(gold, lineWidth: 2).rotationEffect(
-          .degrees(135)
-        ).padding(3)
-        Circle().fill(gradient([0x656565, 0x171717])).padding(6)
-        Capsule().fill(.white).frame(width: 2, height: 13).offset(y: -13).rotationEffect(
-          .degrees(270 * x - 135))
+        Circle().fill(skin == .classic ? Color.black : skin.base)
+        Circle().trim(from: 0, to: x * 0.75).stroke(accent, lineWidth: skin.isCandy ? 4 : 2)
+          .rotationEffect(
+            .degrees(135)
+          ).padding(3)
+        Circle().fill(
+          skin == .classic
+            ? gradient([0x656565, 0x171717])
+            : LinearGradient(
+              colors: [accent, accent.opacity(0.72)], startPoint: .top, endPoint: .bottom)
+        ).padding(skin == .classic ? 6 : 7)
+        Capsule().fill(skin == .classic ? Color.white : skin.onAccent).frame(width: 2, height: 13)
+          .offset(y: -13).rotationEffect(
+            .degrees(270 * x - 135))
       }.frame(width: 54, height: 54).gesture(
         DragGesture(minimumDistance: 0).onChanged { v in
           if base == nil {
@@ -543,5 +621,190 @@ private struct ElectricBody: View {
         screw(w * 0.916, y, r)
       }
     }
+  }
+}
+
+/// Vector stickers share a 100-point artboard so small badges and the stage use the same portrait.
+struct CandyBuddy: View {
+  let kind: Int
+
+  var body: some View {
+    Canvas { c, size in
+      let side = min(size.width, size.height)
+      c.translateBy(x: (size.width - side) / 2, y: (size.height - side) / 2)
+      c.scaleBy(x: side / 100, y: side / 100)
+
+      let bunny = kind == 0
+      let bear = kind == 1
+      let edge = rgb(0x392944)
+      let cream = rgb(0xfff9ea)
+      let pink = rgb(0xff91a7)
+      let aqua = rgb(0x74f1d7)
+      let face = bunny ? cream : rgb(bear ? 0xffbd77 : 0xffdfae)
+      let shade = rgb(bunny ? 0xffdec9 : bear ? 0xe59455 : 0xffb076)
+      func oval(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> Path {
+        Path(ellipseIn: CGRect(x: x - w / 2, y: y - h / 2, width: w, height: h))
+      }
+      func line(_ path: Path, _ color: Color, _ width: CGFloat) {
+        c.stroke(
+          path, with: .color(color),
+          style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+      }
+      func fill(_ path: Path, _ color: Color) { c.fill(path, with: .color(color)) }
+      func sticker(_ path: Path, _ color: Color) {
+        line(path, cream, 8)
+        fill(path, color)
+        line(path, edge, 3.4)
+      }
+      func arc(_ x: CGFloat, _ y: CGFloat, _ dx: CGFloat, _ dy: CGFloat, _ height: CGFloat) -> Path
+      {
+        Path { path in
+          path.move(to: CGPoint(x: x, y: y))
+          path.addQuadCurve(
+            to: CGPoint(x: x + dx, y: y + dy),
+            control: CGPoint(x: x + dx / 2, y: y + height))
+        }
+      }
+      let center: CGFloat = bunny ? 63 : 56
+      let eyes = center + 1
+      let w: CGFloat = bunny ? 71 : 79
+      let h: CGFloat = bunny ? 57 : 65
+      let head = oval(50, center, w, h)
+      line(head, cream, 8)
+      for side: CGFloat in [-1, 1] {
+        let x = 50 + side * 24
+        if bunny {
+          let transform = CGAffineTransform(translationX: x, y: 27).rotated(by: 0.27 * side)
+          sticker(oval(0, 0, 22, 43).applying(transform), cream)
+          fill(oval(0, 1, 10, 28).applying(transform), pink)
+        } else if bear {
+          sticker(oval(x, 27, 32, 33), face)
+          fill(oval(x, 28, 19, 19), rgb(0xb66141))
+        } else {
+          let ear = Path { p in
+            p.move(to: CGPoint(x: x + side * 12, y: 48))
+            p.addQuadCurve(
+              to: CGPoint(x: x + side * 8, y: 11), control: CGPoint(x: x + side * 16, y: 29))
+            p.addQuadCurve(
+              to: CGPoint(x: x - side * 18, y: 30), control: CGPoint(x: x + side * 3, y: 7))
+            p.closeSubpath()
+          }
+          sticker(ear, face)
+          let inner = ear.applying(
+            CGAffineTransform(translationX: x * 0.5 + side * 1.5, y: 14).scaledBy(x: 0.5, y: 0.5))
+          fill(inner, pink)
+        }
+      }
+
+      // Oversized ear cups, a soft headband and a warm shadow below the cheeks.
+      if bunny {
+        let band = arc(11, 64, 78, 0, -73)
+        line(band, cream, 14)
+        line(band, edge, 10)
+        line(band, aqua, 4.5)
+      }
+      fill(head, shade)
+      fill(oval(50, center - 2.6, w - 2, h - 5), face)
+      line(head, edge, 3.4)
+      if bunny {
+        for x: CGFloat in [11, 89] {
+          let cup = CGRect(x: x - 7, y: center - 9, width: 14, height: 25)
+          let path = Path(roundedRect: cup, cornerRadius: 6)
+          line(path, cream, 6)
+          fill(path, aqua)
+          line(path, edge, 3.4)
+          fill(oval(x, center + 3, 4, 13), rgb(0x35b5be))
+        }
+      } else if bear {
+        fill(oval(50, center + 11, 32, 25), cream)
+        fill(oval(37, 38, 8, 4), rgb(0xb66141))
+        fill(oval(63, 38, 8, 4), rgb(0xb66141))
+      } else {
+        for i: CGFloat in [-1, 0, 1] {
+          fill(oval(50 + 10 * i, 32, 6, i == 0 ? 15 : 10), rgb(0xe89554))
+        }
+        for side: CGFloat in [-1, 1] {
+          let x = 50 + side * 29
+          line(arc(x, 64, side * 14, -3, -2), edge, 2.6)
+          line(arc(x, 69, side * 12, 4, 2), edge, 2.6)
+        }
+      }
+
+      for side: CGFloat in [-1, 1] {
+        let x = 50 + 15 * side
+        fill(oval(x + side * 6, eyes + 9, 12, 7.5), pink)
+        if !bunny && !bear && side == 1 {
+          line(arc(x - 5, eyes + 1, 10, 0, -7), edge, 3.8)
+        } else {
+          fill(oval(x, eyes, 9, 12), edge)
+          fill(oval(x - 1.4, eyes - 2.3, 3.2, 3.4), .white)
+        }
+      }
+      fill(oval(50, eyes + 4, bear ? 11 : 6, bear ? 7 : 4), edge)
+      line(arc(50, eyes + 7, -8, 2, 7), edge, 2.8)
+      line(arc(50, eyes + 7, 8, 2, 7), edge, 2.8)
+    }.aspectRatio(1, contentMode: .fit).allowsHitTesting(false).accessibilityHidden(true)
+  }
+}
+
+/// Fixed-do colors repeat every octave, including on the note editor.
+enum CandyScale {
+  static let names = ["Do", "Re", "Mi", "Fa", "Sol", "La", "Si"]
+  private static let hues = [0xff90a8, 0xffb581, 0xffdb73, 0x9ce498, 0x72e0d8, 0x91c6ff, 0xc5a6ff]
+  static func step(_ note: Int) -> Int { [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6][note % 12] }
+  static func color(_ note: Int) -> Color { rgb(hues[step(note)]) }
+}
+
+private struct CandyStaff: View {
+  @Environment(\.studioSkin) private var skin
+  let title: String
+  let note: Int?
+
+  var body: some View {
+    GeometryReader { g in
+      let h = g.size.height
+      let w = g.size.width
+      let mascot = min(h * 0.94, w * 0.15)
+      ZStack {
+        Canvas { c, size in
+          func lineY(_ x: CGFloat) -> CGFloat {
+            h * (0.54 + 0.11 * sin(2 * .pi * x / (max(h * 6, 180))))
+          }
+          for i in -2...2 {
+            let offset = h * 0.1 * CGFloat(i)
+            var path = Path()
+            path.move(to: CGPoint(x: 0, y: lineY(0) + offset))
+            for x in stride(from: CGFloat(4), through: w + 4, by: 4) {
+              path.addLine(to: CGPoint(x: x, y: lineY(x) + offset))
+            }
+            c.stroke(path, with: .color(.white.opacity(0.24)), lineWidth: 1)
+          }
+          let gap = max(h * 0.95, 40)
+          for i in 0..<max(0, Int(w / gap)) {
+            let x = (CGFloat(i) + 0.5) * gap
+            if abs(x - w / 2) < min(w * 0.45, 62 + mascot) { continue }
+            let y = lineY(x) + CGFloat([1, 2, 0, -1, 1, 0, -2][i % 7]) * h * 0.1
+            let tone = CandyScale.color([0, 2, 4, 5, 7, 9, 11][i % 7])
+            let b = min(h * 0.15, 10)
+            c.fill(
+              Path(ellipseIn: CGRect(x: x - b * 0.7, y: y - b * 0.5, width: b * 1.4, height: b)),
+              with: .color(tone))
+            c.fill(
+              Path(CGRect(x: x + b * 0.45, y: y - b * 2.2, width: b * 0.25, height: b * 2.2)),
+              with: .color(tone))
+          }
+        }
+        HStack(spacing: 4) {
+          CandyBuddy(kind: 1).frame(width: mascot, height: mascot).rotationEffect(.degrees(-9))
+          Text(note.map(pitch) ?? title).lineLimit(1)
+            .font(.system(size: min(19, h * 0.36), weight: .heavy, design: .rounded))
+            .foregroundStyle(rgb(0x392944))
+            .padding(.horizontal, 15).frame(minWidth: min(w * 0.45, 108), minHeight: h * 0.58)
+            .background(note.map(CandyScale.color) ?? rgb(0xfff9ea), in: Capsule())
+          CandyBuddy(kind: 2).frame(width: mascot, height: mascot).rotationEffect(.degrees(9))
+        }.frame(maxWidth: w * 0.88)
+      }.frame(width: w, height: h)
+    }.background(gradient(skin.ribbon))
+      .allowsHitTesting(false)
   }
 }

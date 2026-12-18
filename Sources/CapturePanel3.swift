@@ -1,14 +1,38 @@
 import SwiftUI
 
-private let sea3 = rgb(0x74d6bf)
+// Programme numbers mirror the system DLS bank. Localisation never changes the stored ID.
+private let gmEnglish = [
+  "Acoustic Grand Piano|Bright Piano|Electric Grand|Honky-tonk|Electric Piano 1|Electric Piano 2|Harpsichord|Clavinet",
+  "Celesta|Glockenspiel|Music Box|Vibraphone|Marimba|Xylophone|Tubular Bells|Dulcimer",
+  "Drawbar Organ|Percussive Organ|Rock Organ|Pipe Organ|Reed Organ|Accordion|Harmonica|Tango Accordion",
+  "Nylon Guitar|Steel Guitar|Jazz Guitar|Clean Guitar|Muted Guitar|Overdrive Guitar|Distortion Guitar|Guitar Harmonics",
+  "Acoustic Bass|Finger Bass|Pick Bass|Fretless Bass|Slap Bass 1|Slap Bass 2|Synth Bass 1|Synth Bass 2",
+  "Violin|Viola|Cello|Contrabass|Tremolo Strings|Pizzicato Strings|Harp|Timpani",
+  "Strings 1|Strings 2|Synth Strings 1|Synth Strings 2|Choir Aahs|Voice Oohs|Synth Voice|Orchestra Hit",
+  "Trumpet|Trombone|Tuba|Muted Trumpet|French Horn|Brass Section|Synth Brass 1|Synth Brass 2",
+  "Soprano Sax|Alto Sax|Tenor Sax|Baritone Sax|Oboe|English Horn|Bassoon|Clarinet",
+  "Piccolo|Flute|Recorder|Pan Flute|Blown Bottle|Shakuhachi|Whistle|Ocarina",
+  "Square Lead|Saw Lead|Calliope|Chiff|Charang|Voice Lead|Fifths|Bass + Lead",
+  "Fantasy|Warm Pad|Polysynth|Choir Pad|Bowed Pad|Metallic Pad|Halo|Sweep",
+  "Rain|Soundtrack|Crystal|Atmosphere|Brightness|Goblins|Echoes|Sci-Fi",
+  "Sitar|Banjo|Shamisen|Koto|Kalimba|Bagpipe|Fiddle|Shanai",
+  "Tinkle Bell|Agogo|Steel Drums|Woodblock|Taiko|Melodic Tom|Synth Drum|Reverse Cymbal",
+  "Fret Noise|Breath|Seashore|Birdsong|Telephone|Helicopter|Applause|Gunshot",
+].flatMap { $0.components(separatedBy: "|") }
+
+extension StudioSkin {
+  fileprivate var signal: Color { isLight ? rgb(0x14694c) : rgb(0x74d6bf) }
+  fileprivate var inset: Color { isLight ? surface : .black.opacity(0.4) }
+}
 
 private struct PanelHeader3: View {
+  @Environment(\.studioSkin) private var skin
   var icon: String
   var title: String
   var detail: String
   var body: some View {
     HStack(spacing: 12) {
-      Image(systemName: icon).font(.title2).foregroundStyle(gold)
+      Image(systemName: icon).font(.title2).foregroundStyle(skin.accent)
       VStack(alignment: .leading, spacing: 4) {
         Text(title).font(.headline)
         Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -19,6 +43,7 @@ private struct PanelHeader3: View {
 }
 
 struct InsertPanel3: View {
+  @Environment(\.studioSkin) private var skin
   let part: Part3
   let apply: (Part3) -> Void
   @Environment(\.dismiss) private var dismiss
@@ -27,7 +52,7 @@ struct InsertPanel3: View {
   @State private var knobs = [Plugins3.Knob]()
   @State private var values = [UInt64: Float]()
   @State private var query = ""
-  @State private var status = "正在扫描已安装的效果器…"
+  @State private var status = tr("正在扫描已安装的效果器…", "Scanning effects…")
   @State private var valid = false
   @State private var ticket = UUID()
   @State private var testing = false
@@ -36,7 +61,7 @@ struct InsertPanel3: View {
   @State private var effectDraft: String?
   @State private var sourceDraft: String?
   @State private var presets = [AUSource3.Preset]()
-  private var slot: String { instrument ? "乐器" : "效果器" }
+  private var slot: String { instrument ? tr("乐器", "Instrument") : tr("效果器", "Effect") }
   private var savedID: String { (instrument ? sourceDraft : effectDraft) ?? "" }
   private func saveSlot() {
     if instrument { sourceDraft = encoded } else { effectDraft = encoded }
@@ -48,11 +73,12 @@ struct InsertPanel3: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 13) {
       PanelHeader3(
-        icon: "slider.horizontal.3", title: "Audio Unit 乐器与效果",
-        detail: part.name + "  ·  立体声离线处理  ·  44.1 kHz")
+        icon: "slider.horizontal.3",
+        title: tr("Audio Unit 乐器与效果", "Audio Unit instruments and effects"),
+        detail: tr(part.name) + tr("  ·  立体声离线处理  ·  44.1 kHz", "  ·  Offline stereo  ·  44.1 kHz"))
       if part.instrument != 4 {
         Picker(
-          "插件类型",
+          tr("插件类型", "Type"),
           selection: Binding(
             get: { instrument },
             set: { mode in
@@ -69,18 +95,22 @@ struct InsertPanel3: View {
               scan()
             })
         ) {
-          Text("插入效果").tag(false)
-          Text("乐器音源").tag(true)
+          Text(tr("插入效果", "Insert effect")).tag(false)
+          Text(tr("乐器音源", "Instrument")).tag(true)
         }.pickerStyle(.segmented)
       }
       HStack {
-        TextField("搜索插件或厂商", text: $query).textFieldStyle(.roundedBorder)
-        pad("重新扫描", "arrow.clockwise", false, 30) { scan() }
+        TextField(tr("搜索插件或厂商", "Search plug-in or vendor"), text: $query).textFieldStyle(
+          .roundedBorder)
+        pad(tr("重新扫描", "Rescan"), "arrow.clockwise", false, 30) { scan() }
       }
       Picker(slot, selection: Binding(get: { selected }, set: { choose($0) })) {
-        Text(instrument ? "内置音源与轨道采样" : "无插入效果").tag("")
+        Text(
+          instrument
+            ? tr("内置音源与轨道采样", "Built-in sounds and samples") : tr("无插入效果", "No insert effect")
+        ).tag("")
         if !selected.isEmpty && !plugins.contains(where: { $0.id == selected }) {
-          Text("当前插件 · \(selected)").tag(selected)
+          Text(tr("当前插件 · \(selected)", "Current plug-in · \(selected)")).tag(selected)
         }
         ForEach(
           plugins.filter {
@@ -94,47 +124,56 @@ struct InsertPanel3: View {
       if instrument, valid, !selected.isEmpty {
         if !presets.isEmpty {
           Picker(
-            "原厂预设",
+            tr("原厂预设", "Factory preset"),
             selection: Binding(
-              get: { values[UInt64.max].flatMap { Int(exactly:$0) } ?? -1 },
+              get: { values[UInt64.max].flatMap { Int(exactly: $0) } ?? -1 },
               set: { number in
                 choose(
                   Plugins3.configuration(
                     selected, values: number < 0 ? [:] : [UInt64.max: Float(number)]))
               })
           ) {
-            Text("默认").tag(-1)
+            Text(tr("默认", "Default")).tag(-1)
             ForEach(presets) { preset in Text(preset.name).tag(preset.id) }
           }.pickerStyle(.menu)
         }
         if selected == AUSource3.dlsID, part.instrument != 3 {
           Picker(
-            "GM 音色",
+            tr("GM 音色", "GM sound"),
             selection: Binding<Int>(
               get: { Int(clip(values[AUSource3.gmKey] ?? 0, 0, 127)) },
               set: {
                 values[AUSource3.gmKey] = Float($0)
-                status = "已修改 GM 音色"
+                status = tr("已修改 GM 音色", "GM sound changed")
               })
           ) {
             ForEach(AUSource3.gmNames.indices, id: \.self) { n in
-              Text("\(n+1)  " + AUSource3.gmNames[n]).tag(n)
+              Text("\(n+1)  " + tr(AUSource3.gmNames[n], gmEnglish[n])).tag(n)
             }
           }.pickerStyle(.menu)
         }
       }
       Divider()
-      if knobs.count > 8 { TextField("查找参数", text: $search).textFieldStyle(.roundedBorder) }
+      if knobs.count > 8 {
+        TextField(tr("查找参数", "Find a parameter"), text: $search).textFieldStyle(.roundedBorder)
+      }
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 10) {
           if knobs.isEmpty {
             Image(systemName: "waveform.path.ecg").font(.system(size: 44)).foregroundStyle(
-              sea3.opacity(0.5)
+              skin.signal.opacity(0.5)
             ).frame(maxWidth: .infinity).padding(.top, 24)
             Text(
               selected.isEmpty
-                ? (instrument ? "选择音源可替换离线回放与导出的音色，原轨道的采样和乐器设置会保留。" : "从上方选择效果器，参数将随工程保存。")
-                : "此插件未提供可调参数或仍在载入。"
+                ? (instrument
+                  ? tr(
+                    "选择音源可替换离线回放与导出的音色，原轨道的采样和乐器设置会保留。",
+                    "Choose an instrument for offline playback and export. The original samples and settings stay in your project."
+                  )
+                  : tr(
+                    "从上方选择效果器，参数将随工程保存。",
+                    "Select an effect above. Its settings will be saved with the project."))
+                : tr("此插件未提供可调参数或仍在载入。", "This plug-in is loading or has no adjustable parameters.")
             )
             .foregroundStyle(.secondary).frame(maxWidth: .infinity).multilineTextAlignment(
               .center)
@@ -146,16 +185,16 @@ struct InsertPanel3: View {
           }
         }.padding(.horizontal, 3)
       }.frame(minHeight: 100)
-      Text(status).foregroundStyle(valid ? sea3 : gold).font(.caption).fixedSize(
+      Text(status).foregroundStyle(valid ? skin.signal : skin.accent).font(.caption).fixedSize(
         horizontal: false, vertical: true)
-      HStack {
-        pad("取消") { dismiss() }
+      HStack(spacing: 5) {
+        pad(tr("取消", "Cancel")) { dismiss() }
         if !selected.isEmpty {
-          pad("默认值") { choose(selected) }
-          pad("验证", "waveform") { test() }.disabled(!valid || testing)
+          pad(tr("默认值", "Reset")) { choose(selected) }
+          pad(tr("验证", "Test")) { test() }.disabled(!valid || testing)
         }
         Spacer()
-        pad("应用", "checkmark", true) {
+        pad(tr("应用", "Apply"), "checkmark", true) {
           var edit = part
           edit.au = instrument ? effectDraft : encoded
           edit.auInstrument = instrument ? encoded : sourceDraft
@@ -166,7 +205,8 @@ struct InsertPanel3: View {
     }.padding(18).frame(
       idealWidth: 530, maxWidth: 640, minHeight: 330, idealHeight: 540, maxHeight: 680
     )
-    .background(rgb(0x171717)).preferredColorScheme(.dark).tint(gold)
+    .background(skin == .classic ? rgb(0x171717) : skin.panel).preferredColorScheme(skin.scheme)
+    .tint(skin.accent)
     .onAppear {
       effectDraft = part.au
       sourceDraft = part.auInstrument
@@ -181,7 +221,7 @@ struct InsertPanel3: View {
       set: { v in
         if v.isFinite {
           values[k.id] = clip(v, k.low, k.high)
-          status = "参数已修改 · 可验证渲染"
+          status = tr("参数已修改 · 可验证渲染", "Settings changed · ready to test")
         }
       })
     return VStack(alignment: .leading, spacing: 3) {
@@ -193,14 +233,18 @@ struct InsertPanel3: View {
         Text(k.unit).font(.caption).foregroundStyle(.secondary)
       }
       Slider(value: value, in: k.low...k.high).accessibilityLabel(k.name)
-    }.padding(10).background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 7))
+    }.padding(10).background(
+      skin.isLight ? skin.surface : Color.white.opacity(0.05),
+      in: RoundedRectangle(cornerRadius: skin.radius))
   }
   private func scan() {
     let token = UUID()
     let saved = valid ? (encoded ?? "") : savedID
     let source = instrument
     ticket = token
-    status = "正在扫描已安装的" + slot + "…"
+    status =
+      instrument
+      ? tr("正在扫描已安装的乐器…", "Scanning instruments…") : tr("正在扫描已安装的效果器…", "Scanning effects…")
     valid = false
     testing = false
     DispatchQueue.global().async {
@@ -214,7 +258,7 @@ struct InsertPanel3: View {
     DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
       guard ticket == token else { return }
       ticket = UUID()
-      status = "扫描超时，可重新扫描或移除效果"
+      status = tr("扫描超时，可重新扫描或移除效果", "Scan timed out. Rescan or clear the plug-in.")
       valid = selected.isEmpty
     }
   }
@@ -230,14 +274,18 @@ struct InsertPanel3: View {
     let token = UUID()
     ticket = token
     guard !selected.isEmpty else {
-      status = plugins.isEmpty ? "未发现可用插件，请检查系统 Audio Unit 设置" : "已发现 \(plugins.count) 个" + slot
+      status =
+        plugins.isEmpty
+        ? tr(
+          "未发现可用插件，请检查系统 Audio Unit 设置", "No plug-ins found. Check the system Audio Unit settings.")
+        : tr("已发现 \(plugins.count) 个" + slot, "Available plug-ins · \(plugins.count)")
       return
     }
-    status = "正在载入插件…"
+    status = tr("正在载入插件…", "Loading plug-in…")
     DispatchQueue.main.asyncAfter(deadline: .now() + 14) {
-      if ticket == token && !valid && status == "正在载入插件…" {
+      if ticket == token && !valid && status == tr("正在载入插件…", "Loading plug-in…") {
         ticket = UUID()
-        status = "插件载入超时，请更换插件"
+        status = tr("插件载入超时，请更换插件", "Loading timed out. Try another plug-in.")
       }
     }
     DispatchQueue.global().async {
@@ -252,8 +300,11 @@ struct InsertPanel3: View {
           presets = params.1
           values = Plugins3.stored(id)
           valid = true
-          status = "已载入 · \(params.0.count) 个可调参数" + (source ? " · 离线回放及导出生效" : "")
-        case .failure(let error): status = "载入失败 · " + error.localizedDescription
+          status =
+            tr("已载入 · \(params.0.count) 个可调参数", "Loaded · \(params.0.count) controls")
+            + (source ? tr(" · 离线回放及导出生效", " · offline playback and export") : "")
+        case .failure(let error):
+          status = tr("载入失败 · ", "Could not load · ") + displayStatus(error.localizedDescription)
         }
       }
     }
@@ -264,7 +315,10 @@ struct InsertPanel3: View {
     ticket = token
     testing = true
     let isSource = instrument
-    status = isSource ? "正在离线测试音符响应…" : "正在离线测试脉冲响应…"
+    status =
+      isSource
+      ? tr("正在离线测试音符响应…", "Testing note response offline…")
+      : tr("正在离线测试脉冲响应…", "Testing impulse response offline…")
     DispatchQueue.global().async {
       let result = Result { () throws -> Float in
         if isSource { return try AUSource3.audition(id) }
@@ -278,8 +332,12 @@ struct InsertPanel3: View {
         switch result {
         case .success(let peak):
           status =
-            peak > 0 ? String(format: "渲染通过 · 峰值 %.1f dBFS", 20 * log10(peak)) : "测试结果静音，请检查参数"
-        case .failure(let e): status = "渲染失败 · " + e.localizedDescription
+            peak > 0
+            ? String(
+              format: tr("渲染通过 · 峰值 %.1f dBFS", "Rendered · peak %.1f dBFS"), 20 * log10(peak))
+            : tr("测试结果静音，请检查参数", "No signal. Check the settings.")
+        case .failure(let e):
+          status = tr("渲染失败 · ", "Render failed · ") + displayStatus(e.localizedDescription)
         }
       }
     }
@@ -287,13 +345,14 @@ struct InsertPanel3: View {
       if ticket == token && testing {
         ticket = UUID()
         testing = false
-        status = "插件未及时响应"
+        status = tr("插件未及时响应", "Plug-in timed out")
       }
     }
   }
 }
 
 struct CapturePanel3: View {
+  @Environment(\.studioSkin) private var skin
   @State private var draft: Opus
   @State private var selected: UUID
   let at: Double
@@ -341,39 +400,45 @@ struct CapturePanel3: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 13) {
       PanelHeader3(
-        icon: "record.circle", title: "录音室",
+        icon: "record.circle", title: tr("录音室", "Recording"),
         detail: String(
-          format: "从第 %d 小节  ·  第 %.2f 拍开始  ·  可录 %.1f 秒", draft.clock.bar(at) + 1,
+          format: tr(
+            "从第 %d 小节  ·  第 %.2f 拍开始  ·  可录 %.1f 秒", "Bar %d  ·  Beat %.2f  ·  %.1f s available"),
+          draft.clock.bar(at) + 1,
           at - draft.clock.start(of: draft.clock.bar(at)) + 1, remaining))
-      Picker("录制类型", selection: $page) {
-        Text("MIDI 键盘").tag(0)
-        Text("麦克风与声卡").tag(1)
+      Picker(tr("录制类型", "Source"), selection: $page) {
+        Text(tr("MIDI 键盘", "MIDI keyboard")).tag(0)
+        Text(tr("麦克风与声卡", "Mic / interface")).tag(1)
       }.pickerStyle(.segmented).disabled(engaged)
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {
-          Picker(page == 0 ? "录入轨道" : "参考轨道", selection: $selected) {
-            ForEach(draft.parts) { p in Text(p.name).tag(p.id) }
+          Picker(
+            page == 0 ? tr("录入轨道", "Record to") : tr("参考轨道", "Reference track"),
+            selection: $selected
+          ) {
+            ForEach(draft.parts) { p in Text(tr(p.name)).tag(p.id) }
           }.disabled(engaged || midi.connected)
           if page == 0 { keyboard } else { microphone }
           if !takes.isEmpty { takeList }
         }.padding(.horizontal, 3).padding(.vertical, 8)
       }
-      if !problem.isEmpty { Text(problem).font(.caption).foregroundStyle(gold) }
+      if !problem.isEmpty { Text(problem).font(.caption).foregroundStyle(skin.accent) }
       Divider()
       HStack {
-        pad("取消") { if changed { leave = true } else { dismiss() } }.disabled(engaged)
+        pad(tr("取消", "Cancel")) { if changed { leave = true } else { dismiss() } }.disabled(engaged)
         Spacer()
-        pad("写入工程", "checkmark", true) {
+        pad(tr("写入工程", "Add to project"), "checkmark", true) {
           do {
             commit(try draft.checked())
             dismiss()
-          } catch { problem = error.localizedDescription }
+          } catch { problem = displayStatus(error.localizedDescription) }
         }.disabled(engaged || !changed)
       }
     }.padding(18).frame(
       idealWidth: 550, maxWidth: 660, minHeight: 290, idealHeight: 575, maxHeight: 720
     )
-    .background(rgb(0x171717)).preferredColorScheme(.dark).tint(gold)
+    .background(skin == .classic ? rgb(0x171717) : skin.panel).preferredColorScheme(skin.scheme)
+    .tint(skin.accent)
     .interactiveDismissDisabled(engaged || changed)
     .onAppear {
       midi.scan()
@@ -403,48 +468,67 @@ struct CapturePanel3: View {
       midi.disconnect()
       recorder.stop()
     }
-    .confirmationDialog("放弃本次录制的内容？", isPresented: $leave, titleVisibility: .visible) {
-      Button("放弃录音", role: .destructive) { dismiss() }
-      Button("继续编辑", role: .cancel) {}
+    .confirmationDialog(
+      tr("放弃本次录制的内容？", "Discard these takes?"), isPresented: $leave, titleVisibility: .visible
+    ) {
+      Button(tr("放弃录音", "Discard recording"), role: .destructive) { dismiss() }
+      Button(tr("继续编辑", "Keep editing"), role: .cancel) {}
     }
   }
 
   @ViewBuilder private var keyboard: some View {
     HStack {
-      Picker("输入", selection: $source) {
-        Text("选择 MIDI 端口").tag(UInt32(0))
+      Picker(tr("输入", "Input"), selection: $source) {
+        Text(tr("选择 MIDI 端口", "Select MIDI port")).tag(UInt32(0))
         ForEach(midi.ports) { p in Text(p.name).tag(p.id) }
       }
       Spacer()
-      pad("刷新", "arrow.clockwise", false, 28) { midi.scan() }
+      pad(tr("刷新", "Refresh"), "arrow.clockwise", false, 28) { midi.scan() }
     }.disabled(midi.connected)
     HStack {
-      Picker("通道", selection: $midiChannel) {
-        Text("全部").tag(0)
+      Picker(tr("通道", "Channel"), selection: $midiChannel) {
+        Text(tr("全部", "All")).tag(0)
         ForEach(1...16, id: \.self) { i in Text("CH \(i)").tag(i) }
       }.disabled(midi.connected)
       Spacer()
-      pad(midi.connected ? "断开" : "连接", "cable.connector", midi.connected) {
+      pad(
+        midi.connected ? tr("断开", "Disconnect") : tr("连接", "Connect"), "cable.connector",
+        midi.connected
+      ) {
         if midi.connected { midi.disconnect() } else { midi.connect(source, track, midiChannel) }
       }.disabled(source == 0 || track.instrument == 4 || midi.running)
     }
-    Toggle("监听内置音色", isOn: $midi.monitor).onChange(of: midi.monitor) { _, _ in midi.listen() }
+    Toggle(tr("监听内置音色", "Monitor built-in sounds"), isOn: $midi.monitor).onChange(of: midi.monitor)
+    { _, _ in midi.listen() }
     VStack(alignment: .leading, spacing: 9) {
       HStack {
-        Circle().fill(midi.connected ? sea3 : Color.secondary).frame(width: 8, height: 8)
-        Text(midi.label).lineLimit(2)
+        Circle().fill(midi.connected ? skin.signal : Color.secondary).frame(width: 8, height: 8)
+        Text(displayStatus(midi.label)).lineLimit(2)
         Spacer()
-        Image(systemName: "pianokeys").foregroundStyle(midi.pedal ? gold : Color.secondary)
+        Image(systemName: "pianokeys").foregroundStyle(midi.pedal ? skin.accent : Color.secondary)
       }
-      Text(String(format: "%06.2f s   ·   %d 个音符", midi.elapsed, midi.count)).monospacedDigit()
-        .foregroundStyle(sea3)
-    }.padding(14).background(.black.opacity(0.4), in: RoundedRectangle(cornerRadius: 7))
+      Text(
+        String(
+          format: tr("%06.2f s   ·   %d 个音符", "%06.2f s   ·   %d notes"), midi.elapsed, midi.count)
+      ).monospacedDigit()
+        .foregroundStyle(skin.signal)
+    }.padding(14).background(skin.inset, in: RoundedRectangle(cornerRadius: skin.radius))
     if track.instrument == 4 {
-      Text("请选择乐器轨道录入音符。").foregroundStyle(gold)
+      Text(tr("请选择乐器轨道录入音符。", "Select an instrument track to record notes.")).foregroundStyle(
+        skin.accent)
     } else if midi.ports.isEmpty {
-      Text("暂未发现输入端口。接入 USB 键盘或虚拟 MIDI 端口后点刷新。").foregroundStyle(.secondary)
+      Text(
+        tr(
+          "暂未发现输入端口。接入 USB 键盘或虚拟 MIDI 端口后点刷新。",
+          "No input ports found. Connect a USB keyboard or virtual MIDI port, then refresh.")
+      ).foregroundStyle(.secondary)
     }
-    Text("录制音符、力度、CC64 延音、CC11 表情和弯音。重复录制会叠加到所选轨道，超出乐器音域的键会跳过。").font(.caption).foregroundStyle(
+    Text(
+      tr(
+        "录制音符、力度、CC64 延音、CC11 表情和弯音。重复录制会叠加到所选轨道，超出乐器音域的键会跳过。",
+        "Records notes, velocity, sustain (CC64), expression (CC11) and pitch bend. New takes overdub the selected track. Out-of-range notes are skipped."
+      )
+    ).font(.caption).foregroundStyle(
       .secondary)
     recordButton(midi.running, midi.connected && remaining > 0) {
       if midi.running {
@@ -453,7 +537,7 @@ struct CapturePanel3: View {
       }
       problem = ""
       guard draft.noteCount < 100000 else {
-        problem = "已达工程音符上限"
+        problem = tr("已达工程音符上限", "Project note limit reached")
         return
       }
       midi.begin(draft.clock, at, capacity: 100000 - draft.noteCount) { part in
@@ -468,18 +552,18 @@ struct CapturePanel3: View {
   @ViewBuilder private var microphone: some View {
     Group {
       HStack {
-        Picker("输入", selection: $input) {
-          Text("系统默认").tag("")
+        Picker(tr("输入", "Input"), selection: $input) {
+          Text(tr("系统默认", "System default")).tag("")
           ForEach(recorder.inputs) { d in Text("\(d.name) · \(d.channels) ch").tag(d.id) }
         }
         Spacer()
-        pad("刷新", "arrow.clockwise", false, 28) {
+        pad(tr("刷新", "Refresh"), "arrow.clockwise", false, 28) {
           input = ""
           recorder.scan()
         }
       }
       let count = device?.channels ?? recorder.inputs.first?.channels ?? 1
-      Text("录制通道  ·  每个通道独立成轨").font(.subheadline)
+      Text(tr("录制通道  ·  每个通道独立成轨", "Recording channels · one track per input")).font(.subheadline)
       LazyVGrid(columns: [GridItem(.adaptive(minimum: 58))], spacing: 6) {
         ForEach(0..<count, id: \.self) { i in
           pad("IN \(i+1)", "", channels.contains(i), 28) {
@@ -487,26 +571,36 @@ struct CapturePanel3: View {
           }
         }
       }
-      Toggle("耳机监听", isOn: $monitor)
-      Toggle("使用参考轨道的效果器蓝图", isOn: $through)
-      Text(monitor ? "请先连接耳机，避免扬声器回授。录音保留干声。" : "保留干声，启用蓝图后可在新轨继续调节。")
-        .foregroundStyle(monitor ? gold : Color.secondary).font(.caption)
+      Toggle(tr("耳机监听", "Headphone monitoring"), isOn: $monitor)
+      Toggle(tr("使用参考轨道的效果器蓝图", "Copy the reference track’s pedal graph"), isOn: $through)
+      Text(
+        monitor
+          ? tr(
+            "请先连接耳机，避免扬声器回授。录音保留干声。",
+            "Connect headphones first to avoid feedback. Audio is recorded dry.")
+          : tr(
+            "保留干声，启用蓝图后可在新轨继续调节。",
+            "Records dry audio. You can edit the copied effects on the new track.")
+      )
+      .foregroundStyle(monitor ? skin.accent : Color.secondary).font(.caption)
     }.disabled(recorder.busy)
     VStack(alignment: .leading, spacing: 9) {
-      Text(recorder.status).foregroundStyle(sea3)
+      Text(displayStatus(recorder.status)).foregroundStyle(skin.signal)
       ForEach(Array(recorder.levels.enumerated()), id: \.offset) { i, v in
         HStack {
           Text("IN \((channels.sorted().dropFirst(i).first ?? i)+1)").font(.caption)
           ProgressView(value: clip((20 * log10(max(0.001, v)) + 60) / 60, 0, 1)).tint(
-            v > 0.98 ? Color.red : sea3)
+            v > 0.98 ? Color.red : skin.signal)
         }
       }
       Text(
-        String(format: "%06.2f s  ·  剩余 %.1f MiB", recorder.elapsed, Double(available) / 1_048_576)
+        String(
+          format: tr("%06.2f s  ·  剩余 %.1f MiB", "%06.2f s  ·  %.1f MiB available"),
+          recorder.elapsed, Double(available) / 1_048_576)
       )
       .font(.caption.monospacedDigit())
     }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(
-      .black.opacity(0.4), in: RoundedRectangle(cornerRadius: 7))
+      skin.inset, in: RoundedRectangle(cornerRadius: skin.radius))
     recordButton(recorder.busy, !channels.isEmpty && remaining > 0 && available > 0) {
       if recorder.busy {
         recorder.stop()
@@ -514,7 +608,8 @@ struct CapturePanel3: View {
       }
       let list = channels.sorted()
       guard draft.parts.count + list.count <= 96 else {
-        problem = "工程最多 96 轨，请减少输入通道"
+        problem = tr(
+          "工程最多 96 轨，请减少输入通道", "The project supports up to 96 tracks. Select fewer inputs.")
         return
       }
       let board = through ? rig : nil
@@ -542,19 +637,30 @@ struct CapturePanel3: View {
     -> some View
   {
     Button(action: action) {
-      Label(running ? "停止" : "开始录制", systemImage: running ? "stop.fill" : "record.circle")
-        .font(.headline).frame(maxWidth: .infinity, minHeight: 40).foregroundStyle(.white)
-        .background(rgb(running ? 0x993f38 : 0x236858), in: RoundedRectangle(cornerRadius: 8))
+      Label(
+        running ? tr("停止", "Stop") : tr("开始录制", "Start recording"),
+        systemImage: running ? "stop.fill" : "record.circle"
+      )
+      .font(.headline).frame(maxWidth: .infinity, minHeight: 40).foregroundStyle(.white)
+      .background(
+        running ? rgb(0x993f38) : (skin.isLight ? skin.accent : rgb(0x236858)),
+        in: RoundedRectangle(cornerRadius: skin.radius))
     }.buttonStyle(.plain).disabled(!running && !ready).opacity(running || ready ? 1 : 0.45)
   }
   private var takeList: some View {
     VStack(alignment: .leading, spacing: 7) {
-      Text("录音版本 · 仅选中的版本发声，其余分轨静音保留").foregroundStyle(.secondary).font(.caption)
+      Text(
+        tr(
+          "录音版本 · 仅选中的版本发声，其余分轨静音保留",
+          "Takes · Only the selected take plays. Other takes remain muted.")
+      ).foregroundStyle(.secondary).font(.caption)
       ForEach(takes.indices, id: \.self) { i in
         let seconds =
           draft.parts.first(where: { takes[i].contains($0.id) })?.clips.first?.duration ?? 0
         pad(
-          String(format: "Take %d   ·   %d 轨   %.2f s", i + 1, takes[i].count, seconds),
+          String(
+            format: tr("Take %d   ·   %d 轨   %.2f s", "Take %d   ·   %d tracks   %.2f s"), i + 1,
+            takes[i].count, seconds),
           i == active ? "speaker.wave.2" : "speaker.slash", i == active
         ) { use(i) }
       }

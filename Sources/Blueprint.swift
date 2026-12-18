@@ -6,6 +6,7 @@ private struct Jack: Equatable {
 }
 
 struct Blueprint: View {
+  @Environment(\.studioSkin) private var skin
   @ObservedObject var s: Studio
   @State private var zoom: CGFloat = 1
   @State private var pan = CGPoint.zero
@@ -22,7 +23,15 @@ struct Blueprint: View {
   @State private var history = [GuitarRig]()
   private var rig: GuitarRig { s.song.rig }
   private var ids: [String] { ["in"] + rig.pedals.map { $0.id.uuidString } + ["out"] }
-  private let mint = rgb(0x68ddce)
+  private var mint: Color { skin == .classic ? rgb(0x68ddce) : skin.track(2) }
+  private var receive: Color {
+    skin == .classic ? rgb(0x83b6ff) : skin.track(skin.isCandy ? 1 : 3)
+  }
+  private func finish(_ original: [Int], _ colors: [Color]) -> LinearGradient {
+    skin == .classic
+      ? gradient(original)
+      : LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
+  }
   private let space = "BandroomPatchCanvas"
   private func l(_ zh: String, _ en: String) -> String { s.l(zh, en) }
   private func radius(_ id: String) -> CGFloat { id == "in" || id == "out" ? 54 : 94 }
@@ -93,7 +102,8 @@ struct Blueprint: View {
           .contentShape(Rectangle())
           .clipShape(RoundedRectangle(cornerRadius: 9))
           .overlay(
-            RoundedRectangle(cornerRadius: 9).stroke(.white.opacity(0.18)).allowsHitTesting(false)
+            RoundedRectangle(cornerRadius: 9).stroke(skin.grid.opacity(0.18)).allowsHitTesting(
+              false)
           )
           .onAppear {
             viewport = g.size
@@ -113,7 +123,8 @@ struct Blueprint: View {
     }.padding(12).frame(
       idealWidth: 1100, maxWidth: 1320, minHeight: 285, idealHeight: 700, maxHeight: 900
     )
-    .background(gradient([0x282a2e, 0x141517])).preferredColorScheme(.dark).buttonStyle(.plain)
+    .background(finish([0x282a2e, 0x141517], [skin.surface, skin.panel]))
+    .preferredColorScheme(skin.scheme).buttonStyle(.plain)
   }
 
   private var controls: some View {
@@ -157,7 +168,7 @@ struct Blueprint: View {
           next.disconnect(wire)
           commit(next)
         }
-        Text(title(wire.from) + " → " + title(wire.to)).foregroundStyle(gold)
+        Text(title(wire.from) + " → " + title(wire.to)).foregroundStyle(skin.accent)
       } else if let picked {
         pad(l("取消", "Cancel"), "xmark", false, 30) { clear() }
         Text(
@@ -165,20 +176,21 @@ struct Blueprint: View {
             ? l("点按目标输入端口", "Tap the destination input") : l("点按上游输出端口", "Tap a source output")
         ).foregroundStyle(mint)
       } else if !notice.isEmpty {
-        Text(notice).foregroundStyle(gold)
+        Text(notice).foregroundStyle(skin.accent)
       } else if !connected {
         Text(l("信号尚未接通，请连接输入与输出。", "No signal path. Connect the input to the output."))
-          .foregroundStyle(gold)
+          .foregroundStyle(skin.accent)
       } else {
         Text(
           l(
             "拖动标题移动节点 · 拖线或依次点两端连接 · 点线断开 · 拖动空白平移",
             "Drag a title to move. Drag or tap ports to patch. Select a cable to cut. Drag the grid to pan."
           )
-        ).foregroundStyle(.secondary)
+        ).foregroundStyle(skin.isLight ? skin.muted : Color.secondary)
       }
       Spacer(minLength: 0)
-      Text("\(rig.pedals.count)/12").foregroundStyle(.secondary).monospacedDigit()
+      Text("\(rig.pedals.count)/12").foregroundStyle(skin.isLight ? skin.muted : Color.secondary)
+        .monospacedDigit()
     }.font(.caption).lineLimit(2).frame(height: 34)
   }
   private var connected: Bool {
@@ -267,8 +279,15 @@ struct Blueprint: View {
     (port(Jack(id: wire.from, send: true)), port(Jack(id: wire.to, send: false)))
   }
   private var background: some View {
-    Canvas { c, sz in
-      c.fill(Path(CGRect(origin: .zero, size: sz)), with: .color(rgb(0x10161d)))
+    let canvas = skin == .classic ? rgb(0x10161d) : skin.base
+    let accent = skin.accent
+    let cableColors = [mint, receive]
+    let gridColor = skin.grid
+    let tile = skin.isLight ? 0.08 : 0.04
+    let wireShade = Color.black.opacity(skin.isLight ? 0.08 : 0.75)
+    let highlight = skin.text
+    return Canvas { c, sz in
+      c.fill(Path(CGRect(origin: .zero, size: sz)), with: .color(canvas))
       let step = max(8, zoom * 22)
       for i in [1, 5] {
         var path = Path()
@@ -281,16 +300,16 @@ struct Blueprint: View {
           path.move(to: CGPoint(x: 0, y: y))
           path.addLine(to: CGPoint(x: sz.width, y: y))
         }
-        c.stroke(path, with: .color(.white.opacity(i == 1 ? 0.04 : 0.066)), lineWidth: 1)
+        c.stroke(path, with: .color(gridColor.opacity(i == 1 ? tile : tile * 1.65)), lineWidth: 1)
       }
       for wire in rig.edges {
         let (a, b) = ends(wire)
         let path = cable(a, b)
         c.stroke(
-          path, with: .color(edge == wire ? gold.opacity(0.36) : Color.black.opacity(0.75)),
+          path, with: .color(edge == wire ? accent.opacity(0.36) : wireShade),
           lineWidth: edge == wire ? 10 : 6)
         let gradient = Gradient(
-          colors: edge == wire ? [gold, .white, gold] : [mint, rgb(0x83b6ff)])
+          colors: edge == wire ? [accent, highlight, accent] : cableColors)
         c.stroke(
           path, with: .linearGradient(gradient, startPoint: a, endPoint: b),
           lineWidth: edge == wire ? 4 : 2.5)
@@ -298,7 +317,7 @@ struct Blueprint: View {
       if let jack = picked, let p = lineEnd {
         let start = port(jack)
         let path = jack.send ? cable(start, p) : cable(p, start)
-        c.stroke(path, with: .color(gold), style: StrokeStyle(lineWidth: 3, dash: [7, 4]))
+        c.stroke(path, with: .color(accent), style: StrokeStyle(lineWidth: 3, dash: [7, 4]))
       }
     }.contentShape(Rectangle()).gesture(
       DragGesture(minimumDistance: 0, coordinateSpace: .named(space))
@@ -318,11 +337,12 @@ struct Blueprint: View {
         })
   }
   private func jack(_ pin: Jack) -> some View {
-    let color = picked == pin ? gold : pin.send ? mint : rgb(0x83b6ff)
+    let color = picked == pin ? skin.accent : pin.send ? mint : receive
     let hit = rig.edges.contains { pin.send ? $0.from == pin.id : $0.to == pin.id }
-    return Circle().fill(hit || picked == pin ? color : ink)
+    let backing = skin.isLight ? Color.white : ink
+    return Circle().fill(hit || picked == pin ? color : backing)
       .overlay(Circle().stroke(color, lineWidth: 2))
-      .frame(width: 13, height: 13).padding(4).background(ink, in: Circle())
+      .frame(width: 13, height: 13).padding(4).background(backing, in: Circle())
       .shadow(color: color.opacity(0.4), radius: 4)
       .frame(width: 36, height: 36).contentShape(Rectangle())
       .gesture(
@@ -380,7 +400,7 @@ struct Blueprint: View {
   }
   private func terminal(_ source: Bool) -> some View {
     let id = source ? "in" : "out"
-    let color = source ? mint : rgb(0x83b6ff)
+    let color = source ? mint : receive
     return VStack(spacing: 6) {
       Image(systemName: source ? "guitars" : "speaker.wave.2.fill").font(.title2)
       Text(title(id)).font(.headline)
@@ -388,15 +408,21 @@ struct Blueprint: View {
         source ? rig.source.title(s.enMode) : String(format: "%+.1f dB", (rig.output - 0.5) * 24)
       ).font(.caption2)
     }.foregroundStyle(color).frame(width: 108, height: 92)
-      .background(gradient([0x2d3842, 0x181f26]), in: RoundedRectangle(cornerRadius: 11))
+      .background(
+        finish([0x2d3842, 0x181f26], [skin.surface, skin.panel]),
+        in: RoundedRectangle(cornerRadius: 11)
+      )
       .overlay(RoundedRectangle(cornerRadius: 11).stroke(color.opacity(0.8)))
-      .shadow(color: .black, radius: 5, y: 4).contentShape(Rectangle()).gesture(drag(id))
+      .shadow(color: .black.opacity(skin.isLight ? 0.15 : 1), radius: 5, y: 4).contentShape(
+        Rectangle()
+      ).gesture(drag(id))
       .scaleEffect(zoom).position(screen(id)).zIndex(1)
   }
   private func pedal(_ p: Pedal) -> some View {
     let id = p.id.uuidString
-    let paint = rgb(p.kind.color)
     let index = rig.pedals.firstIndex(where: { $0.id == p.id }) ?? 0
+    let paint = skin == .classic ? rgb(p.kind.color) : skin.track(index)
+    let frame = RoundedRectangle(cornerRadius: skin.isCandy ? 18 : 9)
     return VStack(spacing: 0) {
       HStack(spacing: 4) {
         Button {
@@ -407,7 +433,9 @@ struct Blueprint: View {
         } label: {
           Image(systemName: "power").font(.system(size: 14, weight: .bold))
             .foregroundStyle(p.on ? mint : .gray).frame(width: 29, height: 29)
-            .background(.black.opacity(0.4), in: Circle())
+            .background(
+              skin.isLight ? Color.white : .black.opacity(skin == .classic ? 0.4 : 0.75),
+              in: Circle())
         }
         HStack(spacing: 4) {
           Text(String(format: "%02d", index + 1)).font(.caption2.monospacedDigit()).opacity(0.7)
@@ -422,7 +450,10 @@ struct Blueprint: View {
           Image(systemName: "xmark").font(.caption.bold()).frame(width: 26, height: 32)
             .contentShape(Rectangle())
         }
-      }.padding(.horizontal, 7).background(paint)
+      }.padding(.horizontal, 7).foregroundStyle(
+        skin == .classic ? Color.primary : (skin.isLight ? skin.onAccent : skin.base)
+      )
+      .background(paint)
       HStack(spacing: 2) {
         ForEach(0..<3, id: \.self) { i in
           PatchDial(pedal: p, index: i, english: s.enMode, begin: remember) { value in
@@ -437,20 +468,21 @@ struct Blueprint: View {
         Capsule().fill(paint).frame(width: 52, height: 4)
         Spacer()
         Text("OUT")
-      }.font(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
-        .padding(.horizontal, 14).frame(height: 19).contentShape(Rectangle()).gesture(drag(id))
-    }.frame(width: 188, height: 130)
-      .background(gradient([0x46494d, 0x202327, 0x181a1e]))
-      .clipShape(RoundedRectangle(cornerRadius: 9))
-      .overlay(
-        RoundedRectangle(cornerRadius: 9).stroke(moving == id ? gold : paint, lineWidth: 1.3)
+      }.font(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(
+        skin.isLight ? skin.muted : Color.secondary
       )
-      .shadow(color: .black.opacity(0.7), radius: 5, y: 3)
+      .padding(.horizontal, 14).frame(height: 19).contentShape(Rectangle()).gesture(drag(id))
+    }.frame(width: 188, height: 130)
+      .background(finish([0x46494d, 0x202327, 0x181a1e], [skin.surface, skin.panel]))
+      .clipShape(frame)
+      .overlay(frame.stroke(moving == id ? skin.accent : paint, lineWidth: 1.3))
+      .shadow(color: .black.opacity(skin.isLight ? 0.12 : 0.7), radius: 5, y: 3)
       .opacity(p.on && !rig.bypass ? 1 : 0.66)
   }
 }
 
 private struct PatchDial: View {
+  @Environment(\.studioSkin) private var skin
   let pedal: Pedal
   let index: Int
   let english: Bool
@@ -459,19 +491,23 @@ private struct PatchDial: View {
   @State private var start: Double?
   var body: some View {
     let x = pedal.values[index]
+    let dial =
+      skin == .classic
+      ? gradient([0x858588, 0x303035, 0x141415])
+      : LinearGradient(colors: [skin.selected, skin.base], startPoint: .top, endPoint: .bottom)
     return VStack(spacing: 3) {
       Text(pedal.kind.labels(english)[index]).font(.system(size: 11, weight: .medium))
       ZStack {
-        Circle().fill(.black)
-        Circle().trim(from: 0, to: 0.75 * x).stroke(gold, lineWidth: 2).rotationEffect(
+        Circle().fill(skin.isLight ? skin.outline : Color.black)
+        Circle().trim(from: 0, to: 0.75 * x).stroke(skin.accent, lineWidth: 2).rotationEffect(
           .degrees(135)
         ).padding(2)
-        Circle().fill(gradient([0x858588, 0x303035, 0x141415])).padding(5)
-        Capsule().fill(.white).frame(width: 2, height: 10).offset(y: -9).rotationEffect(
+        Circle().fill(dial).padding(5)
+        Capsule().fill(skin.text).frame(width: 2, height: 10).offset(y: -9).rotationEffect(
           .degrees(270 * x - 135))
       }.frame(width: 40, height: 40)
       Text(pedal.kind.display(index, x)).font(.system(size: 10, weight: .bold, design: .monospaced))
-        .foregroundStyle(gold)
+        .foregroundStyle(skin.accent)
     }.frame(width: 54).lineLimit(1).minimumScaleFactor(0.7).contentShape(Rectangle())
       .gesture(
         DragGesture(minimumDistance: 2, coordinateSpace: .global).onChanged { v in

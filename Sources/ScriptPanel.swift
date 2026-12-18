@@ -51,6 +51,7 @@ private final class ScoreDrafts: ObservableObject {
 }
 
 struct ScriptPanel: View {
+  @Environment(\.studioSkin) private var skin
   @ObservedObject var s: Studio
   @ObservedObject private var drafts = ScoreDrafts.shared
   @State private var message = ""
@@ -70,10 +71,12 @@ struct ScriptPanel: View {
   var body: some View {
     VStack(spacing: 10) {
       HStack(spacing: 8) {
-        Image(systemName: "chevron.left.forwardslash.chevron.right").foregroundStyle(gold)
+        Image(systemName: "chevron.left.forwardslash.chevron.right").foregroundStyle(skin.accent)
         Text(s.l("脚本编曲", "Score editor")).font(.headline)
         Spacer()
-        Text(s.song.title).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+        Text(tr(s.song.title)).font(.subheadline).foregroundStyle(
+          skin.isLight ? skin.muted : Color.secondary
+        ).lineLimit(1)
         pad("", "xmark", false, 30) { close() }.accessibilityLabel(s.l("关闭", "Close"))
       }
       Group {
@@ -95,17 +98,20 @@ struct ScriptPanel: View {
               "脚本会修改当前工程。示例会替换全部音符，每小节 16 格。",
               "Scripts edit this project. The example replaces all notes. Each bar has 16 steps.")
         )
-        .font(.callout).foregroundStyle(gold).frame(maxWidth: .infinity, alignment: .leading)
+        .font(.callout).foregroundStyle(skin.accent).frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
         CodeEditor(text: abc ? $drafts.notation : $drafts.javascript)
           .id(abc).padding(5).frame(maxWidth: .infinity, minHeight: 90, maxHeight: .infinity)
-          .background(rgb(0x121211), in: RoundedRectangle(cornerRadius: 7))
-          .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.white.opacity(0.14)))
+          .background(
+            skin == .classic ? rgb(0x121211) : skin.panel,
+            in: RoundedRectangle(cornerRadius: skin.radius)
+          )
+          .overlay(RoundedRectangle(cornerRadius: skin.radius).stroke(skin.outline.opacity(0.55)))
       }.disabled(busy)
       if !message.isEmpty {
         ScrollView {
-          Text(message).font(.system(.callout, design: .monospaced))
-            .foregroundStyle(rgb(0xff9e85)).textSelection(.enabled)
+          Text(tr(message)).font(.system(.callout, design: .monospaced))
+            .foregroundStyle(rgb(skin.isLight ? 0x9b3024 : 0xff9e85)).textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
         }.frame(height: 58)
       }
@@ -129,7 +135,8 @@ struct ScriptPanel: View {
     }.padding(15).frame(
       idealWidth: 690, maxWidth: 850, minHeight: 285, idealHeight: 570, maxHeight: 765
     )
-    .background(gradient([0x302c27, 0x1a1715])).preferredColorScheme(.dark)
+    .background { if skin == .classic { gradient([0x302c27, 0x1a1715]) } else { skin.base } }
+    .preferredColorScheme(skin.scheme)
     .onDisappear { cancel() }
     .onChange(of: abc) { _, _ in message = "" }
     .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { result in
@@ -268,7 +275,8 @@ struct ScriptPanel: View {
       editor.isContinuousSpellCheckingEnabled = false
       editor.textContainerInset = NSSize(width: 5, height: 8)
       editor.font = .monospacedSystemFont(ofSize: 14, weight: .regular)
-      editor.textColor = .white
+      editor.textColor = NSColor(context.environment.studioSkin.text)
+      editor.insertionPointColor = NSColor(context.environment.studioSkin.accent)
       editor.drawsBackground = false
       scroll.drawsBackground = false
       editor.string = text
@@ -299,7 +307,8 @@ struct ScriptPanel: View {
       editor.spellCheckingType = .no
       editor.keyboardDismissMode = .interactive
       editor.font = .monospacedSystemFont(ofSize: 14, weight: .regular)
-      editor.textColor = .white
+      editor.textColor = UIColor(context.environment.studioSkin.text)
+      editor.tintColor = UIColor(context.environment.studioSkin.accent)
       editor.backgroundColor = .clear
       editor.text = text
       editor.delegate = context.coordinator

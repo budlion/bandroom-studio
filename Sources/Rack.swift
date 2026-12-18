@@ -12,25 +12,290 @@ func trackColor(_ t: Int) -> Color {
 func gradient(_ x: [Int]) -> LinearGradient {
   LinearGradient(colors: x.map(rgb), startPoint: .top, endPoint: .bottom)
 }
+// Presentation only. Skin choice stays on this device and never changes a score.
+enum StudioSkin: String, CaseIterable {
+  case classic, celadon, candy, candyPink, candyBlue, candyGreen, rose, sky, mint
+  static let key = "bandroom.studio.skin"
+
+  func title(_ english: Bool) -> String {
+    switch self {
+    case .classic: return english ? "Classic" : "经典舞台"
+    case .celadon: return english ? "Moonlit Celadon" : "月下青瓷"
+    case .candy: return english ? "Candy Purple" : "糖果乐团 · 紫"
+    case .candyPink: return english ? "Candy Pink" : "糖果乐团 · 粉"
+    case .candyBlue: return english ? "Candy Blue" : "糖果乐团 · 蓝"
+    case .candyGreen: return english ? "Candy Green" : "糖果乐团 · 绿"
+    case .rose: return english ? "Pink & White" : "粉白"
+    case .sky: return english ? "Blue & White" : "蓝白"
+    case .mint: return english ? "Green & White" : "绿白"
+    }
+  }
+  var isCandy: Bool {
+    switch self {
+    case .candy, .candyPink, .candyBlue, .candyGreen: return true
+    default: return false
+    }
+  }
+  var ribbon: [Int] {
+    switch self {
+    case .candyPink: return [0xad4b7d, 0x81375f]
+    case .candyBlue: return [0x386faa, 0x265088]
+    case .candyGreen: return [0x298369, 0x1b604e]
+    default: return [0x615299, 0x443d7a]
+    }
+  }
+  var keycap: [Int] {
+    switch self {
+    case .candyPink: return [0xab507f, 0x873d65]
+    case .candyBlue: return [0x4378b1, 0x2c568f]
+    case .candyGreen: return [0x32816a, 0x226251]
+    default: return [0x675a9d, 0x504989]
+    }
+  }
+  var isLight: Bool { self == .rose || self == .sky || self == .mint }
+  var scheme: ColorScheme { isLight ? .light : .dark }
+  var text: Color { isLight ? rgb(0x202739) : .white }
+  var onAccent: Color { isLight ? .white : base }
+  var grid: Color { text }
+  private func tone(
+    _ original: Int, _ jade: Int, _ purple: Int, _ berry: Int, _ ocean: Int, _ meadow: Int,
+    _ pink: Int, _ blue: Int, _ green: Int
+  ) -> Color {
+    switch self {
+    case .classic: return rgb(original)
+    case .celadon: return rgb(jade)
+    case .candy: return rgb(purple)
+    case .candyPink: return rgb(berry)
+    case .candyBlue: return rgb(ocean)
+    case .candyGreen: return rgb(meadow)
+    case .rose: return rgb(pink)
+    case .sky: return rgb(blue)
+    case .mint: return rgb(green)
+    }
+  }
+  var accent: Color { tone(0xf4c376, 0x93eacf, 0xffdd80, 0xffe283, 0xffe28c, 0xffe480, 0xab2e64, 0x2062a2, 0x116c50) }
+  var surface: Color { tone(0x2c2925, 0x1e424c, 0x49437a, 0x823959, 0x2a5382, 0x205e4e, 0xffe7f1, 0xdfefff, 0xdcf8e9) }
+  var panel: Color { tone(0x201e1b, 0x142e39, 0x363361, 0x642d4e, 0x1e416a, 0x164939, 0xffffff, 0xffffff, 0xffffff) }
+  var selected: Color { tone(0x455244, 0x236058, 0x625292, 0xa24771, 0x336ca2, 0x2b795e, 0xffc6df, 0xb7dcff, 0xa6ebca) }
+  var base: Color { tone(0x110f0e, 0x0b202a, 0x232044, 0x431d36, 0x122a4c, 0x0d322d, 0xfff7fa, 0xf6faff, 0xf5fcf8) }
+  var muted: Color { tone(0xc7bfb2, 0xc2d9d9, 0xe2dfff, 0xffdfed, 0xdaedff, 0xd6ffed, 0x755064, 0x4c5c73, 0x476458) }
+  var outline: Color { tone(0xe0b878, 0x83bcb2, 0xb0a5f7, 0xffa4ca, 0x8ccfff, 0x7edbb4, 0xd686a7, 0x75a5cf, 0x6aaa91) }
+  var radius: CGFloat { self.isCandy ? 16 : isLight ? 12 : 7 }
+  var heading: Font.Design { self.isCandy || isLight ? .rounded : .serif }
+  func track(_ t: Int) -> Color {
+    switch self {
+    case .classic: return trackColor(t)
+    case .celadon:
+      return rgb([0xa2e7cc, 0xffc7a7, 0xe6daab, 0x9cd8ea, 0xcebbe7][t % 5])
+    case .candy, .candyPink, .candyBlue, .candyGreen:
+      return rgb([0xffd779, 0xffa6c6, 0x8af1d5, 0x9cdaff, 0xd9b7ff, 0xffb798][t % 6])
+    case .rose, .sky, .mint:
+      let hues = [0xab2e64, 0x275fa0, 0x116c50, 0x8052a6, 0xa04a21, 0x196a79]
+      let offset = self == .rose ? 0 : self == .sky ? 1 : 2
+      return rgb(hues[(t + offset) % hues.count])
+    }
+  }
+}
+
+private struct StudioSkinKey: EnvironmentKey {
+  static let defaultValue = StudioSkin.classic
+}
+extension EnvironmentValues {
+  var studioSkin: StudioSkin {
+    get { self[StudioSkinKey.self] }
+    set { self[StudioSkinKey.self] = newValue }
+  }
+}
+
+// Add a single observer per desk. Shared controls read its palette from the environment.
+struct SkinChooser: View {
+  @Binding var skin: StudioSkin
+  var english = false
+  var compact = false
+  @State private var showing = false
+  private var label: String { english ? "Themes" : "皮肤" }
+  var body: some View {
+    Button {
+      showing = true
+    } label: {
+      face(compact ? "" : label, "paintpalette.fill", false, 33)
+        #if os(iOS)
+          .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        #endif
+    }
+    .buttonStyle(.plain).fixedSize().help(label).accessibilityLabel(label)
+    .accessibilityValue(skin.title(english))
+    .popover(isPresented: $showing) {
+      VStack(alignment: .leading, spacing: 9) {
+        HStack {
+          Text(label).font(.headline)
+          Spacer()
+          Button {
+            showing = false
+          } label: {
+            Image(systemName: "xmark.circle.fill").font(.title3)
+          }.accessibilityLabel(english ? "Close" : "关闭")
+        }
+        ScrollViewReader { proxy in
+          ScrollView {
+            VStack(spacing: 7) {
+              ForEach(StudioSkin.allCases, id: \.self) { option in
+                Button {
+                  skin = option
+                  showing = false
+                } label: {
+                  HStack(spacing: 12) {
+                    ThemeMark(skin: option).frame(width: 46, height: 46)
+                    VStack(alignment: .leading, spacing: 6) {
+                      Text(option.title(english)).font(
+                        .system(size: 15, weight: .bold, design: option.heading))
+                      HStack(spacing: 4) {
+                        ForEach(0..<5) { i in
+                          Capsule().fill(option.track(i)).frame(width: 15, height: 6)
+                        }
+                      }
+                    }
+                    Spacer()
+                    Image(systemName: skin == option ? "checkmark.circle.fill" : "circle")
+                      .font(.title3).foregroundStyle(option.accent)
+                  }
+                  .padding(.horizontal, 12).frame(height: 66)
+                  .background(option.panel, in: RoundedRectangle(cornerRadius: 13))
+                  .overlay(
+                    RoundedRectangle(cornerRadius: 13).strokeBorder(
+                      option.outline.opacity(skin == option ? 1 : 0.35),
+                      lineWidth: skin == option ? 2 : 1
+                    ))
+                }
+                .foregroundStyle(option.text)
+                .id(option)
+                .accessibilityLabel(option.title(english))
+                .accessibilityAddTraits(skin == option ? .isSelected : [])
+              }
+            }
+          }.frame(idealHeight: 431, maxHeight: 431)
+            .onAppear { proxy.scrollTo(skin, anchor: .center) }
+        }
+      }.buttonStyle(.plain).foregroundStyle(skin.text)
+        .padding(14).frame(width: 276).background(skin.base)
+        .presentationCompactAdaptation(horizontal: .popover, vertical: .sheet)
+    }
+  }
+}
+
+struct ThemeMark: View {
+  let skin: StudioSkin
+  var body: some View {
+    Group {
+      switch skin {
+      case .classic: artwork("Badge").resizable()
+      case .candy, .candyPink, .candyBlue, .candyGreen: CandyBuddy(kind: 0)
+      case .rose, .sky, .mint:
+        ZStack {
+          Circle().fill(skin.panel)
+            .overlay(Circle().strokeBorder(skin.outline.opacity(0.65)))
+          if skin == .rose {
+            ForEach(0..<5) { n in
+              Capsule().fill(gradient([0xff97ba, 0xd84880])).frame(width: 12, height: 17)
+                .offset(y: -8).rotationEffect(.degrees(Double(n * 72)))
+            }
+            Circle().fill(rgb(0xffdf82)).frame(width: 9, height: 9).overlay(Circle().stroke(.white))
+          } else {
+            Image(systemName: skin == .sky ? "cloud.sun.fill" : "leaf.fill")
+              .font(.system(size: 21, weight: .semibold)).symbolRenderingMode(.palette)
+              .foregroundStyle(skin == .sky ? rgb(0x63a6dc) : rgb(0x32a47a), rgb(0xffc557))
+          }
+        }.rotationEffect(.degrees(-8))
+          .shadow(color: skin.accent.opacity(0.15), radius: 1, y: 2)
+      case .celadon:
+        ZStack {
+          Circle().fill(gradient([0x99deca, 0x3e928f]))
+          Circle().strokeBorder(rgb(0xe1eee7), lineWidth: 1.5).padding(3)
+          Image(systemName: "moon.stars.fill").font(.system(size: 19)).foregroundStyle(skin.base)
+        }
+      }
+    }.accessibilityHidden(true)
+  }
+}
+
+struct CandyWordmark: View {
+  @Environment(\.studioSkin) private var skin
+  var body: some View {
+    HStack(spacing: 0) {
+      ForEach(Array("BANDROOM".enumerated()), id: \.offset) { i, letter in
+        Text(String(letter)).foregroundStyle(skin.track(i))
+      }
+    }.font(.system(size: 18, weight: .black, design: .rounded))
+      .shadow(color: skin.base, radius: 0, y: 2)
+      .fixedSize().accessibilityElement(children: .ignore).accessibilityLabel("Bandroom")
+  }
+}
+
 func face(_ text: String = "", _ icon: String = "", _ on: Bool = false, _ h: CGFloat = 32)
   -> some View
 {
-  HStack(spacing: 5) {
-    if !icon.isEmpty { Image(systemName: icon) }
-    if !text.isEmpty { Text(text) }
-  }
-  .font(.system(size: 13, weight: .semibold)).lineLimit(1).fixedSize().padding(.horizontal, 10)
-  .frame(minWidth: h, minHeight: h)
-  .foregroundStyle(on ? rgb(0x301909) : rgb(0xffeed2)).background(
-    on ? gradient([0xffedba, 0xe9b767, 0xb47c37]) : gradient([0x544e49, 0x36302d, 0x231e1c]),
-    in: RoundedRectangle(cornerRadius: 5)
-  )
-  .overlay(
-    RoundedRectangle(cornerRadius: 5).strokeBorder(
-      gradient([0xffedbd, 0x342b20]).opacity(on ? 0.55 : 0.27))
-  ).overlay(RoundedRectangle(cornerRadius: 5).stroke(.black.opacity(0.95), lineWidth: 1)).shadow(
-    color: .black, radius: 1, y: 1)
+  PanelButtonFace(text: text, icon: icon, on: on, h: h)
 }
+
+private struct PanelButtonFace: View {
+  @Environment(\.studioSkin) var skin
+  let text, icon: String
+  let on: Bool
+  let h: CGFloat
+
+  private var surface: LinearGradient {
+    if skin == .celadon {
+      return gradient(on ? [0xc4f6e3, 0x81d7c3] : [0x355c65, 0x24434d])
+    }
+    if !on { return gradient(skin.keycap) }
+    if icon == "play.fill" { return gradient([0xacffe3, 0x74dcbc]) }
+    if icon == "plus" || icon == "plus.circle.fill" { return gradient([0xffc7dc, 0xff9fbb]) }
+    return gradient([0xffe696, 0xffc664])
+  }
+
+  var body: some View {
+    if skin == .classic {
+      HStack(spacing: 5) {
+        if !icon.isEmpty { Image(systemName: icon) }
+        if !text.isEmpty { Text(text) }
+      }
+      .font(.system(size: 13, weight: .semibold)).lineLimit(1).fixedSize().padding(.horizontal, 10)
+      .frame(minWidth: h, minHeight: h)
+      .foregroundStyle(on ? rgb(0x301909) : rgb(0xffeed2)).background(
+        on ? gradient([0xffedba, 0xe9b767, 0xb47c37]) : gradient([0x544e49, 0x36302d, 0x231e1c]),
+        in: RoundedRectangle(cornerRadius: 5)
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: 5).strokeBorder(
+          gradient([0xffedbd, 0x342b20]).opacity(on ? 0.55 : 0.27))
+      ).overlay(RoundedRectangle(cornerRadius: 5).stroke(.black.opacity(0.95), lineWidth: 1))
+      .shadow(
+        color: .black, radius: 1, y: 1)
+    } else {
+      let isCandy = skin.isCandy
+      let shape = RoundedRectangle(cornerRadius: isCandy ? h / 2 : 7, style: .continuous)
+      HStack(spacing: 5) {
+        if !icon.isEmpty { Image(systemName: icon) }
+        if !text.isEmpty { Text(text) }
+      }
+      .font(.system(size: 13, weight: .bold, design: isCandy ? .rounded : .default))
+      .lineLimit(1).fixedSize().padding(.horizontal, 10)
+      .frame(minWidth: h, minHeight: h)
+      .foregroundStyle(on ? skin.onAccent : skin.text)
+      .background {
+        if skin.isLight { shape.fill(on ? skin.accent : skin.panel) } else { shape.fill(surface) }
+      }
+      .overlay(
+        shape.strokeBorder(
+          (on ? Color.white : skin.outline).opacity(isCandy ? 0.7 : 0.42), lineWidth: 1.1)
+      )
+      .shadow(
+        color: skin.isLight ? skin.outline.opacity(0.26) : skin.base.opacity(0.65), radius: 0,
+        y: isCandy ? 2 : 1)
+    }
+  }
+}
+
 func pad(
   _ text: String = "", _ icon: String = "", _ on: Bool = false, _ h: CGFloat = 32,
   _ action: @escaping () -> Void
@@ -89,26 +354,112 @@ private struct Cabinet: View, Equatable {
       .shadow(color: .black.opacity(0.8), radius: 2, y: 2).allowsHitTesting(false)
   }
 }
+private struct SkinCabinet: View {
+  @Environment(\.studioSkin) var skin
+  let classical, band: Bool
+  var body: some View {
+    if skin == .classic {
+      Cabinet(classical: classical, band: band).equatable()
+    } else {
+      let candy = skin.isCandy
+      let shape = RoundedRectangle(cornerRadius: skin.radius)
+      let colors = candy ? skin.ribbon : [0x2f625e, 0x184044]
+      let lightBand = LinearGradient(colors: [skin.selected, skin.surface],
+        startPoint: .topLeading, endPoint: .bottomTrailing)
+      let fill =
+        band
+        ? (skin.isLight ? lightBand : gradient(colors))
+        : LinearGradient(
+          colors: [skin.surface, skin.panel], startPoint: .top, endPoint: .bottom)
+      shape.fill(fill)
+        .overlay {
+          if band {
+            Canvas { context, size in
+              if skin.isLight {
+                var dots = Path()
+                for x in stride(from: 6.0, through: size.width, by: 13) {
+                  for y in stride(from: 5.0, through: size.height, by: 13) {
+                    dots.addEllipse(in: CGRect(x: x, y: y, width: 1.5, height: 1.5))
+                  }
+                }
+                context.fill(dots, with: .color(skin.outline.opacity(0.35)))
+              } else if candy {
+                for i in 0...Int(size.width / 36) {
+                  let x = CGFloat(i * 36 + 12)
+                  let y = size.height * CGFloat(13 + i * 31 % 73) / 100
+                  let r = CGFloat(i % 4 + 3)
+                  var star = Path()
+                  for j in 0..<8 {
+                    let a = Double(j) * .pi / 4
+                    let length = j.isMultiple(of: 2) ? r : r / 2.4
+                    let pt = CGPoint(x: x + cos(a) * length, y: y + sin(a) * length)
+                    if j == 0 { star.move(to: pt) } else { star.addLine(to: pt) }
+                  }
+                  context.fill(star, with: .color(skin.track(i).opacity(0.34)))
+                }
+              } else {
+                var waves = Path()
+                for row in 0...Int(size.height / 12) + 1 {
+                  for i in 0...Int(size.width / 48) + 1 {
+                    let x = CGFloat(i * 48 - row % 2 * 24)
+                    let y = CGFloat(row * 12)
+                    waves.move(to: CGPoint(x: x - 24, y: y))
+                    waves.addQuadCurve(
+                      to: CGPoint(x: x + 24, y: y),
+                      control: CGPoint(x: x, y: y - 22))
+                  }
+                }
+                context.stroke(waves, with: .color(skin.outline.opacity(0.18)), lineWidth: 1)
+              }
+            }.clipShape(shape)
+          }
+        }
+        .overlay(
+          shape.strokeBorder(skin.outline.opacity(band ? 0.8 : 0.42), lineWidth: candy ? 1.5 : 1)
+        )
+        .shadow(color: skin.isLight ? skin.outline.opacity(0.18) : skin.base, radius: 1, y: 2)
+        .allowsHitTesting(false)
+    }
+  }
+}
+
+private struct Readout: ViewModifier {
+  @Environment(\.studioSkin) var skin
+  let size: CGFloat
+  func body(content: Content) -> some View {
+    if skin == .classic {
+      content.font(.system(size: size, weight: .bold, design: .serif)).monospacedDigit()
+        .foregroundStyle(rgb(0x342112)).padding(.horizontal, 10).frame(height: 33)
+        .background(
+          gradient([0xb99661, 0xf2d6a3, 0xe5c184, 0xbf9258]), in: RoundedRectangle(cornerRadius: 5)
+        )
+        .overlay(
+          RoundedRectangle(cornerRadius: 4).inset(by: 2).stroke(
+            rgb(0x6a461d).opacity(0.7), lineWidth: 0.8)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 5).stroke(.black, lineWidth: 1.4))
+    } else {
+      let shape = RoundedRectangle(cornerRadius: skin.isCandy ? 13 : 7)
+      content.font(.system(size: size, weight: .bold, design: skin.heading)).monospacedDigit()
+        .padding(.horizontal, 10).frame(height: 33)
+        .foregroundStyle(skin.accent).background(skin.base, in: shape)
+        .overlay(shape.strokeBorder(skin.outline.opacity(0.65)))
+    }
+  }
+}
+
 extension View {
   func rack(_ classical: Bool, band: Bool = false) -> some View {
     padding(.horizontal, 11).padding(.vertical, 9)
-      .background(Cabinet(classical: classical, band: band).equatable())
+      .background(SkinCabinet(classical: classical, band: band))
   }
   func lcd(_ size: CGFloat = 14) -> some View {
-    font(.system(size: size, weight: .bold, design: .serif)).monospacedDigit()
-      .foregroundStyle(rgb(0x342112)).padding(.horizontal, 10).frame(height: 33)
-      .background(
-        gradient([0xb99661, 0xf2d6a3, 0xe5c184, 0xbf9258]), in: RoundedRectangle(cornerRadius: 5)
-      )
-      .overlay(
-        RoundedRectangle(cornerRadius: 4).inset(by: 2).stroke(
-          rgb(0x6a461d).opacity(0.7), lineWidth: 0.8)
-      )
-      .overlay(RoundedRectangle(cornerRadius: 5).stroke(.black, lineWidth: 1.4))
+    modifier(Readout(size: size))
   }
   func strip() -> some View { ScrollView(.horizontal, showsIndicators: false) { self.padding(2) } }
 }
 struct Fader: View {
+  @Environment(\.studioSkin) var skin
   @Binding var value: Double
   var body: some View {
     GeometryReader { g in
@@ -120,10 +471,17 @@ struct Fader: View {
             if i < 8 { Spacer() }
           }
         }.padding(.horizontal, 8).offset(y: -9)
-        Capsule().fill(.black).frame(height: 6)
-        RoundedRectangle(cornerRadius: 3).fill(
-          gradient([0x402c15, 0xd0b183, 0x473825, 0x100d08, 0x83643b])
-        ).frame(width: 16, height: 23).overlay(Rectangle().fill(gold).frame(height: 1)).shadow(
+        Capsule().fill(skin.isLight ? skin.selected : .black).frame(height: 6)
+        RoundedRectangle(cornerRadius: skin.isCandy ? 8 : 3).fill(
+          skin.isLight
+            ? LinearGradient(
+              colors: [skin.accent, skin.muted], startPoint: .top, endPoint: .bottom)
+            : skin == .classic
+              ? gradient([0x402c15, 0xd0b183, 0x473825, 0x100d08, 0x83643b])
+              : gradient(skin.isCandy ? [0xffc2d7, 0xff8fb9] : [0xb2e7cf, 0x68b4a7])
+        ).frame(width: 16, height: 23).overlay(
+          Rectangle().fill(skin == .classic ? gold : skin.base).frame(height: 1)
+        ).shadow(
           color: .black, radius: 2
         ).offset(x: w * value)
       }.frame(height: 28).contentShape(Rectangle()).gesture(
@@ -162,6 +520,7 @@ struct PerformanceKeys {
   }
 }
 struct Rack: View {
+  @AppStorage(StudioSkin.key) private var skin: StudioSkin = .classic
   @ObservedObject var s: Studio
   @Environment(\.scenePhase) var phase
   @FocusState var focused: Bool
@@ -215,7 +574,7 @@ struct Rack: View {
   }
   private var classical: Bool { s.song.genre == .classical }
   private var board: Bool { s.mode == 0 && s.track == 1 && s.showBoard }
-  private var heading: Font.Design { classical ? .serif : .default }
+  private var heading: Font.Design { skin == .classic && !classical ? .default : skin.heading }
 
   @ViewBuilder private var audioStatus: some View {
     if s.silent {
@@ -226,7 +585,7 @@ struct Rack: View {
         Label(
           s.l("音频设备未就绪 · 当前静音，点击重连", "No audio output · Tap to reconnect"),
           systemImage: "speaker.slash.fill"
-        ).foregroundStyle(gold)
+        ).foregroundStyle(skin.accent)
       }
     }
   }
@@ -238,7 +597,7 @@ struct Rack: View {
         HStack(spacing: 10) {
           title
           picker
-          if w > (s.enMode ? 1130 : 1030) { canon }
+          if w > (s.enMode ? 1230 : 1130) { canon }
           files
         }.rack(classical, band: true)
       } else {
@@ -292,6 +651,10 @@ struct Rack: View {
       if !compact { Text("\(s.bar+1)").foregroundStyle(.secondary) }
       Spacer()
       if s.full {
+        if !compact {
+          language
+          SkinChooser(skin: $skin, english: s.enMode, compact: true)
+        }
         picker
         if !compact { transport.strip() }
       } else {
@@ -310,7 +673,13 @@ struct Rack: View {
   private func stage(_ rows: Int, _ available: CGFloat, _ compact: Bool) -> some View {
     VStack(spacing: 7) {
       stageControls(rows, compact)
-      if s.full && compact { transport.strip() }
+      if s.full && compact {
+        HStack {
+          transport.strip()
+          language
+          SkinChooser(skin: $skin, english: s.enMode, compact: true)
+        }
+      }
       if board {
         Pedalboard(s: s).frame(height: 182)
       }
@@ -332,7 +701,7 @@ struct Rack: View {
       let narrow = w < 700
       let rows = min(s.song.tracks.count, narrow || board ? 5 : 7)
       let short = w < 780 || g.size.height < (board ? 860 : 680)
-      let twoLines = w < (s.enMode ? 1030 : 940)
+      let twoLines = w < (s.enMode ? 1110 : 1020)
       let smallHeight = narrow ? 39.0 : board ? 34.0 : 41.0
       let timeHeight = s.fold ? 0 : Double(rows) * smallHeight + (narrow ? 163 : 129)
       let chrome = (twoLines ? 111.0 : 64.0) + (w > 810 ? 68.0 : 108.0) + (short ? 41.0 : 0)
@@ -353,15 +722,19 @@ struct Rack: View {
   }
   var body: some View {
     workspace.background(
-      ink.overlay {
-        HStack {
-          wood
-          Spacer()
-          wood
+      skin.base.overlay {
+        if skin == .classic {
+          HStack {
+            wood
+            Spacer()
+            wood
+          }
         }
       }
-    ).preferredColorScheme(.dark)
-      .font(.system(size: 13, weight: .medium, design: heading)).foregroundStyle(rgb(0xffefd5))
+    ).preferredColorScheme(skin.scheme)
+      .font(.system(size: 13, weight: .medium, design: heading)).foregroundStyle(
+        skin == .classic ? rgb(0xffefd5) : skin.text
+      )
       .buttonStyle(.plain).menuStyle(.borderlessButton)
       .focusable().focusEffectDisabled().focused($focused)
       .onKeyPress(phases: [.down, .up], action: handleKey)
@@ -374,9 +747,11 @@ struct Rack: View {
         if p == .background { s.stop() }
       }
       .sheet(isPresented: Binding(get: { !s.sheet.isEmpty }, set: { if !$0 { s.sheet = "" } })) {
-        Panel(s: s).preferredColorScheme(.dark)
+        Panel(s: s).preferredColorScheme(skin.scheme)
       }
-      .alert(s.alert, isPresented: Binding(get: { !s.alert.isEmpty }, set: { _ in s.alert = "" })) {
+      .alert(
+        tr(s.alert), isPresented: Binding(get: { !s.alert.isEmpty }, set: { _ in s.alert = "" })
+      ) {
         Button("OK") { s.alert = "" }
       }
       .fileImporter(
@@ -408,6 +783,9 @@ struct Rack: View {
         }
       }
       .disabled(s.busy)
+      .tint(skin == .classic ? nil : skin.accent)
+      .environment(\.studioSkin, skin)
+      .environment(\.colorScheme, skin.scheme)
   }
   func trackMenu(_ rows: Int) -> some View {
     Menu {
@@ -419,7 +797,7 @@ struct Rack: View {
         }
       }
     } label: {
-      Text(s.name(s.track) + " ﹀").bold().foregroundStyle(trackColor(s.track)).lineLimit(1)
+      Text(s.name(s.track) + " ﹀").bold().foregroundStyle(skin.track(s.track)).lineLimit(1)
         .minimumScaleFactor(0.75)
     }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: 125, alignment: .leading)
   }
@@ -432,18 +810,24 @@ struct Rack: View {
         endPoint: .trailing)
     ).frame(width: 7)
   }
-  var canon: some View {
-    Button {
-      s.sheet = classical ? "jade" : "canon"
-    } label: {
-      HStack(spacing: 5) {
-        Image(systemName: "music.note.list")
-        Text(classical ? s.l("国风卡农", "Jade Steps") : s.l("摇滚卡农", "Canon in D"))
-      }.font(.system(size: 13, weight: .bold, design: .serif)).lineLimit(1)
-        .padding(.horizontal, 10).frame(height: 34).fixedSize()
-        .foregroundStyle(rgb(0xffedc9))
-        .background(gradient([0x994528, 0x661f17]), in: RoundedRectangle(cornerRadius: 5))
-        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(rgb(0xe0be76)))
+  @ViewBuilder var canon: some View {
+    if skin != .classic {
+      pad(classical ? s.l("国风卡农", "Jade Steps") : s.l("摇滚卡农", "Canon in D"), "music.note.list") {
+        s.sheet = classical ? "jade" : "canon"
+      }
+    } else {
+      Button {
+        s.sheet = classical ? "jade" : "canon"
+      } label: {
+        HStack(spacing: 5) {
+          Image(systemName: "music.note.list")
+          Text(classical ? s.l("国风卡农", "Jade Steps") : s.l("摇滚卡农", "Canon in D"))
+        }.font(.system(size: 13, weight: .bold, design: .serif)).lineLimit(1)
+          .padding(.horizontal, 10).frame(height: 34).fixedSize()
+          .foregroundStyle(rgb(0xffedc9))
+          .background(gradient([0x994528, 0x661f17]), in: RoundedRectangle(cornerRadius: 5))
+          .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(rgb(0xe0be76)))
+      }
     }
   }
   var picker: some View {
@@ -451,8 +835,11 @@ struct Rack: View {
       genreButton(rock: true)
       genreButton(rock: false)
     }
-    .padding(3).background(.black.opacity(0.64), in: RoundedRectangle(cornerRadius: 6))
-    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(rgb(0xc7a064).opacity(0.7)))
+    .padding(3).background(
+      skin == .classic ? .black.opacity(0.64) : skin.base,
+      in: RoundedRectangle(cornerRadius: skin.radius)
+    )
+    .overlay(RoundedRectangle(cornerRadius: skin.radius).strokeBorder(skin.outline.opacity(0.7)))
     .fixedSize()
   }
   func genreButton(rock: Bool) -> some View {
@@ -463,46 +850,70 @@ struct Rack: View {
       HStack(spacing: 5) {
         Image(systemName: rock ? "guitars" : "music.note")
         Text(rock ? s.l("摇滚", "Rock") : s.l("古典", "Classical"))
-      }.font(.system(size: 13, weight: .bold, design: rock ? .default : .serif))
-        .padding(.horizontal, 9).frame(height: 29)
-        .foregroundStyle(on ? rgb(0x24170d) : rgb(0xedd6b9))
-        .background {
-          if on { RoundedRectangle(cornerRadius: 4).fill(gradient([0xffefc6, 0xd8af6b])) }
-        }.contentShape(Rectangle())
+      }.font(
+        .system(size: 13, weight: .bold, design: skin == .classic && rock ? .default : skin.heading)
+      )
+      .padding(.horizontal, 9).frame(height: 29)
+      .foregroundStyle(on ? skin.onAccent : skin.muted)
+      .background {
+        if on {
+          if skin == .classic {
+            RoundedRectangle(cornerRadius: 4).fill(gradient([0xffefc6, 0xd8af6b]))
+          } else {
+            RoundedRectangle(cornerRadius: skin.radius).fill(skin.track(rock ? 1 : 0))
+          }
+        }
+      }.contentShape(Rectangle())
     }.accessibilityAddTraits(on ? .isSelected : [])
   }
   var title: some View {
-    HStack(spacing: 8) {
-      artwork("Badge").resizable().frame(width: 36, height: 36).shadow(
-        color: .black, radius: 2, y: 1)
-      Text("BANDROOM")
-        .font(
-          .system(size: classical ? 18 : 20, weight: classical ? .bold : .black, design: heading)
-        )
-        .italic(!classical).tracking(classical ? 1.8 : -0.35)
-        .foregroundStyle(gradient([0xfff5dc, 0xffebb9, 0xd6ab77]))
-        .shadow(color: .black.opacity(0.9), radius: 1, y: 2).fixedSize()
+    HStack(spacing: 6) {
+      ThemeMark(skin: skin).frame(width: skin.isCandy ? 46 : 36, height: skin.isCandy ? 46 : 36)
+      if skin.isCandy {
+        CandyWordmark()
+      } else if skin == .celadon || skin.isLight {
+        Text("BANDROOM").font(.system(size: 17, weight: .bold, design: heading))
+          .tracking(1.6).foregroundStyle(skin.accent).fixedSize()
+      } else {
+        Text("BANDROOM")
+          .font(
+            .system(size: classical ? 18 : 20, weight: classical ? .bold : .black, design: heading)
+          )
+          .italic(!classical).tracking(classical ? 1.8 : -0.35)
+          .foregroundStyle(gradient([0xfff5dc, 0xffebb9, 0xd6ab77]))
+          .shadow(color: .black.opacity(0.9), radius: 1, y: 2).fixedSize()
+      }
       Spacer(minLength: 0)
       Button {
         s.draft = s.song.title
         s.sheet = "title"
       } label: {
-        Text((s.dirty ? "●  " : "") + s.song.title).lineLimit(1).minimumScaleFactor(0.7)
-          .font(.system(size: 16, weight: .semibold, design: .serif))
-          .foregroundStyle(rgb(0xffe4ac)).padding(.horizontal, 8).frame(
+        Text((s.dirty ? "●  " : "") + tr(s.song.title)).lineLimit(1).minimumScaleFactor(0.7)
+          .font(.system(size: 16, weight: .semibold, design: skin.heading))
+          .foregroundStyle(skin == .classic ? rgb(0xffe4ac) : skin.text).padding(.horizontal, 8)
+          .frame(
             maxWidth: 290, minHeight: 34
           )
-          .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 5))
-          .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(rgb(0xdcaf77).opacity(0.38)))
+          .background(
+            skin == .classic ? .black.opacity(0.5) : skin.base,
+            in: RoundedRectangle(cornerRadius: skin.radius)
+          )
+          .overlay(
+            RoundedRectangle(cornerRadius: skin.radius).strokeBorder(skin.outline.opacity(0.38)))
       }
+      language
+      SkinChooser(skin: $skin, english: s.enMode, compact: true)
     }
+  }
+  var language: some View {
+    pad(s.l("EN", "ZH"), "", false, 33) { s.enMode.toggle() }
+      .accessibilityLabel(s.l("切换到英文", "Switch to Chinese"))
   }
   var files: some View {
     HStack(spacing: 5) {
       pad(s.l("乐器库", "Library"), "plus.circle.fill", true, 35) { s.sheet = "library" }
-      pad(s.l("EN", "中文"), "", false, 35) { s.enMode.toggle() }
       Menu {
-        Button(s.l("返回制作台 3.0", "Production desk")){s.producing=true}
+        Button(s.l("返回制作台 3.0", "Production desk")) { s.producing = true }
         Button(s.l("脚本编曲 · ABC / JS", "Score editor · ABC / JS")) {
           s.stop()
           s.sheet = "script"
@@ -552,7 +963,7 @@ struct Rack: View {
       } label: {
         face(s.l("工程", "Project"), s.agentEnabled ? "terminal" : "folder", s.agentEnabled, 35)
       }.fixedSize()
-      pad(s.notice.isEmpty ? s.l("保存", "Save") : s.notice, "square.and.arrow.down", false, 35) {
+      pad(s.notice.isEmpty ? s.l("保存", "Save") : tr(s.notice), "square.and.arrow.down", false, 35) {
         s.save()
       }
       Menu {
@@ -652,6 +1063,7 @@ private let artBank: [String: Image] = {
 func artwork(_ name: String) -> Image { artBank[name] ?? Image(systemName: "music.note") }
 
 private struct VintageMeter: View {
+  @Environment(\.studioSkin) var skin
   let level: Double
   var body: some View {
     Canvas { c, box in
@@ -689,19 +1101,29 @@ private struct VintageMeter: View {
       c.draw(
         Text("VU").font(.system(size: 13, weight: .heavy, design: .serif)).foregroundColor(ink),
         at: CGPoint(x: ox, y: 26))
-    }.background(gradient([0xa17d4b, 0xfde2a9, 0xffebbf, 0xdeb977]))
-      .overlay(alignment: .top) {
-        GeometryReader { g in
-          let oy = g.size.height + max(14, g.size.width * 0.29)
-          let span = atan2(g.size.width * 0.45, oy - 21)
-          Capsule().fill(rgb(0x7b150a)).frame(width: 1.7, height: oy - 4)
-            .shadow(color: .black.opacity(0.4), radius: 0.75, x: 1.5, y: 1.5)
-            .rotationEffect(.radians((level * 2 - 1) * span), anchor: .bottom)
-            .position(x: g.size.width / 2, y: (oy + 4) / 2)
-            .animation(.easeOut(duration: 0.12), value: level)
-        }
-      }.clipShape(RoundedRectangle(cornerRadius: 5))
-      .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.black.opacity(0.85), lineWidth: 2.5))
-      .overlay(RoundedRectangle(cornerRadius: 5).stroke(rgb(0xa88454).opacity(0.75), lineWidth: 1))
+    }.background(
+      gradient(
+        skin.isLight
+          ? [0xffffff, 0xf6f7f8]
+          : skin == .classic
+            ? [0xa17d4b, 0xfde2a9, 0xffebbf, 0xdeb977]
+            : (skin.isCandy ? [0xffefd2, 0xffc9de] : [0xe0f5f1, 0x93d1c7]))
+    )
+    .overlay(alignment: .top) {
+      GeometryReader { g in
+        let oy = g.size.height + max(14, g.size.width * 0.29)
+        let span = atan2(g.size.width * 0.45, oy - 21)
+        Capsule().fill(rgb(0x7b150a)).frame(width: 1.7, height: oy - 4)
+          .shadow(color: .black.opacity(0.4), radius: 0.75, x: 1.5, y: 1.5)
+          .rotationEffect(.radians((level * 2 - 1) * span), anchor: .bottom)
+          .position(x: g.size.width / 2, y: (oy + 4) / 2)
+          .animation(.easeOut(duration: 0.12), value: level)
+      }
+    }.clipShape(RoundedRectangle(cornerRadius: skin.radius))
+    .overlay(
+      RoundedRectangle(cornerRadius: skin.radius).strokeBorder(.black.opacity(0.85), lineWidth: 2.5)
+    )
+    .overlay(
+      RoundedRectangle(cornerRadius: skin.radius).stroke(skin.outline.opacity(0.75), lineWidth: 1))
   }
 }

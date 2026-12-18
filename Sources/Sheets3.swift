@@ -22,9 +22,10 @@ struct RigSheet3: View {
 }
 struct Script3: View {
   @ObservedObject var d: Desk3
+  @Environment(\.studioSkin) private var skin
   @Environment(\.dismiss) var dismiss
   @State private var code = """
-    // 第 1 轨，8 拍渐强
+    // \(tr("第 1 轨，8 拍渐强", "Track 1, crescendo over 8 beats"))
     const p = studio.part(0)
     const end = studio.at(score.bars.length)
     studio.curve(0, "expression",
@@ -32,39 +33,44 @@ struct Script3: View {
     """
   @State private var proposal: Opus?
   @State private var from: UUID?
-  @State private var message = "先预览修改，再作为一次编辑应用。只运行自己审阅过的脚本。"
+  @State private var message = tr(
+    "先预览修改，再作为一次编辑应用。只运行自己审阅过的脚本。",
+    "Preview changes and apply them as a single edit. Only run scripts you have reviewed.")
   @State private var busy = false
   var body: some View {
     VStack(alignment: .leading, spacing: 13) {
       HStack {
-        Text("制作脚本  /  JavaScript").font(.title3.bold()).foregroundStyle(gold)
+        Text(tr("制作脚本  /  JavaScript", "Score script  /  JavaScript")).font(.title3.bold())
+          .foregroundStyle(skin.accent)
         Spacer()
-        Button("关闭") { dismiss() }
+        Button(tr("关闭", "Close")) { dismiss() }
       }
-      Text("音轨与小节从 0 开始，时间以四分拍计。").font(.caption).foregroundStyle(.secondary)
+      Text(tr("音轨与小节从 0 开始，时间以四分拍计。", "Tracks and bars start at 0. One beat is a quarter note."))
+        .font(.caption).foregroundStyle(.secondary)
       TextEditor(text: $code).font(.system(size: 14, design: .monospaced)).autocorrectionDisabled()
         .scrollContentBackground(.hidden)
-        .padding(8).background(ink, in: RoundedRectangle(cornerRadius: 6)).disabled(busy)
+        .padding(8).background(skin.base, in: RoundedRectangle(cornerRadius: 6)).disabled(busy)
         .onChange(of: code) { _, _ in
           proposal = nil
-          message = "脚本已修改，请重新预览"
+          message = tr("脚本已修改，请重新预览", "Script changed. Preview again.")
         }
       ScrollView {
         Text(message).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
       }.frame(height: 104)
       HStack {
-        pad("预览变更", "eye") { preview() }.disabled(busy)
+        pad(tr("预览变更", "Preview changes"), "eye") { preview() }.disabled(busy)
         Spacer()
-        pad("应用", "checkmark", true) {
+        pad(tr("应用", "Apply"), "checkmark", true) {
           guard let proposal, d.revision == from else {
-            message = "版本冲突，请重新预览"
+            message = tr("版本冲突，请重新预览", "The project changed. Preview again.")
             return
           }
           d.install(proposal)
           dismiss()
         }.disabled(proposal == nil || busy)
       }
-    }.padding(20).frame(idealWidth: 750, idealHeight: 570).background(rgb(0x1d2521))
+    }.padding(20).frame(idealWidth: 750, idealHeight: 570).background(
+      skin == .classic ? rgb(0x1d2521) : skin.panel)
   }
   func preview() {
     busy = true
@@ -78,11 +84,11 @@ struct Script3: View {
         switch result {
         case .success(let next):
           proposal = next
-          let diff = next.differences(saved)
-          message = diff.isEmpty ? "无变化" : diff.joined(separator: "\n")
+          let diff = next.differences(saved, english: StudioLanguage.shared.english)
+          message = diff.isEmpty ? tr("无变化", "No changes") : diff.joined(separator: "\n")
         case .failure(let e):
           proposal = nil
-          message = e.localizedDescription
+          message = tr(e.localizedDescription)
         }
       }
     }
@@ -90,17 +96,19 @@ struct Script3: View {
 }
 struct Versions3: View {
   @ObservedObject var d: Desk3
+  @Environment(\.studioSkin) private var skin
   @Environment(\.dismiss) var dismiss
   @State private var proposal: Opus?
-  @State private var note = "选择一个版本，查看相对于当前工程的改动。"
+  @State private var note = tr(
+    "选择一个版本，查看相对于当前工程的改动。", "Select a version to compare it with the current project.")
   @State private var item: URL?
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       HStack {
-        Text("工程版本库").font(.title2.bold()).foregroundStyle(gold)
+        Text(tr("工程版本库", "Project versions")).font(.title2.bold()).foregroundStyle(skin.accent)
         Spacer()
-        pad("保存快照", "plus") { d.save(version: true) }
-        Button("关闭") { dismiss() }
+        pad(tr("保存快照", "Save snapshot"), "plus") { d.save(version: true) }
+        Button(tr("关闭", "Close")) { dismiss() }
       }
       List(d.versions, id: \.self) { file in
         Button {
@@ -108,23 +116,30 @@ struct Versions3: View {
           do {
             let next = try Opus.read(Files3.read(file))
             proposal = next
-            note =
-              ([next.title + " · \(next.parts.count) 轨 / \(next.noteCount) 音符"]
-              + next.differences(d.score)).joined(separator: "\n")
+            let counts = tr(
+              "\(next.parts.count) 轨 / \(next.noteCount) 音符",
+              "Tracks \(next.parts.count) / Notes \(next.noteCount)")
+            let changes = next.differences(d.score, english: StudioLanguage.shared.english)
+            note = ([tr(next.title) + " · " + counts] + changes).joined(separator: "\n")
           } catch {
             proposal = nil
-            note = error.localizedDescription
+            note = tr(error.localizedDescription)
           }
         } label: {
           Label(
             file.lastPathComponent == "previous.json"
-              ? "上次自动备份" : file.deletingPathExtension().lastPathComponent,
+              ? tr("上次自动备份", "Previous autosave") : file.deletingPathExtension().lastPathComponent,
             systemImage: file == item ? "checkmark.circle.fill" : "music.note.list"
-          ).foregroundStyle(file == item ? gold : .white)
+          ).foregroundStyle(file == item ? skin.accent : skin.text)
         }.buttonStyle(.plain)
-      }.overlay { if d.versions.isEmpty { Text("点「保存快照」保留当前版本。").foregroundStyle(.secondary) } }
+      }.overlay {
+        if d.versions.isEmpty {
+          Text(tr("点「保存快照」保留当前版本。", "Click Save snapshot to keep the current version."))
+            .foregroundStyle(.secondary)
+        }
+      }
       ScrollView { Text(note).frame(maxWidth: .infinity, alignment: .leading) }.frame(height: 120)
-      pad("恢复所选版本", "arrow.counterclockwise", true) {
+      pad(tr("恢复所选版本", "Restore selected version"), "arrow.counterclockwise", true) {
         if let proposal {
           d.save(version: true)
           d.install(proposal)

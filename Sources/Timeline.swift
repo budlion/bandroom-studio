@@ -3,6 +3,7 @@ import SwiftUI
 let icons = ["pianokeys", "guitars", "waveform", "music.note.list", "mic.fill"]
 struct Timeline: View {
   @ObservedObject var s: Studio
+  @Environment(\.studioSkin) private var skin
   let width: CGFloat, small: Bool, rows: Int
   var h: CGFloat { small ? 39 : (s.showBoard && s.mode == 0 && s.track == 1) ? 34 : 41 }
   var classical: Bool { s.song.genre == .classical }
@@ -54,7 +55,8 @@ struct Timeline: View {
                     }.lineLimit(1).padding(.horizontal, 6).frame(
                       width: w * CGFloat(b - a) - 2, height: 26
                     ).background(
-                      rgb(classical ? 0x274238 : 0x512620), in: RoundedRectangle(cornerRadius: 5))
+                      skin == .classic ? rgb(classical ? 0x274238 : 0x512620) : skin.selected,
+                      in: RoundedRectangle(cornerRadius: skin.isCandy ? 11 : 5))
                   }.frame(width: w * CGFloat(b - a))
                 }
               }
@@ -64,13 +66,13 @@ struct Timeline: View {
                     s.select(s.track, b)
                   } label: {
                     Text("\(b+1) " + s.song.chords[b]).lineLimit(1).frame(width: w, height: 28)
-                      .background(b == s.bar ? gold.opacity(0.2) : .clear)
+                      .background(b == s.bar ? skin.accent.opacity(0.2) : .clear)
                   }.id(b)
                 }
               }
               ForEach(tracks, id: \.self) { t in lane(t) }
             }.padding(.vertical, 2)
-          }.background(ink, in: RoundedRectangle(cornerRadius: 6))
+          }.background(skin.base, in: RoundedRectangle(cornerRadius: 6))
             .onChange(of: s.bar) { _, b in if s.follow { proxy.scrollTo(b) } }
         }
       }
@@ -99,14 +101,24 @@ struct Timeline: View {
         s.select(t, s.bar)
       } label: {
         HStack {
-          if !small { Image(systemName: t < 5 ? icons[t] : "music.note") }
+          if !small {
+            if skin.isCandy {
+              CandyBuddy(kind: t % 3).frame(width: 23, height: 23)
+            } else {
+              Image(systemName: t < 5 ? icons[t] : "music.note")
+            }
+          }
           Text(s.name(t)).lineLimit(1).minimumScaleFactor(0.65)
         }
-        .font(.system(size: 13, weight: .bold, design: classical ? .serif : .default)).frame(
+        .font(
+          .system(
+            size: 13, weight: .bold,
+            design: skin == .classic && !classical ? .default : skin.heading)
+        ).frame(
           maxWidth: .infinity
         ).frame(height: h - 5)
-        .foregroundStyle(trackColor(t)).background(
-          s.track == t ? trackColor(t).opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 6)
+        .foregroundStyle(skin.track(t)).background(
+          s.track == t ? skin.track(t).opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 6)
         )
       }
       pad("M", "", s.song.mute[t], 29) {
@@ -132,14 +144,16 @@ struct Timeline: View {
           for b in first..<last {
             let x = CGFloat(b - first) * w
             let rect = CGRect(x: x + 1, y: 1, width: w - 3, height: h - 3)
-            let box = Path(roundedRect: rect, cornerRadius: 5)
-            c.fill(box, with: .color(rgb(classical ? 0x1d2923 : 0x271f1d)))
+            let box = Path(roundedRect: rect, cornerRadius: skin.isCandy ? 10 : 5)
+            c.fill(
+              box,
+              with: .color(skin == .classic ? rgb(classical ? 0x1d2923 : 0x271f1d) : skin.panel))
             if notes.contains(where: { $0.s < (b + 1) * 16 && $0.end > b * 16 }) {
-              c.fill(box, with: .color(trackColor(t).opacity(0.11)))
+              c.fill(box, with: .color(skin.track(t).opacity(0.11)))
             }
             if s.bar == b {
               c.stroke(
-                box, with: .color(trackColor(t).opacity(s.track == t ? 1 : 0.38)),
+                box, with: .color(skin.track(t).opacity(s.track == t ? 1 : 0.38)),
                 lineWidth: s.track == t ? 2 : 1)
             }
             for e in notes where e.s < (b + 1) * 16 && e.end > b * 16 {
@@ -149,12 +163,12 @@ struct Timeline: View {
               let r = CGRect(x: x + u + 2, y: y, width: max(1.5, v - u - 4), height: 3.4)
               c.fill(
                 Path(roundedRect: r, cornerRadius: 1.5),
-                with: .color(trackColor(t).opacity(s.song.audible(t) ? 0.9 : 0.3)))
+                with: .color(skin.track(t).opacity(s.song.audible(t) ? 0.9 : 0.3)))
             }
           }
           if s.running {
             let x = (s.pos / 16 - Double(first)) * w
-            c.fill(Path(CGRect(x: x, y: 0, width: 2, height: h)), with: .color(.white))
+            c.fill(Path(CGRect(x: x, y: 0, width: 2, height: h)), with: .color(skin.text))
           }
         }.frame(width: CGFloat(last - first) * w, height: h).contentShape(Rectangle()).onTapGesture
         { p in s.select(t, min(last - 1, first + Int(p.x / w))) }

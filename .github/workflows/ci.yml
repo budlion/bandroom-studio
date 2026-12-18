@@ -64,6 +64,18 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
+  themes:
+    name: Check languages and palettes
+    needs: repository
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check SwiftUI on both desks and a 390-point viewport
+        run: ./Tests/studio3.sh --themes
+
   package:
     name: Build unsigned archives
     needs: repository
@@ -97,7 +109,7 @@ jobs:
 
   delivery:
     name: Verify downloaded archives
-    needs: [verify, package]
+    needs: [verify, themes, package]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

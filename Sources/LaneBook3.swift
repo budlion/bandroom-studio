@@ -1,10 +1,19 @@
 import SwiftUI
 
 struct LaneBook3: View {
+  @Environment(\.studioSkin) private var skin
   @ObservedObject var d: Desk3
   let zoom: Int
   let rename: () -> Void
   var body: some View {
+    let style = skin
+    let accent = style.accent
+    let candy = style.isCandy
+    let radius = style.radius
+    let textColor = style.text
+    let gridColor = style.grid
+    let noteOpacity = style.isLight ? 0.57 : (candy ? 0.53 : 0.46)
+    let tempo = style == .classic ? rgb(0x87c5ad) : style.track(2)
     GeometryReader { g in
       let narrow = g.size.width < 600
       let header: CGFloat = narrow ? 132 : 212
@@ -35,64 +44,36 @@ struct LaneBook3: View {
               if i == d.bar {
                 ctx.fill(
                   Path(CGRect(x: x, y: 0, width: end - x, height: size.height)),
-                  with: .color(gold.opacity(0.18)))
+                  with: .color(accent.opacity(0.18)))
               }
               if (i - first) % stride == 0 {
                 ctx.draw(
                   Text("\(i+1)").font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundColor(gold), at: CGPoint(x: x + 4, y: 10), anchor: .leading)
+                    .foregroundColor(accent), at: CGPoint(x: x + 4, y: 10), anchor: .leading)
                 if end - x > 64, !b.label.isEmpty {
                   ctx.draw(
-                    Text(String(b.label.prefix(4))).font(.caption2).foregroundColor(
-                      .white.opacity(0.7)), at: CGPoint(x: x + 23, y: 10), anchor: .leading)
+                    Text(String(tr(b.label).prefix(4))).font(.caption2).foregroundColor(
+                      textColor.opacity(0.7)), at: CGPoint(x: x + 23, y: 10), anchor: .leading)
                 }
               }
               let y: (Double) -> Double = { 27 - clip(($0 - 74) / 14, -4, 5) }
               var ramp = Path()
               ramp.move(to: CGPoint(x: x, y: y(b.bpm)))
               ramp.addLine(to: CGPoint(x: end, y: y(b.endBPM)))
-              ctx.stroke(ramp, with: .color(rgb(0x87c5ad)), lineWidth: 1.6)
+              ctx.stroke(ramp, with: .color(tempo), lineWidth: 1.6)
             }
           }.frame(width: width).contentShape(Rectangle()).gesture(
             DragGesture(minimumDistance: 0).onChanged { v in d.seek(start + v.location.x / scale) })
-        }.frame(height: 36).background(rgb(0x302b23))
+        }.frame(height: 36).background(style == .classic ? rgb(0x302b23) : style.surface)
         ScrollViewReader { proxy in
           ScrollView {
             LazyVStack(spacing: 1) {
               ForEach(Array(d.score.parts.enumerated()), id: \.element.id) { i, p in
                 let selected = p.id == d.focus
-                let color = trackColor(p.instrument)
+                let color = style.track(p.instrument)
                 HStack(spacing: 0) {
-                  HStack(spacing: narrow ? 3 : 6) {
-                    Rectangle().fill(color).frame(width: 4)
-                    if !narrow {
-                      Text(String(format: "%02d", i + 1)).font(.caption.monospacedDigit())
-                        .foregroundStyle(color)
-                    }
-                    VStack(alignment: .leading, spacing: 1) {
-                      Text(p.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                      if !narrow {
-                        Text(subtitle(p)).font(.system(size: 10)).foregroundStyle(.secondary)
-                          .lineLimit(1)
-                      }
-                    }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                      .onTapGesture(count: 2) {
-                        d.focus = p.id
-                        rename()
-                      }
-                      .onTapGesture { d.focus = p.id }
-                    flag("M", p.mute, rgb(0xea9372)) {
-                      var v = p
-                      v.mute.toggle()
-                      d.apply(v)
-                    }
-                    flag("S", p.solo, gold) {
-                      var v = p
-                      v.solo.toggle()
-                      d.apply(v)
-                    }
-                  }.padding(.trailing, 7).frame(width: header, height: 39).background(
-                    selected ? rgb(0x455244) : rgb(0x2c2925))
+                  trackHeader(p, i, narrow: narrow, style: style)
+                    .frame(width: header, height: 39)
                   Canvas { ctx, size in
                     var grid = Path()
                     for i in first...(first + range) {
@@ -100,7 +81,9 @@ struct LaneBook3: View {
                       grid.move(to: CGPoint(x: x, y: 0))
                       grid.addLine(to: CGPoint(x: x, y: 39))
                     }
-                    ctx.stroke(grid, with: .color(.white.opacity(0.105)), lineWidth: 0.65)
+                    ctx.stroke(
+                      grid, with: .color(gridColor.opacity(style.isLight ? 0.17 : 0.105)),
+                      lineWidth: 0.65)
                     let lo = p.notes.map(\.pitch).min() ?? 0
                     let hi = p.notes.map(\.pitch).max() ?? 0
                     for note in p.notes
@@ -110,8 +93,10 @@ struct LaneBook3: View {
                       let w = max(1.6, note.duration * scale - 0.45)
                       ctx.fill(
                         Path(
-                          roundedRect: CGRect(x: x, y: y, width: w, height: 3.4), cornerRadius: 0.8),
-                        with: .color(color.opacity(0.46 + Double(note.velocity) / 235)))
+                          roundedRect: CGRect(x: x, y: y, width: w, height: candy ? 4.6 : 3.4),
+                          cornerRadius: candy ? 2.3 : 0.8),
+                        with: .color(
+                          color.opacity(min(1, noteOpacity + Double(note.velocity) / 235))))
                     }
                     for c in p.clips where c.enabled {
                       let end = clock.beat(clock.seconds(c.start) + c.duration)
@@ -119,19 +104,23 @@ struct LaneBook3: View {
                         x: (c.start - start) * scale, y: 4, width: (end - c.start) * scale,
                         height: 31)
                       ctx.fill(
-                        Path(roundedRect: rect, cornerRadius: 3), with: .color(color.opacity(0.35)))
+                        Path(roundedRect: rect, cornerRadius: 3),
+                        with: .color(color.opacity(style.isLight ? 0.18 : 0.35)))
                       ctx.draw(
-                        Text(String(c.name.prefix(16))).font(.caption2).foregroundColor(.white),
+                        Text(String(tr(c.name).prefix(16))).font(.caption2).foregroundColor(
+                          textColor),
                         at: CGPoint(x: rect.minX + 3, y: 19), anchor: .leading)
                     }
                     for cue in p.rigCues {
                       ctx.fill(
                         Path(CGRect(x: (cue.beat - start) * scale, y: 0, width: 3, height: 7)),
-                        with: .color(gold))
+                        with: .color(accent))
                     }
                   }.frame(width: width, height: 39).clipped().opacity(p.mute ? 0.25 : 1)
                     .background(
-                      selected ? color.opacity(0.115) : .white.opacity(i % 2 == 0 ? 0.032 : 0.013)
+                      selected
+                        ? color.opacity(candy ? 0.19 : 0.115)
+                        : gridColor.opacity(i % 2 == 0 ? 0.032 : 0.013)
                     )
                     .contentShape(Rectangle()).onTapGesture { point in
                       d.focus = p.id
@@ -143,29 +132,88 @@ struct LaneBook3: View {
           }.onChange(of: d.focus) { _, id in proxy.scrollTo(id) }
         }
       }.overlay(alignment: .topLeading) {
-        Rectangle().fill(gold.opacity(0.92)).frame(width: 1.3).offset(
+        Rectangle().fill(accent.opacity(0.92)).frame(width: 1.3).offset(
           x: header + (d.at - start) * scale
         ).allowsHitTesting(false)
       }
-    }.background(rgb(0x131614)).clipShape(RoundedRectangle(cornerRadius: 7))
-      .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(gold.opacity(0.28)))
+    }.foregroundStyle(style.text)
+      .background(style == .classic ? rgb(0x131614) : style.base)
+      .clipShape(RoundedRectangle(cornerRadius: radius))
+      .overlay(
+        RoundedRectangle(cornerRadius: radius).strokeBorder(
+          style == .classic ? accent.opacity(0.28) : style.outline, lineWidth: candy ? 1.6 : 1))
+  }
+  private func trackHeader(_ p: Part3, _ i: Int, narrow: Bool, style: StudioSkin) -> some View {
+    let selected = p.id == d.focus
+    let color = style.track(p.instrument)
+    let candy = style.isCandy
+    let fill =
+      style == .classic
+      ? (selected ? rgb(0x455244) : rgb(0x2c2925))
+      : (selected ? style.selected : style.panel)
+    return HStack(spacing: narrow ? 3 : (candy ? 4 : 6)) {
+      RoundedRectangle(cornerRadius: candy ? 2 : 0).fill(color).frame(width: 4)
+      if !narrow {
+        if candy {
+          CandyBuddy(kind: i % 3).frame(width: 28, height: 28)
+            .accessibilityHidden(true).onTapGesture { d.focus = p.id }
+        } else {
+          Text(String(format: "%02d", i + 1)).font(.caption.monospacedDigit())
+            .foregroundStyle(color)
+        }
+      }
+      VStack(alignment: .leading, spacing: 1) {
+        Text(tr(p.name)).font(
+          .system(size: 13, weight: .semibold, design: candy ? .rounded : .default)
+        )
+        .lineLimit(1).accessibilityLabel(tr("第 \(i+1) 轨，\(p.name)", "Track \(i+1), \(tr(p.name))"))
+        if !narrow {
+          Text(subtitle(p)).font(.system(size: 10))
+            .foregroundStyle(style == .classic ? Color.secondary : style.muted)
+            .lineLimit(1)
+        }
+      }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        .onTapGesture(count: 2) {
+          d.focus = p.id
+          rename()
+        }
+        .onTapGesture { d.focus = p.id }
+      flag("M", p.mute, style.isLight ? rgb(0xad3140) : rgb(0xea9372)) {
+        var v = p
+        v.mute.toggle()
+        d.apply(v)
+      }
+      flag("S", p.solo, style.accent) {
+        var v = p
+        v.solo.toggle()
+        d.apply(v)
+      }
+    }.padding(.trailing, 7).frame(height: 39)
+      .background(fill, in: RoundedRectangle(cornerRadius: candy ? 8 : 0))
   }
   func subtitle(_ p: Part3) -> String {
     let text =
       p.instrument == 4
-      ? "音频"
+      ? tr("音频", "Audio")
       : p.instrument == 0
-        ? p.piano.title(false)
-        : (cn[p.instrument] == p.name ? family(p.instrument, false) : cn[p.instrument])
-    return text + (p.zones.isEmpty ? "" : " · 实录") + (p.rig.pedals.isEmpty ? "" : " · FX")
+        ? tr(p.piano.title(false), p.piano.title(true))
+        : (cn[p.instrument] == p.name
+          ? tr(family(p.instrument, false), family(p.instrument, true))
+          : tr(cn[p.instrument], en[p.instrument]))
+    return text + (p.zones.isEmpty ? "" : tr(" · 实录", " · Sampled"))
+      + (p.rig.pedals.isEmpty ? "" : " · FX")
       + (p.au == nil && p.auInstrument == nil ? "" : " · AU")
   }
   func flag(_ label: String, _ on: Bool, _ color: Color, action: @escaping () -> Void) -> some View
   {
     Button(action: action) {
       Text(label).bold().font(.caption).frame(width: 23, height: 23).foregroundStyle(
-        on ? ink : .white.opacity(0.75)
-      ).background(on ? color : .black.opacity(0.38), in: RoundedRectangle(cornerRadius: 4))
+        on ? skin.onAccent : skin.text.opacity(0.82)
+      ).background(
+        on ? color : (skin.isLight ? skin.grid.opacity(0.095) : .black.opacity(0.38)),
+        in: RoundedRectangle(cornerRadius: skin.isCandy ? 12 : 4))
     }.buttonStyle(.plain)
+      .accessibilityLabel(label == "M" ? tr("静音", "Mute") : tr("独奏", "Solo")).accessibilityValue(
+        on ? tr("开", "On") : tr("关", "Off"))
   }
 }

@@ -88,6 +88,7 @@
 		5C73E140B88FF985AC7FEDF6 /* Zheng65.wav in Resources */ = {isa = PBXBuildFile; fileRef = 215DF7847BE73B1839C97C7D /* Zheng65.wav */; };
 		5E2E615FE1558BDFA8CF1BBB /* Commands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B125737704ABD9BC6184B8E /* Commands.swift */; };
 		5FDA834B678784921523AA26 /* Zheng50.wav in Resources */ = {isa = PBXBuildFile; fileRef = AD548E74DDB143B57B71E4AD /* Zheng50.wav */; };
+		6276BFC442A2D9797506327D /* Language.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7656029BA79C612BBC70AC0 /* Language.swift */; };
 		628C8A099534B75930B18E75 /* ImpulseCredits.txt in Resources */ = {isa = PBXBuildFile; fileRef = 52828030E85D1424F8232E75 /* ImpulseCredits.txt */; };
 		62CF8D444D2B601611B7AB66 /* Notation3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8717389CB7E54FA953C2EB70 /* Notation3.swift */; };
 		63A4A3339F3CC3495AE798C4 /* Hall.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37C79D91D765E8E0D79A6E33 /* Hall.swift */; };
@@ -104,6 +105,7 @@
 		6D2FB8CA270029E7453B15FB /* FluidR3-License.txt in Resources */ = {isa = PBXBuildFile; fileRef = 6B3DB693D92C06D900347D6D /* FluidR3-License.txt */; };
 		6D7925A38B16AC079A344DDB /* WaveEdit3.swift in Sources */ = {isa = PBXBuildFile; fileRef = E737515EDB226CC0EB5DF972 /* WaveEdit3.swift */; };
 		6E063482C9A3816CE5B2F825 /* 6.png in Resources */ = {isa = PBXBuildFile; fileRef = 6B7EE18FEF4865B0C7AD76E7 /* 6.png */; };
+		6E8AF90F624299CC955291A6 /* Language.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7656029BA79C612BBC70AC0 /* Language.swift */; };
 		6FBAC5214E84A7DF1EACEA34 /* Roll.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9B180452BFB8840CDA86690 /* Roll.swift */; };
 		71D8917065CE3F8D690E9EFB /* Notation3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8717389CB7E54FA953C2EB70 /* Notation3.swift */; };
 		71DF853B89668E6B36C0DD12 /* StudioView3.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC3D70E607EBDEA729758CDF /* StudioView3.swift */; };
@@ -316,6 +318,7 @@
 		F0CAF9477B56B77FFC9C97D2 /* Arrangements.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Arrangements.swift; sourceTree = "<group>"; };
 		F624EF446CD07FB0F30826C8 /* Zheng67.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Zheng67.wav; sourceTree = "<group>"; };
 		F63B65E3FA85DCD4E205FB3C /* Devices3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Devices3.swift; sourceTree = "<group>"; };
+		F7656029BA79C612BBC70AC0 /* Language.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Language.swift; sourceTree = "<group>"; };
 		FBC7FE21DAF1723CBE932EDA /* Stars.csv */ = {isa = PBXFileReference; path = Stars.csv; sourceTree = "<group>"; };
 		FF78A875DF88D0AEC5467391 /* Catalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Catalog.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -363,6 +366,7 @@
 				6F20FFB9DCAE5C27C254DFD5 /* HallDSP.swift */,
 				76252BA6DDDD4B0219AE675C /* Instrument.swift */,
 				EA1CBD370A530C8EF473C38F /* LaneBook3.swift */,
+				F7656029BA79C612BBC70AC0 /* Language.swift */,
 				CE9795067B19AC1651480B8B /* Library.swift */,
 				57C26E717937AACFD983C32B /* Library3.swift */,
 				722F46EF5E2A7FDC3E9164B3 /* Live.swift */,
@@ -671,6 +675,7 @@
 				13EC1CAF37C677CAFAE89C49 /* HallDSP.swift in Sources */,
 				6B979B5A5465E65C81AB89BF /* Instrument.swift in Sources */,
 				77F60C54A4DF421C44EA6E2A /* LaneBook3.swift in Sources */,
+				6E8AF90F624299CC955291A6 /* Language.swift in Sources */,
 				96DA81CC396FD7E4EE940A9E /* Library.swift in Sources */,
 				35C1D58B65C1157158D308E7 /* Library3.swift in Sources */,
 				24DE3A352AAEB424F1C815A5 /* Live.swift in Sources */,
@@ -728,6 +733,7 @@
 				41383C2FEBF4D5ABA44EC7B3 /* HallDSP.swift in Sources */,
 				FB71F8FF6FEF04558B3606AF /* Instrument.swift in Sources */,
 				A0FA43FFF7C13513F4D4BDEF /* LaneBook3.swift in Sources */,
+				6276BFC442A2D9797506327D /* Language.swift in Sources */,
 				FBFEEDB9A4638154A1EAAC83 /* Library.swift in Sources */,
 				1CE8F142F1BC5ED2D4ACB28E /* Library3.swift in Sources */,
 				BE2D41639436BAE2CA26FADB /* Live.swift in Sources */,

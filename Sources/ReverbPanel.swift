@@ -3,6 +3,7 @@ import SwiftUI
 /// The editor changes the base hall. Cues contain independent snapshots of
 /// the global parameters and the sends of every instrument present at capture.
 struct ReverbPanel: View {
+  @Environment(\.studioSkin) private var skin
   @ObservedObject var s: Studio
   @State private var balancing = false
   @State private var target = 0
@@ -135,8 +136,8 @@ struct ReverbPanel: View {
     }
     .font(.system(size: 13)).padding(16)
     .frame(idealWidth: 710, maxWidth: 820, idealHeight: 730, maxHeight: 900)
-    .background(WalnutLining())
-    .preferredColorScheme(.dark)
+    .background { if skin == .classic { WalnutLining() } else { skin.base } }
+    .preferredColorScheme(skin.scheme)
     .onAppear { choose(s.bar) }
     .onChange(of: s.running) { _, running in if !running { listening = false } }
     .onChange(of: s.song.bars) { _, _ in choose(bar) }
@@ -171,9 +172,9 @@ struct ReverbPanel: View {
             updated.enabled = on
             s.song.reverb = updated
           })
-      ).toggleStyle(.switch).tint(rgb(0x42755d)).fixedSize()
+      ).toggleStyle(.switch).tint(skin.isLight ? skin.accent : rgb(0x42755d)).fixedSize()
       pad("", "xmark", false, 30) { s.sheet = "" }.accessibilityLabel(s.l("关闭", "Close"))
-    }.foregroundStyle(rgb(0xffe4ac))
+    }.foregroundStyle(skin == .classic ? rgb(0xffe4ac) : skin.accent)
   }
   private var navigation: some View {
     HStack(spacing: 6) {
@@ -195,7 +196,7 @@ struct ReverbPanel: View {
         VStack(alignment: .leading, spacing: 2) {
           Text(s.l("基础混响", "Base hall")).font(.headline)
           Text(s.song.stereo ? s.l("立体声", "Stereo") : s.l("经典空间 · 单声道", "Classic · Mono"))
-            .font(.caption).foregroundStyle(.secondary)
+            .font(.caption).foregroundStyle(skin.isLight ? skin.muted : Color.secondary)
         }
         Spacer()
         Menu {
@@ -212,7 +213,7 @@ struct ReverbPanel: View {
             Text(presetName(hall)).font(.headline)
             Image(systemName: "chevron.down")
           }
-          .foregroundStyle(gold)
+          .foregroundStyle(skin.accent)
         }.fixedSize()
       }
       LazyVGrid(columns: [GridItem(.adaptive(minimum: 255), spacing: 24)], spacing: 6) {
@@ -222,15 +223,19 @@ struct ReverbPanel: View {
         parameter(s.l("预延迟", "Pre-delay"), \.predelay, ms: true)
       }
       Text(s.l("试听使用基础混响和各轨发送量，暂时跳过场景。", "Preview uses the base hall and sends, ignoring scenes."))
-        .foregroundStyle(.secondary).font(.caption).fixedSize(horizontal: false, vertical: true)
+        .foregroundStyle(skin.isLight ? skin.muted : Color.secondary).font(.caption).fixedSize(
+          horizontal: false, vertical: true)
     }.rack(true, band: true)
   }
   private func parameter(_ label: String, _ path: WritableKeyPath<Hall, Double>, ms: Bool = false)
     -> some View
   {
     let amount = hall[keyPath: path]
-    let readout = path == \.decay ? String(format: "%.2f s", 0.4 + 5.6 * amount) : ms ? "\(Int((amount*120).rounded())) ms" : percent(amount)
-    return fader(label, amount, readout, gold) { v in
+    let readout =
+      path == \.decay
+      ? String(format: "%.2f s", 0.4 + 5.6 * amount)
+      : ms ? "\(Int((amount*120).rounded())) ms" : percent(amount)
+    return fader(label, amount, readout, skin.accent) { v in
       var updated = stereoHall
       updated[keyPath: path] = v
       s.song.reverb = updated
@@ -270,11 +275,11 @@ struct ReverbPanel: View {
             let point = s.song.pan[t] ?? 0
             let value = Int((abs(point) * 100).rounded())
             let position = value == 0 ? "C" : (point < 0 ? "L " : "R ") + String(value)
-            fader(s.name(t), (point + 1) * 0.5, position, trackColor(t)) { v in
+            fader(s.name(t), (point + 1) * 0.5, position, skin.track(t)) { v in
               s.song.pan[t] = abs(v - 0.5) < 0.015 ? nil : v * 2 - 1
             }
           } else {
-            fader(s.name(t), send(t), percent(send(t)), trackColor(t)) { v in
+            fader(s.name(t), send(t), percent(send(t)), skin.track(t)) { v in
               guard s.song.tracks.contains(t) else { return }
               var tone = s.song.tones[t] ?? standard
               tone[3] = v
@@ -283,7 +288,9 @@ struct ReverbPanel: View {
           }
         }
       }
-    }.padding(12).background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 7))
+    }.padding(12).background(
+      skin == .classic ? .black.opacity(0.45) : skin.panel,
+      in: RoundedRectangle(cornerRadius: skin.radius))
   }
   private var sceneEditor: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -299,7 +306,7 @@ struct ReverbPanel: View {
               editCues()
               s.song.reverbAutomation = on
             })
-        ).toggleStyle(.switch).tint(rgb(0x42755d))
+        ).toggleStyle(.switch).tint(skin.isLight ? skin.accent : rgb(0x42755d))
       }
       HStack(spacing: 7) {
         TextField(s.l("场景名称", "Scene name"), text: $name).textFieldStyle(.roundedBorder)
@@ -315,7 +322,7 @@ struct ReverbPanel: View {
         }
       }
       if !notice.isEmpty {
-        Text(notice).font(.caption).foregroundStyle(gold).fixedSize(
+        Text(notice).font(.caption).foregroundStyle(skin.accent).fixedSize(
           horizontal: false, vertical: true)
       }
     }.rack(false)
@@ -323,7 +330,7 @@ struct ReverbPanel: View {
   private var scenes: some View {
     VStack(alignment: .leading, spacing: 7) {
       HStack {
-        Text(s.l("已存场景", "Saved scenes")).font(.headline).foregroundStyle(gold)
+        Text(s.l("已存场景", "Saved scenes")).font(.headline).foregroundStyle(skin.accent)
         Spacer()
         Text("\(s.song.halls.count) / \(s.song.bars)").monospacedDigit().font(.caption)
       }
@@ -333,18 +340,20 @@ struct ReverbPanel: View {
             "选定小节，调好混响后存入场景。开启自动切换后，场景会依次生效。",
             "Choose a bar and store a mix. Turn on automation to play the scenes in order.")
         )
-        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        .foregroundStyle(skin.isLight ? skin.muted : Color.secondary).fixedSize(
+          horizontal: false, vertical: true)
       }
       LazyVStack(spacing: 6) {
         ForEach(s.song.halls) { item in
           HStack(spacing: 8) {
             Text(String(format: "%02d", item.bar + 1)).lcd(13)
             VStack(alignment: .leading, spacing: 3) {
-              Text(item.name).lineLimit(1).font(.headline)
+              Text(tr(item.name)).lineLimit(1).font(.headline)
               let info =
                 item.hall.enabled
                 ? presetName(item.hall) + " · " + percent(item.hall.mix) : s.l("旁通", "Bypass")
-              Text(info).lineLimit(1).font(.caption).foregroundStyle(.secondary)
+              Text(info).lineLimit(1).font(.caption).foregroundStyle(
+                skin.isLight ? skin.muted : Color.secondary)
             }
             Spacer(minLength: 0)
             pad(s.l("载入", "Load"), "", false, 28) { load(item) }
@@ -354,7 +363,9 @@ struct ReverbPanel: View {
             .accessibilityLabel(s.l("移除场景", "Remove scene"))
           }.padding(7)
             .background(
-              bar == item.bar ? gold.opacity(0.14) : Color.black.opacity(0.36),
+              bar == item.bar
+                ? skin.accent.opacity(0.14)
+                : (skin.isLight ? skin.panel : Color.black.opacity(0.36)),
               in: RoundedRectangle(cornerRadius: 5))
         }
       }

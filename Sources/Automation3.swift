@@ -3,6 +3,7 @@ import SwiftUI
 /// Edit a copy of a lane while dragging. The host receives exactly one
 /// completed edit, so its undo history is independent of gesture frequency.
 struct Automation3: View {
+  @Environment(\.studioSkin) private var skin
   let part: Part3
   let clock: BeatClock3
   let at: Double
@@ -45,9 +46,11 @@ struct Automation3: View {
     let start = clip(clock.bar(at) - (zoom - 1) / 2, 0, clock.bars.count - zoom)
     return clock.beats[start]...clock.beats[start + zoom]
   }
-  private var zoomName: String { zoom == 0 ? "全曲" : "\(zoom) 小节" }
+  private var zoomName: String {
+    zoom == 0 ? tr("全曲", "All") : tr("\(zoom) 小节", zoom == 1 ? "1 bar" : "\(zoom) bars")
+  }
   private let shapes = ["linear", "smooth", "hold"]
-  private let shapeNames = ["线性", "平滑", "保持"]
+  private var shapeNames: [String] { [tr("线性", "Linear"), tr("平滑", "Smooth"), tr("保持", "Hold")] }
   private var readout: String {
     let q = active?.beat ?? at
     let v = active?.value ?? part.value(key, at: q)
@@ -66,25 +69,30 @@ struct Automation3: View {
 
   var body: some View {
     GeometryReader { geometry in
-      let compact = geometry.size.width < 600
+      let compact = geometry.size.width < 680
       VStack(spacing: 7) {
         header(compact)
         GeometryReader { graph in
           let plot = Plot(graph.size, window, range)
           Canvas { context, _ in paint(&context, plot) }
-            .background(ink)
+            .background(skin.base)
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .contentShape(Rectangle())
             .gesture(gesture(plot))
-            .accessibilityLabel(Text(Part3.channelNames[lane] + "自动化"))
+            .accessibilityLabel(Text(tr(Part3.channelNames[lane]) + tr("自动化", " automation")))
             .accessibilityValue(Text(readout))
         }
         footer(compact)
       }
       .padding(9)
       .frame(width: geometry.size.width, height: 275)
-      .background(rgb(0x25211f), in: RoundedRectangle(cornerRadius: 9))
-      .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(gold.opacity(0.18)))
+      .background(
+        skin == .classic ? rgb(0x25211f) : skin.surface,
+        in: RoundedRectangle(cornerRadius: skin.isCandy ? 15 : 9)
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: skin.isCandy ? 15 : 9)
+          .strokeBorder(skin.accent.opacity(0.18)))
     }
     .frame(height: 275)
     .onChange(of: part.id) { _, _ in
@@ -101,14 +109,15 @@ struct Automation3: View {
       edit = nil
     }
     .confirmationDialog(
-      "清空整轨的" + Part3.channelNames[lane] + "自动化？", isPresented: $confirmClear,
+      tr("清空整轨的", "Clear all ") + tr(Part3.channelNames[lane])
+        + tr("自动化？", " automation on this track?"), isPresented: $confirmClear,
       titleVisibility: .visible
     ) {
-      Button("清空曲线", role: .destructive) {
+      Button(tr("清空曲线", "Clear curve"), role: .destructive) {
         commit([])
         selected = nil
       }
-      Button("取消", role: .cancel) {}
+      Button(tr("取消", "Cancel"), role: .cancel) {}
     }
   }
   @ViewBuilder private func header(_ compact: Bool) -> some View {
@@ -119,25 +128,28 @@ struct Automation3: View {
           Button {
             lane = i
           } label: {
-            let title = Part3.channelNames[i] + (count == 0 ? "" : " · \(count)")
+            let title = tr(Part3.channelNames[i]) + (count == 0 ? "" : " · \(count)")
             if i == lane { Label(title, systemImage: "checkmark") } else { Text(title) }
           }
         }
       } label: {
-        face(Part3.channelNames[lane], "chevron.down", true, 30)
+        face(tr(Part3.channelNames[lane]), "chevron.down", true, 30)
       }
       .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
       Text(readout).font(.system(size: compact ? 11 : 13, weight: .semibold, design: .monospaced))
-        .lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(gold)
+        .lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(skin.accent)
       Spacer(minLength: 0)
       if !compact {
-        Text(drawing ? "拖动画线" : "点按添加 · 拖动调整")
-          .font(.caption).foregroundStyle(.white.opacity(0.64)).lineLimit(1)
+        Text(drawing ? tr("拖动画线", "Drag to draw") : tr("点按添加 · 拖动调整", "Tap to add · Drag to move"))
+          .font(.caption).foregroundStyle(skin.isLight ? skin.muted : Color.white.opacity(0.64))
+          .lineLimit(1)
       }
       Menu {
-        Button("全曲") { zoom = 0 }
+        Button(tr("全曲", "All")) { zoom = 0 }
         ForEach([8, 4, 2, 1], id: \.self) { length in
-          Button("跟随光标 · \(length) 小节") { zoom = length }
+          Button(
+            tr("跟随光标 · \(length) 小节", length == 1 ? "Follow · 1 bar" : "Follow · \(length) bars")
+          ) { zoom = length }
         }
       } label: {
         face(zoomName, "scope", zoom != 0, 30)
@@ -147,13 +159,13 @@ struct Automation3: View {
   }
   @ViewBuilder private func footer(_ compact: Bool) -> some View {
     HStack(spacing: 5) {
-      pad(compact ? "" : "画笔", "pencil", drawing, 30) {
+      pad(compact ? "" : tr("画笔", "Draw"), "pencil", drawing, 30) {
         drawing.toggle()
         selected = nil
       }
-      .accessibilityLabel("自由绘制")
-      pad(compact ? "" : "十六分", "square.grid.3x3", snap, 30) { snap.toggle() }
-        .accessibilityLabel("吸附十六分音符")
+      .accessibilityLabel(tr("自由绘制", "Freehand drawing"))
+      pad(compact ? "" : tr("十六分", "1/16"), "square.grid.3x3", snap, 30) { snap.toggle() }
+        .accessibilityLabel(tr("吸附十六分音符", "Snap to sixteenth notes"))
       if compact {
         Menu {
           ForEach(shapes.indices, id: \.self) { i in Button(shapeNames[i]) { setShape(shapes[i]) } }
@@ -168,21 +180,24 @@ struct Automation3: View {
       }
       Spacer(minLength: 0)
       Menu {
-        Section(zoom == 0 ? "替换全曲" : "替换可见区间") {
-          Button("渐强") { ramp(true) }
-          Button("渐弱") { ramp(false) }
-          Button("恢复默认值") { ramp(nil) }
+        Section(
+          zoom == 0 ? tr("替换全曲", "Replace entire song") : tr("替换可见区间", "Replace visible range")
+        ) {
+          Button(tr("渐强", "Crescendo")) { ramp(true) }
+          Button(tr("渐弱", "Diminuendo")) { ramp(false) }
+          Button(tr("恢复默认值", "Restore default")) { ramp(nil) }
         }
-        Button("清空整条曲线", role: .destructive) { confirmClear = true }.disabled(points.isEmpty)
+        Button(tr("清空整条曲线", "Clear entire curve"), role: .destructive) { confirmClear = true }
+          .disabled(points.isEmpty)
       } label: {
-        face("预设", "chevron.down", false, 30)
+        face(tr("预设", "Presets"), "chevron.down", false, 30)
       }
       .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-      pad(compact ? "" : "移除", "trash", false, 30) {
+      pad(compact ? "" : tr("移除", "Remove"), "trash", false, 30) {
         commit(points.filter { $0.beat != selected })
         selected = nil
       }.disabled(active == nil).opacity(active == nil ? 0.45 : 1)
-        .accessibilityLabel("移除所选控制点")
+        .accessibilityLabel(tr("移除所选控制点", "Remove selected point"))
     }
   }
 
@@ -314,8 +329,13 @@ struct Automation3: View {
   private func paint(_ context: inout GraphicsContext, _ p: Plot) {
     let box = p.rect
     let data = points
-    let accent = rgb([0xf4c376, 0x89c7db, 0xa6d8be, 0xbfa0ea, 0xf4a27c, 0xe798b6, 0xd0d77b][lane])
-    let fg = rgb(0xc8bbb0)
+    let accent =
+      skin == .classic
+      ? rgb([0xf4c376, 0x89c7db, 0xa6d8be, 0xbfa0ea, 0xf4a27c, 0xe798b6, 0xd0d77b][lane])
+      : skin.track(lane)
+    let fg = skin == .classic ? rgb(0xc8bbb0) : skin.muted
+    let dotColor = skin.base
+    let cursorColor = skin.text
     let font = Font.system(size: 10, weight: .medium, design: .monospaced)
     func line(_ a: CGPoint, _ b: CGPoint) -> Path {
       var path = Path()
@@ -400,13 +420,13 @@ struct Automation3: View {
       let x = p.x(at)
       context.stroke(
         line(CGPoint(x: x, y: box.minY - 4), CGPoint(x: x, y: box.maxY + 4)),
-        with: .color(Color.white.opacity(0.72)), lineWidth: 1)
+        with: .color(cursorColor.opacity(0.72)), lineWidth: 1)
       var cap = Path()
       cap.move(to: CGPoint(x: x - 4, y: 16))
       cap.addLine(to: CGPoint(x: x + 4, y: 16))
       cap.addLine(to: CGPoint(x: x, y: 21))
       cap.closeSubpath()
-      context.fill(cap, with: .color(.white))
+      context.fill(cap, with: .color(cursorColor))
     }
     for point in data where p.time.contains(point.beat) {
       let xy = p.point(point)
@@ -417,7 +437,7 @@ struct Automation3: View {
         context.fill(halo, with: .color(accent.opacity(0.32)))
         context.stroke(halo, with: .color(accent))
       }
-      context.fill(circle, with: .color(on ? .white : ink))
+      context.fill(circle, with: .color(on ? cursorColor : dotColor))
       context.stroke(circle, with: .color(accent), lineWidth: 1.8)
     }
   }

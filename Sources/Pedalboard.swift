@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Keep presets local. Projects carry a full copy of their chain, independent of this library.
 struct Pedalboard: View {
+  @Environment(\.studioSkin) private var skin
   @ObservedObject var s: Studio
   @AppStorage("Bandroom.GuitarPresets.v1") private var library = Data()
   @State private var naming = false
@@ -96,7 +97,10 @@ struct Pedalboard: View {
         }
       }.frame(height: 144)
     }.frame(height: 182)
-      .background(rgb(0x121110), in: RoundedRectangle(cornerRadius: 7))
+      .background(
+        skin == .classic ? rgb(0x121110) : skin.panel,
+        in: RoundedRectangle(cornerRadius: skin.radius)
+      )
       .sheet(isPresented: $naming) { namePanel }
       .alert(
         s.l("删除预设？", "Delete preset?"),
@@ -123,7 +127,7 @@ struct Pedalboard: View {
           naming = false
         }.keyboardShortcut(.defaultAction).disabled(trimmed.isEmpty)
       }
-    }.padding(22).frame(idealWidth: 355).preferredColorScheme(.dark)
+    }.padding(22).frame(idealWidth: 355).preferredColorScheme(skin.scheme)
   }
   private var controls: some View {
     HStack(spacing: 6) {
@@ -166,7 +170,7 @@ struct Pedalboard: View {
         entry = ""
         naming = true
       }
-      Text(s.l("输出", "Output")).font(.caption)
+      Text(s.l("输出", "Output")).font(.caption).foregroundStyle(skin.text)
       Slider(
         value: Binding(
           get: { rig.output },
@@ -180,11 +184,11 @@ struct Pedalboard: View {
         onEditingChanged: { active in
           if !active { outputDrag = false }
         }
-      ).frame(width: 95).tint(gold)
+      ).frame(width: 95).tint(skin.accent)
       Text(String(format: "%+.1f dB", (rig.output - 0.5) * 24)).monospacedDigit()
-        .foregroundStyle(gold).font(.caption).frame(width: 65)
+        .foregroundStyle(skin.accent).font(.caption).frame(width: 65)
       Text(s.l("上下拖动旋钮 · 双击复位", "Drag vertically · Double-click to reset"))
-        .foregroundStyle(.secondary).font(.caption)
+        .foregroundStyle(skin.isLight ? skin.muted : Color.secondary).font(.caption)
     }
   }
   private var presetMenu: some View {
@@ -221,10 +225,12 @@ struct Pedalboard: View {
         VStack(spacing: 7) {
           Image(systemName: "plus.circle").font(.title2)
           Text(s.l("添加效果器", "Add pedal")).font(.caption)
-        }.frame(width: 105, height: 131).foregroundStyle(.secondary)
-          .overlay(
-            RoundedRectangle(cornerRadius: 8).stroke(
-              .gray.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
+        }.frame(width: 105, height: 131).foregroundStyle(
+          skin.isLight ? skin.muted : Color.secondary
+        )
+        .overlay(
+          RoundedRectangle(cornerRadius: 8).stroke(
+            skin.outline.opacity(0.65), style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
       } else {
         face(s.l("添加", "Add") + "  \(rig.pedals.count)/12", "plus", false, 28)
       }
