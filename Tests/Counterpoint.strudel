@@ -1,0 +1,23 @@
+// Bandroom cycles 8
+// Independent phases, subdivisions, sustained notes and repeated phrases.
+setcpm(24);
+stack(
+  note("{d4 e4 f4, a4 b4}%4").s("gm_oboe").velocity(0.81),
+  note("{d4 [e4 f4], g4 a4 b4}").s("gm_clarinet").velocity(0.75),
+  note("[d3 f3 a3] [a3 b3 c4 d4 e4]").s("gm_bassoon").velocity(0.7),
+  note("d4 _ _ e4").s("gm_french_horn").velocity(0.5),
+  note("d4!3 e4").s("gm_trumpet").velocity(0.6),
+  note("<d3 _ a3 g3>").s("gm_trombone").velocity(0.7),
+  note("d2 _3 a2").s("gm_tuba").velocity(0.65),
+  note("d2 ~ [a2 d2]!2").s("gm_timpani").velocity(0.75),
+  stack(note("<d4 e4>!3 f4").slow(2).velocity(0.7)).fast(2).s("gm_accordion"),
+  note("<d4 e4>*3 f4").s("gm_harmonica").velocity(0.7),
+  note("[d4 [e4 f4 g4]!2]!2").s("gm_harpsichord").velocity(0.4),
+  note("{<d4 e4> f4 g4, a4 b4}%4").s("gm_celesta").velocity(0.6),
+  note("d4 {e4 f4, g4 a4 b4}%3").s("gm_overdriven_guitar").velocity(0.4),
+  note("[d4,a4] _ f4 ~").s("gm_distortion_guitar").velocity(0.3),
+  note("d4 e4 <[g4 a4]@2 b4 ~>").s("guzheng").velocity(0.76),
+  note("d4 [e4 f4 g4]@2 a4").s("erhu").velocity(0.8),
+  stack(note("d3 [f3 a3] ~").fast(2).late(0.125).clip(0.25).velocity(0.65)).slow(2).s("guqin"),
+  note("{d4!3 e4, g4 a4}%3").s("pipa").velocity(0.62)
+)

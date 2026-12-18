@@ -102,8 +102,21 @@ import SwiftUI
       StrudelGuide3.guide("stack()", NSRange(location: 0, length: 5)).range.length == 5,
       "replace selection")
     try check(
-      Set(StrudelGuide3.voices).count == 13 && Set(StrudelGuide3.kits).count == 11,
+      Set(StrudelGuide3.voices).count == 31 && Set(StrudelGuide3.kits).count == 11,
       "bounded voice and drum vocabulary")
+    try check(
+      suggestions(#"note("d4 |")"#).contains("{d4 e4 f4, a4 b4}%4")
+        && suggestions(#"note("d4").s("gu|")"#).contains("guqin")
+        && suggestions(#"note("{d4 e4 f4, a4 b4}%|")"#).contains("4")
+        && suggestions(#"s("bd!|")"#).contains("3")
+        && suggestions("stack(note(60).slow(2)).fa|") == ["fast"]
+        && suggestions("stack(note(60)).fast(2).|").isEmpty, "polymeter, new voices and stack speed")
+    for voice in StrudelGuide3.voices {
+      let pitch = voice == "gm_timpani" || voice == "gm_tuba" ? 48 : 62
+      let input = "note(\(pitch)).s(\"\(voice)\")"
+      let project = try Strudel3.read(Data(input.utf8), cycles: 1)
+      try check(project.parts.first?.notes.first?.pitch == pitch, "import completion " + voice)
+    }
     var source = """
       // Jade Steps · four beats per cycle
       stack(

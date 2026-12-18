@@ -31,13 +31,16 @@ struct StrudelGuide3: Equatable {
   static let voices = [
     "piano", "guitar", "bass", "gm_piano", "gm_acoustic_guitar_nylon",
     "gm_acoustic_bass", "gm_church_organ", "gm_orchestral_harp", "gm_violin", "gm_viola",
-    "gm_cello", "gm_contrabass", "gm_flute",
+    "gm_cello", "gm_contrabass", "gm_flute", "gm_oboe", "gm_clarinet", "gm_bassoon",
+    "gm_french_horn", "gm_trumpet", "gm_trombone", "gm_tuba", "gm_timpani", "gm_accordion",
+    "gm_harmonica", "gm_harpsichord", "gm_celesta", "gm_overdriven_guitar", "gm_distortion_guitar",
+    "guzheng", "erhu", "guqin", "pipa",
   ]
   static let token = try! NSRegularExpression(
     pattern:
       #"//[^\r\n]*|"[^"\r\n]*"?|'[^'\r\n]*'?|[A-Za-z_][A-Za-z_0-9]*|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|\S"#
   )
-  static let punctuation = try! NSRegularExpression(pattern: #"[\[\]<>~,@*]"#)
+  static let punctuation = try! NSRegularExpression(pattern: #"[\[\]<>~,@*{}%!]|(?<=\s)_"#)
 
   static func guide(_ text: String, _ selection: NSRange) -> Self {
     let ns = text as NSString
@@ -96,7 +99,10 @@ struct StrudelGuide3: Equatable {
         }
         if previous == "setcpm" { tempo = true }
       } else if value == ")" {
-        if let closed = calls.popLast(), closed == "stack" { root = "stack" }
+        if let closed = calls.popLast(), closed == "stack" {
+          root = "stack"
+          applied = []
+        }
       }
       if value != "(" { dot = previous == "." }
       previous = value
@@ -105,14 +111,25 @@ struct StrudelGuide3: Equatable {
     let arg = calls.last ?? ""
     let drum = root == "s" || root == "sound"
     if literal {
+      if (arg == "note" || drum) && start > 0 {
+        let numbers = ["2", "3", "4", "6", "8"]
+        switch ns.character(at: start - 1) {
+        case 37: return literals(tr("每周期步数 1–64", "Steps per cycle 1–64"), numbers)  // %
+        case 33: return literals(tr("复写次数 1–64", "Copies 1–64"), numbers)  // !
+        case 42: return literals(tr("倍速 1–64", "Speed 1–64"), numbers)  // *
+        case 64: return literals(tr("时值权重 1–64", "Weight 1–64"), numbers)  // @
+        default: break
+        }
+      }
       if arg == "note" {
         return literals(
           tr("音名或 MIDI 0–127 · ~ 休止 · [] 细分", "Pitch or MIDI 0–127 · ~ rest · [] subdivision"),
-          ["c4", "d4", "e4", "f4", "g4", "a4", "b4", "c5", "~", "[c4 e4]", "<d4 a4>"])
+          ["c4", "d4", "e4", "f4", "g4", "a4", "b4", "c5", "~", "[c4 e4]", "<d4 a4>",
+            "[d4 e4 f4]", "d4 _ e4", "a4!3", "{d4 e4 f4, a4 b4}%4"])
       }
       if arg == "s" || arg == "sound" {
         return drum
-          ? literals(tr("鼓组 · * 重复 · <> 轮换", "Drums · * repeat · <> alternate"), kits + ["~"])
+          ? literals(tr("鼓组 · * 重复 · <> 轮换", "Drums · * repeat · <> alternate"), kits + ["~", "{bd sd, hh ~ hh}%4"])
           : literals(tr("内置音色", "Built-in sound"), voices)
       }
       return general
@@ -122,6 +139,13 @@ struct StrudelGuide3: Equatable {
       Option(label, hasParen ? label : label + "(" + body + ")")
     }
     if previous == "." || (previous == ")" && root != "" && fragment.isEmpty) {
+      if root == "stack" {
+        if !applied.isDisjoint(with: ["slow", "fast"]) { return general }
+        let options = [call("fast", "2"), call("slow", "2")]
+        return offer(
+          tr("整体变速 · 整数 1–64", "Stack speed · integer 1–64"),
+          previous == ")" ? options.map { Option("." + $0.label, "." + $0.insert) } : options)
+      }
       guard ["note", "s", "sound"].contains(root) else { return general }
       var items = [Option]()
       if !drum && applied.isDisjoint(with: ["s", "sound"]) {

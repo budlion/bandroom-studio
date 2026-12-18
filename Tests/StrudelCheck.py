@@ -8,6 +8,7 @@ import wave
 
 binary = Path(sys.argv[1]).resolve(strict=True)
 fixture = Path(__file__).resolve().parents[1] / 'Examples/Canon.strudel'
+poly = Path(__file__).resolve().with_name('Counterpoint.strudel')
 sequence = 0
 
 
@@ -43,7 +44,35 @@ with tempfile.TemporaryDirectory() as tmp:
     assert call(project, mode='strudel-source').read_bytes() == fixture.read_bytes()
     assert events(call(call(project, mode='strudel'))) == events(project)
     print("PASS Strudel Canon • 56 notes, three tracks, original and generated round trips")
+    polymeter = call(poly)
+    parts = read(polymeter)['parts']
+    assert [(p['instrument'], len(p['notes'])) for p in parts] == [
+        (14, 64), (15, 40), (16, 64), (17, 16), (18, 32), (19, 6), (20, 16), (21, 40),
+        (22, 32), (23, 32), (26, 112), (28, 64), (40, 56), (41, 24), (7, 22), (8, 40),
+        (79, 24), (80, 48)]
+    assert call(polymeter, mode='strudel-source').read_bytes() == poly.read_bytes()
+    assert events(call(call(polymeter, mode='strudel'))) == events(polymeter)
+    # Three steps against two at four steps per cycle. The first voice must
+    # continue at E on the second cycle, without restarting on D at the bar.
+    assert [(n['pitch'], n['start']) for n in parts[0]['notes'][:10]] == [
+        (62, 0), (69, 0), (64, 1), (71, 1), (65, 2), (69, 2), (62, 3), (71, 3), (64, 4), (69, 4)]
+    assert [round(n['duration'], 8) for n in parts[2]['notes'][:8]] == [round(2/3, 8)]*3 + [0.4]*5
+    assert [n['duration'] for n in parts[3]['notes'][:2]] == [3, 1]
+    assert [n['start'] for n in parts[5]['notes']] == [0, 8, 12, 16, 24, 28]
+    # Replication copies the current alternation, speed advances it.
+    assert [n['pitch'] for n in parts[8]['notes'][:4]] == [62, 62, 62, 65]
+    assert [n['pitch'] for n in parts[9]['notes'][:4]] == [62, 64, 62, 65]
+    print("PASS Strudel Counterpoint • 732 notes, 18 voices, polymeter, tuplets, ties and nested speed")
     pattern = root / 'source.strudel'
+    pattern.write_text('s("{bd sd, hh ~ hh}%4")')
+    drums = call(pattern, '--cycles', '2')
+    assert len(events(drums)) == 13
+    assert events(call(call(drums, mode='strudel'))) == events(drums)
+    pattern.write_text('note("d4 _ c4").slow(2)')
+    call(pattern, '--cycles', '1', reject=True)
+    pattern.write_text('note("{e4 f4, g4 a4}%4")')
+    inserted = call(project, '--strudel', pattern, '--cycles', '1', '--start-bar', '3')
+    assert [n['start'] for n in read(inserted)['parts'][-1]['notes']] == [12, 12, 13, 13, 14, 14, 15, 15]
     pattern.write_bytes('// 春江 🎶\r\nstack(note("d4 ~ [f#4 a4] <e4 g4>").s("piano"), s("bd [sd hh] hh*2"))\r\n'.encode())
     added = call(project, '--strudel', pattern, '--start-bar', '2', '--cycles', '2')
     extra = read(added)['parts'][3:]
@@ -81,6 +110,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 b'note(60).room(1)', b'note(60).s("unknown")', b's("kick")', b'note("~")',
                 b'note("c4").slow(9)', b'note("[c4")', b'note(60).velocity(2)', b'note(60).late(1)',
                 b'note("c4") /* unsupported */', b'note("[[c4*64]*64]*64")', b'note("[[~*64]*64]*64")',
+                b'note("{c4 d4, e4 f4}%0")', b'note("{c4}%65")', b'note("{c4}%")', b'note("{c4,}")',
+                b'note("c4!0")', b'note("c4!65")', b'note("c4_")', b'note("_ c4")', b'note("c4 _65")',
+                b'note("c4!3 _")', b'note("[[~!64]!64]!64")', b'note("{{~}%64}%64").fast(64)',
+                b'stack(note("c4").fast(8)).fast(9)', b'stack(note("c4")).fast(2).slow(2)',
+                b'note(48).s("erhu")', b'note(62).s("gm_unknown")',
                 b'note("' + b'[' * 20 + b'c4' + b']' * 20 + b'")']:
         pattern.write_bytes(bad)
         call(pattern, reject=True)

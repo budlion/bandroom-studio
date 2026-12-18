@@ -1,4 +1,4 @@
-// Optional reference comparison for the trusted Canon fixture only.
+// Optional reference comparison for the trusted Canon and Counterpoint fixtures only.
 // Run from a checkout with BR pointing to the built Bandroom CLI launcher.
 //
 // work=$(mktemp -d)
@@ -8,6 +8,8 @@
 // npm install --prefix "$work" --ignore-scripts --no-save --no-package-lock @strudel/core@1.3.0 @strudel/mini@1.3.0 acorn@8.19.2
 // node "$work/strudel-reference.mjs" Examples/Canon.strudel "$work/export/notes.strudel" "$work/import/project.json"
 //
+// Repeat with Tests/Counterpoint.strudel instead of Examples/Canon.strudel in a fresh work folder.
+// Place --counterpoint before the three filenames on the node command line for that comparison.
 // Strudel packages are development references. No app code or bundled JS is loaded.
 import assert from "node:assert/strict";
 import { readFileSync, statSync } from "node:fs";
@@ -18,11 +20,22 @@ import { mini } from "@strudel/mini";
 const cycles = 8;
 const beatsPerCycle = 4;
 const cpm = 24;
-const voices = new Map([["piano", 0], ["gm_cello", 11], ["gm_violin", 9]]);
-const counts = new Map([[0, 32], [11, 8], [9, 16]]);
+const args = process.argv.slice(2);
+const counterpoint = args[0] === "--counterpoint";
+if (counterpoint) args.shift();
+const tracks = counterpoint ? [
+  ["gm_oboe", 14, 64], ["gm_clarinet", 15, 40], ["gm_bassoon", 16, 64],
+  ["gm_french_horn", 17, 16], ["gm_trumpet", 18, 32], ["gm_trombone", 19, 6],
+  ["gm_tuba", 20, 16], ["gm_timpani", 21, 40], ["gm_accordion", 22, 32],
+  ["gm_harmonica", 23, 32], ["gm_harpsichord", 26, 112], ["gm_celesta", 28, 64],
+  ["gm_overdriven_guitar", 40, 56], ["gm_distortion_guitar", 41, 24],
+  ["guzheng", 7, 22], ["erhu", 8, 40], ["guqin", 79, 24], ["pipa", 80, 48],
+] : [["piano", 0, 32], ["gm_cello", 11, 8], ["gm_violin", 9, 16]];
+const voices = new Map(tracks.map(([name, id]) => [name, id]));
+const counts = new Map(tracks.map(([, id, n]) => [id, n]));
 
 function read(file) {
-  assert(statSync(file).size <= 128 * 1024, "Expected the small Canon fixture");
+  assert(statSync(file).size <= 256 * 1024, "Expected a small fixture");
   return readFileSync(file, "utf8");
 }
 
@@ -40,7 +53,7 @@ function pattern(expr, depth = 0) {
   if (fn.type === "Identifier") {
     if (fn.name === "stack") {
       const args = expr.arguments;
-      assert(depth === 0 ? args.length === 3 : depth === 2 && args.length <= 32 && args.length > 0,
+      assert(depth === 0 ? args.length === tracks.length : depth <= 3 && args.length <= 112 && args.length > 0,
         "Unexpected stack structure");
       return stack(...args.map(arg => pattern(arg, depth + 1)));
     }
@@ -51,7 +64,8 @@ function pattern(expr, depth = 0) {
       return note(pitch);
     }
     assert(typeof pitch === "string" && pitch.length <= 256 &&
-      /^<[a-g0-9#~ \[\]]+>$/.test(pitch), "Unsupported Canon mini-notation");
+      (counterpoint ? /^[a-g0-9#~ \[\]{}<>,@!_*%]+$/ : /^<[a-g0-9#~ \[\]]+>$/).test(pitch),
+      "Unexpected mini-notation");
     return note(mini(pitch));
   }
   assert(fn.type === "MemberExpression" && !fn.computed && !fn.optional &&
@@ -65,8 +79,11 @@ function pattern(expr, depth = 0) {
     case "velocity":
       assert(Number.isFinite(value) && value > 0 && value <= 1, "Invalid velocity");
       return base.velocity(value);
+    case "fast":
+      assert(counterpoint && value === 2, "Unexpected speed");
+      return base.fast(value);
     case "slow":
-      assert.equal(value, cycles, "The exported cycle period changed");
+      assert(value === cycles || (counterpoint && value === 2), "Unexpected period");
       return base.slow(value);
     case "late":
       assert(Number.isFinite(value) && value >= 0 && value < cycles, "Invalid offset");
@@ -89,7 +106,7 @@ function reference(source) {
     tempo.callee.name === "setcpm", "Expected setcpm");
   assert.equal(singleLiteral(tempo), cpm, "Unexpected tempo");
   assert(music.type === "CallExpression" && music.callee.type === "Identifier" &&
-    music.callee.name === "stack", "Expected a stack of three parts");
+    music.callee.name === "stack", "Expected a stack of parts");
   return pattern(music).queryArc(0, cycles).filter(h => h.hasOnset()).map(h => {
     const { note: pitch, velocity, clip = 1, s } = h.value;
     const begin = +h.whole.begin;
@@ -105,8 +122,10 @@ function reference(source) {
 }
 
 function order(a, b) {
-  return a.instrument - b.instrument || a.start - b.start || a.pitch - b.pitch ||
-    a.duration - b.duration || a.velocity - b.velocity;
+  // Simultaneous pitches may differ by a few ulps after fractional subdivisions.
+  // Order exact fields first. Compare the unrounded times below.
+  return a.instrument - b.instrument || a.pitch - b.pitch || a.velocity - b.velocity ||
+    a.start - b.start || a.duration - b.duration;
 }
 
 function compare(path, expected) {
@@ -127,8 +146,7 @@ function compare(path, expected) {
   console.log("PASS", path, actual.length, "onsets, pitch/velocity/voice exact, max beat error", maxError);
 }
 
-const args = process.argv.slice(2);
-assert.equal(args.length, 3, "Usage: node strudel-reference.mjs Canon.strudel notes.strudel project.json");
+assert.equal(args.length, 3, "Usage: node strudel-reference.mjs [--counterpoint] source.strudel notes.strudel project.json");
 const [original, exported, projectFile] = args;
 const project = JSON.parse(read(projectFile));
 assert.equal(project.bars.length, cycles);
@@ -138,6 +156,6 @@ assert.equal(project.parts.length, counts.size);
 assert.deepEqual(new Map(project.parts.map(p => [p.instrument, p.notes.length])), counts);
 const score = project.parts.flatMap(part =>
   part.notes.map(event => ({ ...event, instrument: part.instrument }))).sort(order);
-assert.equal(score.length, 56);
+assert.equal(score.length, tracks.reduce((sum, [, , count]) => sum + count, 0));
 compare(original, score);
 compare(exported, score);
