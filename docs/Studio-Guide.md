@@ -10,6 +10,8 @@ Press **Space** to play or stop a project on the Mac. Use **ZH** or **EN** in th
 
 Both PDF guides use the same page numbers. Start on page 3 to export your first mix, page 10 to route two guitars, page 12 to blend room and hall reverb, or page 17 to preview and apply agent edits. The architecture report covers project data, timing, signal flow, recovery and test coverage.
 
+The PDFs are earlier snapshots. This guide also covers [unreleased changes](../RELEASE_NOTES.md#unreleased) in source builds. Preview 3 users can skip the sections marked **From source**.
+
 ## Listen and explore
 
 These 30-second excerpts were rendered locally with the included sounds. Both arrangements draw on Pachelbel's Canon in D.
@@ -33,15 +35,44 @@ Choose **Play instruments** at the top right or under **Tone & FX**. You land on
 - **Notes → Bar edits** previews multi-track quantization, repeats and key changes. Repeats require equal beat lengths and copy whole notes with new IDs. Audio, automation and crossing sustains stay put. MIDI and MusicXML preserve major/minor declarations at barlines.
 - **Loop** repeats a bar range from the cached mix, with a hard cut and no overlapping tails. Edits clear the loop. Exports keep the entire song. **Versions** shows project and backup sizes.
 
+### From source · Record and find your way back
+
+- On a narrow screen choose **Instruments**. When playback and recording are stopped, **Focus** gives the full-screen piano more room. Choose **Controls** to bring the controls back. Look under the piano’s **More** (…) for key hints and practice.
+- Stop recording to queue a recovery draft. Use the down-arrow save button to update the saved performance. **Studio** checks the draft before leaving. If saving fails, stay on the performance desk and retry. Reopening that style restores the draft first. To bring the whole song across, choose **Project → Copy current song from the performance desk**. This saves a version of the current project and opens the performance in its place. To record notes directly into the production project, use **Record → MIDI keyboard** there.
+- On the production desk, tap the bar number to jump to a bar or adjust zoom. **Fit song** shows the full timeline. On a narrow screen, extra actions are under **More**. In the blueprint overview, tap a pedal to zoom in and edit its controls.
+
 ### Audition a phrase with AI Arrange
 
 1. Open **Project → Demos → Jade Steps**. Choose [AI Arrange](images/Arrange.png), then **Zheng & erhu · 49–52**. Unchecked tracks and notes crossing the selection are locked.
 2. Choose **More space** and press **Prepare alternatives**. A thins the guzheng. B moves the erhu into gaps in the flute line. The combined take has its own render because the parts share effects. Conflicting changes cannot be combined.
 3. Inspect the note changes, loudness and true peak. Listen to the original and the takes. Monitoring only attenuates. WAV exports retain the measured levels. Finish playback or confirm listening to that exact WAV externally before **Keep this take**. One undo restores the source. **Discard all** leaves the project untouched.
 
-Local rules work offline. Optional requests can select space, call and response, a softer touch or a crescendo. On supported devices with an available Apple on-device model, opt in to classify the request text only. The app identifies the planner actually used. Unsupported answers fall back to local rules. Audio Units are excluded from proposal playback. Selections including listening context must fit within 90 seconds.
+Local rules work offline. Optional requests can select space, call and response, a softer touch or a crescendo. On supported devices with an available Apple on-device model, opt in to classify the request text only. The app identifies the planner actually used.
+
+**From source** · Check the bars and tracks first. An empty circle marks an available track. A lock marks a track you cannot select. Type one positive request, such as “softer”, or leave the field empty to use the picker. If the app asks you to clarify, rephrase or choose **Clear text and use the picker**.
+
+Set **Compare at bar**, select a take and press **Listen from this bar**. Switch takes and press it again. These short comparisons do not qualify a take for acceptance. Choose **Listen in full** for the take you want to keep, or listen to its exact exported WAV and confirm.
+
+If preview is blocked, check mute, solo and faders. Remove Audio Units in a copy of the project. Try a phrase under 85 seconds to allow for the 90-second limit with context. A nearly silent take or one that matches the original audio sample for sample cannot be kept.
 
 On Mac, **Invite a local agent** opens a separate five-minute, one-proposal session. Any process under your account can read the authorized note data while it is open. The session cannot run scripts, play, save or apply. Keep full local control off during this handoff. See the [proposal protocol](../bandroom-studio/references/production.md) and [evaluation plan](https://github.com/budlion/bandroom-studio/issues/7).
+
+### From source · Turn a Strudel pattern into tracks
+
+Open **Project → Script editor · JS / Strudel → Strudel**. Try the included example. Set **Bar** to 1 and **cycles** to 2 in a project with at least eight quarter notes available.
+
+```js
+stack(
+  note("d4 ~ [f#4 a4] <e4 g4>").s("piano"),
+  s("bd [hh hh] sd hh")
+)
+```
+
+1. Press **Preview**, then **Listen**. The piano ends on E the first time and G the second. You hear the new tracks alone. Each cycle spans four quarter notes in any meter. Omit `setcpm` to follow project tempo.
+2. Type part of an instrument name inside the quotes after `.s(` and choose a suggestion below the editor. Swipe horizontally for more choices. Preview again. **Add tracks** commits the preview in one undoable step. If the parts disappear in the full mix, check for soloed tracks.
+3. **Export** offers the editor draft, the last imported source, the project’s current notes or a WAV of the new tracks. Earlier source stays as imported after note edits. Save project JSON to retain recordings, effects and mix settings.
+
+The [supported subset](Strudel.md) reads patterns as data. Use 1–64 cycles within the song, up to 8,192 expanded notes and 90 seconds for an in-app preview. Files must be UTF-8 and at most 256 KiB. Above 32,768 UTF-16 units the editor switches to plain text. Suggestions pause beyond that position. Editing and validation still work. Current-note export requires mapped instruments, constant-tempo 4/4, up to 64 bars and 2,048 notes, with no audio clips or unsupported articulations.
 
 ## Connect an audio interface or MIDI keyboard
 
@@ -108,6 +139,13 @@ Open `mix.wav` to listen or load `project.json` to keep editing. The default exp
 For a listening copy, `--only mix` creates just `mix.wav`. Use **Master → WAV tail** or `--tail` to let effects decay for up to 12 seconds after the final bar, within the 15-minute limit. With `--only audio` the folder also contains the editable project, including embedded media.
 
 For remixing, run `"$BR" studio --from rock --only audio --remix --tail 3 --out exports/remix`. The `remix/` subdirectory includes aligned stereo 44.1 kHz float32 dry stems, shared A/B wet returns, a pre-master reference and a manifest. Sum the dry files and both returns at unity gain to compare with the reference. Do not include the reference or mastered mix in the sum. Use a new destination. The project and manifest can include private material.
+
+**From source** · Save the example above as `phrase.strudel`. Try either command with a fresh output folder. The second starts at bar 5 because the CLI counts from zero.
+
+```sh
+"$BR" studio --from phrase.strudel --cycles 2 --only mix --out exports/pattern
+"$BR" studio --from project.json --strudel phrase.strudel --start-bar 4 --cycles 2 --only project --out exports/layered
+```
 
 ### Write your own part
 

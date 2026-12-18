@@ -5,7 +5,11 @@ import UniformTypeIdentifiers
 final class Vault3 {
   let folder: URL
   let io = DispatchQueue(label: "studio.bandroom.vault", qos: .utility)
-  init(_ url: URL) { folder = url }
+  private let byteLimit: Int
+  init(_ url: URL, byteLimit: Int = Opus.maxProjectBytes) {
+    folder = url
+    self.byteLimit = byteLimit
+  }
   var current: URL { folder.appendingPathComponent("current.json") }
   var backup: URL { folder.appendingPathComponent("previous.json") }
   func sizes() -> [String: Int64] {
@@ -28,7 +32,7 @@ final class Vault3 {
   func store(_ score: Opus, version: Bool = false) throws {
     let fm = FileManager.default
     try fm.createDirectory(at: folder, withIntermediateDirectories: true)
-    let data = try score.data3()
+    let data = try score.data3(limit: byteLimit)
     if version {
       let formatter = DateFormatter()
       formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"

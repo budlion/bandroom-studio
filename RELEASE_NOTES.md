@@ -1,3 +1,31 @@
+# Bandroom Studio release notes
+
+## Unreleased
+
+These changes are available in source builds. The Preview 3 downloads are unchanged.
+
+- **Performance desk** — Stop recording to keep a recovery draft. Save directly in the full-screen instrument view. Returning to Studio leaves the production project untouched. Track exports retain the original track name if you switch tracks during rendering.
+- **Small screens** — Use **More** for extra tools, tap the bar number to jump or zoom, and choose **Focus** to give the piano more room. Tap a pedal in the blueprint overview to zoom in.
+- **AI Arrange** — Compare takes from the same bar. The editor asks for clarification when it detects a negative or conflicting request. It flags muted selections, Audio Units and oversized previews, and blocks silent or identical renders from acceptance.
+- **Strudel** — [Preview finite patterns](docs/Strudel.md) in the script editor, audition new tracks in isolation and add them with one undo point. The Mac CLI can read and write `.strudel` files. This subset uses local instruments and does not run arbitrary JavaScript.
+
+- **Recovery and delivery** — Oversized projects fail before backup rotation. The merge checks now retain test evidence, compare documentation changes and validate the extracted Skill and examples.
+
+### 尚未发布
+
+以下变更需从源码构建。预览版 3 的下载包保持不变。
+
+- **演奏台**　停止录音后保留恢复草稿，全屏也能手动保存。返回制作台时，制作台工程保持原样。分轨渲染中切换音轨，导出文件仍沿用原轨名称。
+- **小屏操作**　「更多」收纳次要工具。点小节号可跳转或缩放，钢琴「专注」模式为琴键腾出空间。在蓝图全图点节点即可放大编辑。
+- **AI 编曲**　可从同一小节对比不同版本。检测到否定或冲突时会请你澄清，选轨静音、含 Audio Units 或试听超时长时会提示。近乎无声或与原版音频相同的方案无法采纳。
+- **Strudel**　在脚本编辑器中[预览有限周期的乐句](docs/Strudel.md)，单听新增轨道，写入后可一步撤销。Mac 命令行支持读写 `.strudel`。当前子集使用本地音源，不执行任意 JavaScript。
+
+- **恢复与交付**　编码后超过上限的工程会在轮换备份前停止保存。合并检查保留回归结果，核对文档更新并验证解压后的 Skill 和示例。
+
+[English guide](docs/Studio-Guide.md) · [中文使用说明](docs/Getting-Started.zh-CN.md) · [Engineering review](docs/Engineering-Review.md) · [Verification](docs/Verification.md)
+
+---
+
 # Bandroom Studio 3.0.0-preview.3
 
 18 December 2026 · [简体中文](#简体中文) · [Previous release](https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0-preview.2) · [All changes](https://github.com/budlion/bandroom-studio/compare/v3.0.0-preview.2...v3.0.0-preview.3)

@@ -338,6 +338,21 @@ import SwiftUI
       return
     }
     try checkCompactLayout(check)
+    let boundary = folder.appendingPathComponent("limits")
+    let savedScore = Opus()
+    let bytes = try savedScore.data3()
+    let limited = Vault3(boundary, byteLimit: bytes.count)
+    try limited.store(savedScore)
+    var edited = savedScore
+    edited.title += " + one edit"
+    for version in [false, true] {
+      var refused = false
+      do { try limited.store(edited, version: version) } catch is OpusError { refused = true }
+      let remaining = try Data(contentsOf: limited.current)
+      try check(refused && remaining == bytes && limited.load()?.0 == savedScore
+        && limited.versions().isEmpty && edited.title.hasSuffix("one edit"),
+        "Reject oversized save before rotation or version creation (version=\(version))")
+    }
     try checkWAVTail(check)
     try checkPianoHints(check)
     try checkTempoBridge(check)
@@ -497,8 +512,11 @@ import SwiftUI
               to: root.appendingPathComponent(name))
           }
           var samples: [Int] = []
-          for y in stride(from: 12, to: bitmap.pixelsHigh, by: 29) {
-            for x in stride(from: 12, to: bitmap.pixelsWide, by: 31) {
+          // Narrow keyboards have large intentionally monochrome key faces.
+          // Sample the surrounding rails and controls at a finer resolution.
+          let small = width < 500
+          for y in stride(from: 5, to: bitmap.pixelsHigh, by: small ? 9 : 29) {
+            for x in stride(from: 4, to: bitmap.pixelsWide, by: small ? 11 : 31) {
               guard let c = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else {
                 throw Failure.invalid
               }
@@ -510,8 +528,14 @@ import SwiftUI
             && d.undo == undo && d.redo == redo && d.tab == 2, label + " preserved the session")
         }
         func changed(_ a: Int, _ b: Int) -> Double {
-          let delta = zip(images[a], images[b]).filter { abs($0 - $1) > 12 }.count
-          return Double(delta) / Double(max(1, images[a].count))
+          let lhs = images[a], rhs = images[b]
+          guard !lhs.isEmpty && lhs.count == rhs.count else { return 0 }
+          // Count pixels, not channels. A hue change can preserve a channel.
+          var delta = 0
+          for offset in stride(from: 0, to: lhs.count, by: 3) {
+            if (offset..<(offset + 3)).contains(where: { abs(lhs[$0] - rhs[$0]) > 12 }) { delta += 1 }
+          }
+          return Double(delta) / Double(lhs.count / 3)
         }
         for i in palettes.indices {
           for j in 0..<i {

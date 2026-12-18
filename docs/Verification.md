@@ -1,0 +1,89 @@
+# Verifying Bandroom Studio
+
+Run the checks on a Mac with a logged-in desktop, full Xcode selected, the iOS Simulator platform and Python 3. Install qpdf to include PDF syntax checks. Without qpdf, the repository check only checks PDF headers. Use a clean checkout with the proposed changes committed and the base commit available locally. The documentation comparison reads the committed diff, while Xcode compiles files on disk.
+
+## Before merging
+
+Run from the repository root. Replace `origin/main` if the change targets another branch.
+
+```sh
+base=$(git merge-base HEAD origin/main)
+BANDROOM_GATE_DIR="$TMPDIR" bash scripts/merge-gate.sh "$base"
+```
+
+Each run creates a fresh `bandroom-gate.*` directory in the chosen parent and prints its path. Choose a persistent folder outside the checkout for longer retention. Open `Report.md` for the commit, status, duration and log links. The first failed command stops the run and returns its exit status. The report, completed log files and available screenshots survive a failure. A missing stage has not run. Fix the first failure, rerun that check, then rerun the gate against the same base. For the standalone package command below, first create a private output parent using `work=$(mktemp -d)`.
+
+| Stage | Check | Passing evidence |
+| --- | --- | --- |
+| Repository | `python3 -I scripts/check-repository.py` | Git file modes, local links, shell syntax, sample ranges and PDF checks pass. |
+| Documentation rules | `python3 -I scripts/check-docs.py --self-test` | The fixtures catch missing guides, tests and agent references, and reject invalid exceptions. |
+| Documentation diff | `python3 -I scripts/check-docs.py --base "$base"` | The committed diff includes the guides, release notes, tests and protocol or delivery updates required by the change. Read the actual wording in both guides. |
+| Documentation bundle | `python3 -I scripts/check-bundle.py --self-test` | A missing local link fails, staged links resolve, and a second pass leaves the result unchanged. |
+| Release verification | `bash scripts/verify.sh --with-ios` | macOS and generic iOS Simulator Release builds succeed and the checks below finish. |
+| Appearance | `bash Tests/studio3.sh --themes` | The default is purple. Nine skins differ, restoring a skin restores its colors, and switching skins preserves the session. Compare the screenshots under `themes/`. |
+| Packaging | `bash scripts/package.sh 3.0.0-dev.1 "$work/packages"` | Three archives and `SHA256SUMS` are present in a fresh directory. The package check verifies architecture, assets, archive integrity and an export via the extracted Skill. |
+
+The gate builds unsigned artifacts locally. It creates no release or tag. The simulator build checks compilation. Launch the app separately for touch, layout and playback checks.
+
+## Reproduce one regression
+
+Use `bash scripts/verify.sh` for the macOS suite alone. It creates a disposable checkout with the scripted examples, keeps preferences and test builds isolated, and cleans up on exit. For the gate, `stress.json` contains CLI measurements. The `diagnostics/` folder receives the editor images, private test host logs and DSP report when available. For a standalone run, set `BANDROOM_REPORT` to a file path and `BANDROOM_DIAGNOSTICS` to a new directory path.
+
+For individual CLI checks, point `binary` at the executable inside a built macOS app. Use a fresh output directory for each run.
+
+```sh
+work=$(mktemp -d "${TMPDIR:-/tmp}/bandroom-check.XXXXXXXX")
+binary="/absolute/path/to/Bandroom.app/Contents/MacOS/Bandroom"
+test -x "$binary"
+```
+
+| Run | What to check |
+| --- | --- |
+| `python3 -I Tests/StrudelCheck.py "$binary"` | The Canon example yields three tracks, 56 notes and eight bars at 96 BPM. The source round trip preserves bytes. The generated pattern preserves note events after an edit. Tempo conflicts, invalid options, unsupported syntax and out-of-bounds imports leave no output. |
+| `python3 -I Tests/Stress3.py "$binary" "$work/stress.json"` | Read `passed`, `failures` and repeat hashes. Check the 96-track export, concurrent work, rejected inputs, MusicXML round trip and WAV formats. |
+| `bash Tests/check-modules.sh` | Synthetic audio input and MIDI events, disconnects, score exchange and printable notation pass. |
+| `bash Tests/render3.sh` | Offline mixing, effects, samples and WAV format checks pass. |
+| `bash Tests/ideas3.sh` | Proposal permissions, selection bounds, audition, one-step undo, stale revisions, loop behavior and graph geometry pass. |
+| `DEST="$work/editor" bash Tests/editor.sh` | Contextual completion, selection, plain typing, undo and redo, IME composition and skin changes preserve text. Compare `Editor.png` and `EditorLight.png`. |
+| `bash Tests/recovery.sh` | Audition leaves no empty track. Return and Stop save in-progress notes. Relaunch restores the latest draft. A bad draft falls back to the manual save. A failed write keeps the performance open. A stem export uses the track selected at export time. |
+| `bash Tests/stress.sh` | Check `correctness`, block timing, peak RSS and the 64-voice effects cases. Compare the same machine, OS, buffer sizes and background load between runs. Timing counts are diagnostics. |
+
+### Live control and render stability
+
+Run the following pairs in order. Each client needs its own compiled host and fixtures under the same `DEST`. The test hosts use temporary private sockets. Leave the app's local agent setting alone.
+
+```sh
+DEST="$work/stage" bash Tests/run.sh --callback
+DEST="$work/stage" BANDROOM_BIN="$binary" bash Tests/live.sh
+DEST="$work/studio" bash Tests/studio3.sh
+DEST="$work/studio" BANDROOM_BIN="$binary" bash Tests/live3.sh
+"$binary" --cli studio --from demo --only project --out "$work/fixture"
+DEST="$work/loop" bash Tests/loop3.sh "$work/fixture/project.json"
+```
+
+- The performance suite checks keyboard coverage, pitch detection, WAV and MIDI export, scripting, pedal routing and stereo transitions. Both offline audio callbacks should render finite samples.
+- The performance client exercises transport, track selection, looping and undo. Invalid commands and access to voice recordings must fail.
+- The Studio suite checks tempo and bar edits, navigation, MIDI, practice, WAV tails and undo. Its client tests redacted media, preview without mutation, transaction rollback and stale edits.
+- The loop check renders one frozen project 16 times at 48 kHz and 24 bits. Every WAV must have the same SHA-256 within the run. Inspect per-round time and memory after release for a sustained upward trend.
+
+For extended testing, `bash Tests/stress.sh --soak` repeats the Canon workflow 40 times. Use `bash Tests/idea-bench.sh --output "$work/auditions" --iterations 5` to compare raw and loudness-matched proposal audio. On a Mac with Apple's Audio Units, run `bash Tests/render3.sh --apple-au` for the additional instrument and delay checks.
+
+## Manual checks
+
+Use a copy of a demo project. Record the commit, platform, window size, language and skin. Mark hardware checks as untested when the device is unavailable.
+
+| Area | Steps and expected behavior |
+| --- | --- |
+| Compact Studio | Inspect the 390 × 825 Compact screenshot, then use a narrow window or phone. Switch between English and Chinese. Find Instruments, AI Arrange, Blueprint, Undo and the More menu. Open every editor from the tool row. No action should require guessing that a clipped row scrolls. |
+| Timeline | Open the 57-bar demo. Click the bar number, enter 49 and confirm. The playhead should land on bar 49. Try 0 and 58, then zoom and fit the song. Invalid input must stay disabled. Labels should remain separate at either edge. |
+| Piano | Open Instruments, select piano and use two rows. Compare SplitKeys and FocusedKeys at 390 × 424. Focus should give the keys more space. Change octave, toggle hints, hold a chord, then release all notes. Restore Controls and record. Stop and return must remain reachable while recording. |
+| Recovery | Save a performance. Record a new note and return while holding it. Reopen the app. Confirm the take can be recovered, the prior manual save remains intact and the production score is unchanged. Save again and verify the new version after relaunch. |
+| Blueprint | Fit a long pedal chain, tap a node to zoom and resize or rotate the workspace. Check that the same node stays centered. Drag it, undo the first drag and redo. Patch across the viewport, then try a feedback loop. Confirm the valid cable survives and the cycle is rejected. |
+| Strudel | Open `Examples/Canon.strudel` as a project. Open Script, select Strudel and load the same file at bar 1 for eight cycles. Preview and listen to the three new tracks. Edit a pitch. Listen and Add tracks must stay disabled until you preview again. Add the tracks once, undo once and compare the originals. Edit a project note, then export the last imported source and current project notes separately. Only the notes export should reflect that edit. |
+| Text editing | Open Strudel, type `no` and accept `note`. Try the drum and voice name suggestions. Add a Chinese comment with an IME, undo, redo and change the skin. The composition, caret and text should survive without duplicate characters or smart quotes. |
+| AI Arrange | Select a few bars and a single track. Try an ambiguous request such as “do not soften”. Expect clarification. Choose an explicit action, inspect the changed notes and compare the original and candidate over the same range. Switch takes at one marker. A short comparison must leave acceptance disabled. Listen through before accepting. One undo should restore the source. |
+| Mixer and exports | Mute and solo adjacent tracks on the touch screen. Confirm only the intended control changes. Start a stem export, change selection and verify the filename and audio against the initial track. Compare a dry ending with a reverb tail enabled. |
+| Accessibility | Enable VoiceOver. Navigate the toolbar, piano, recording controls and blueprint ports. Confirm the spoken names, selected states and focus order. With Reduce Motion enabled, verify that zoom and palette changes finish without leaving controls blocked. |
+| Hardware | With monitoring off and playback stopped, run `bash Tests/check-modules.sh --hardware`. Use exact names with `--probe-midi "PORT NAME"` or `--probe-output "DEVICE NAME"`. In the app, select the interface and keyboard, play varied velocities and sustain, then unplug the keyboard. Check for stuck notes and test reconnection. Audibly verify the intended output at low volume. |
+
+A successful device probe checks connection or routing only. Record the actual sample rate, channel pair, audible glitches and any measured round-trip latency separately. Review logs and screenshots for personal information before sharing them.

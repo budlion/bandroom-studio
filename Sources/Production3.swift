@@ -82,10 +82,14 @@ extension Opus {
       return try read(data)
     }
   }
-  func data3() throws -> Data {
+  func data3(limit: Int = Opus.maxProjectBytes) throws -> Data {
     let e = JSONEncoder()
     e.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-    return try e.encode(self)
+    let data = try e.encode(self)
+    guard data.count <= min(limit, Opus.maxProjectBytes) else {
+      throw OpusError("工程文件过大，请减少内嵌媒体。 Project too large. Reduce embedded media.")
+    }
+    return data
   }
   func differences(_ old: Opus, english: Bool = false) -> [String] {
     // The CLI and the live editing protocol keep their original, locale-independent summaries.
@@ -225,7 +229,7 @@ extension Opus {
 }
 enum Files3 {
   static func read(_ url: URL) throws -> Data {
-    guard (try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) <= 270 * 1024 * 1024
+    guard (try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) <= Opus.maxProjectBytes
     else { throw OpusError("文件过大") }
     return try Data(contentsOf: url, options: .mappedIfSafe)
   }

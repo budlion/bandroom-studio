@@ -25,6 +25,7 @@ check_empty() {
 check_empty
 cd "$(dirname "$0")/.."
 repo=$PWD
+commit=$(git rev-parse --verify HEAD)
 scratch=$(cd "${TMPDIR:-/tmp}" && mktemp -d "$PWD/bandroom-package.XXXXXXXX")
 trap 'rm -rf -- "$scratch"' EXIT
 export HOME="$scratch/home" CFFIXED_USER_HOME="$scratch/home" TMPDIR="$scratch/tmp/"
@@ -47,6 +48,9 @@ archive() {
   mkdir -p "$dir/Art"
   cp "$repo"/{LICENSE,NOTICE,THIRD_PARTY_NOTICES.md} "$dir/"
   cp "$repo"/Art/*.txt "$dir/Art/"
+  if [[ "$1" == "$kit" ]]; then
+    python3 -I "$repo/scripts/check-bundle.py" "$dir" --commit "$commit"
+  fi
   ditto -c -k --keepParent --norsrc --noacl --noextattr "$dir" "$zip"
   unzip -tq "$zip"
 }
@@ -90,12 +94,13 @@ mkdir -p "$docs/docs"/{pdf,audio,images} "$docs/bandroom-studio"/{agents,referen
 cp README.md CONTRIBUTING.md RELEASE_NOTES.md "$docs/"
 cp docs/Getting-Started.zh-CN.md docs/RELEASING.md "$docs/docs/"
 cp docs/Interaction-Motion.md docs/Studio-Guide.md "$docs/docs/"
+cp docs/{Engineering-Review,Verification,Strudel}.md "$docs/docs/"
 cp docs/images/{Bandroom.svg,Session.png} "$docs/docs/images/"
 cp docs/pdf/Bandroom-Studio-{Architecture-zh-CN,Guide-en,Guide-zh-CN}.pdf "$docs/docs/pdf/"
 cp docs/images/{Automation,BlueprintEN,Mixer,Stage,PianoHints,CandyPurple,CandyPink,CandyBlue,CandyGreen,Celadon,Mint,Rose,Sky}.png "$docs/docs/images/"
 cp docs/images/{Arrange,LargeKeys,GraphWorkspace}.png "$docs/docs/images/"
 cp docs/audio/{Jiangyue,Twin}.mp3 "$docs/docs/audio/"
-cp Examples/*.js "$docs/Examples/"
+cp Examples/*.js Examples/*.strudel "$docs/Examples/"
 cp bandroom-studio/SKILL.md "$docs/bandroom-studio/"
 cp bandroom-studio/agents/openai.yaml "$docs/bandroom-studio/agents/"
 cp bandroom-studio/references/*.{md,js} "$docs/bandroom-studio/references/"
@@ -110,6 +115,10 @@ export BANDROOM_BIN="$scratch/check/$mac/Bandroom.app/Contents/MacOS/Bandroom"
 "$scratch/check/$kit/bandroom-studio/scripts/bandroom" studio --from demo \
   --out "$scratch/render" --only audio > "$scratch/report.json"
 [[ -s "$scratch/render/mix.wav" && -s "$scratch/render/project.json" ]]
+"$scratch/check/$kit/bandroom-studio/scripts/bandroom" studio \
+  --from "$scratch/check/$kit/Examples/Canon.strudel" --only strudel-source \
+  --out "$scratch/roundtrip" > "$scratch/strudel.json"
+cmp "$scratch/roundtrip/original.strudel" "$repo/Examples/Canon.strudel"
 shasum -a 256 ./*.zip > SHA256SUMS
 check_empty
 cp -n ./*.zip SHA256SUMS "$out/"

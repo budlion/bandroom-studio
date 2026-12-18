@@ -4,7 +4,7 @@
 
 | Event | Checks | Delivery |
 | --- | --- | --- |
-| Pull request to `main` or merge queue | Repository, builds and tests | Stress report only |
+| Pull request to `main` or merge queue | Repository, documentation diff, builds, tests, packaging and download integrity | Unsigned candidate and test artifacts |
 | Push to `main` or manual run | Same checks and packaging | Downloadable preview for seven days |
 | Push a version tag such as `v3.0.0-rc.1` | Same checks plus main-branch ancestry | Verified assets attached to an unpublished release draft |
 
@@ -14,9 +14,13 @@
 2. Open a successful run. Download the artifact named after the Bandroom Studio version. Extract the outer archive to a new folder.
 3. In that folder, run `shasum -a 256 -c SHA256SUMS`. Expect three successful checks. Compare the hashes with the delivery job summary. Stop if a checksum differs.
 
-The Mac ZIP contains an unsigned universal app for Apple silicon and Intel. The mobile ZIP targets an arm64 iOS Simulator only. The documentation ZIP includes both PDF guides, the architecture report, the agent skill, examples and audio excerpts. The stress report is a separate artifact retained for 14 days.
+The Mac ZIP contains an unsigned universal app for Apple silicon and Intel. The mobile ZIP targets an arm64 iOS Simulator only. The documentation ZIP includes both PDF guides, the architecture report, the agent skill, examples and audio excerpts. Verification logs, stress results and synthetic UI frames are retained for 14 days, including available diagnostics on failure. The aggregate **Merge gate** requires all five jobs to succeed. Select it as a required check in repository rules to enforce it on GitHub. A branch push to main verifies code after the push. Use a pull request or merge queue for checks before the update.
 
 The test builds have no Developer ID signature, notarization or App Store provisioning. macOS may block an unsigned downloaded app. For local development, [build from source](../README.md#build-and-run) with Xcode. Only load audio, scripts and plug-ins that you trust.
+
+## Before merging
+
+Use [the verification cases](Verification.md) and run `./scripts/merge-gate.sh "$(git merge-base HEAD origin/main)"` before updating main. Inspect both language guides, review the saved UI frames and record hardware or accessibility checks that still need an operator. The kit checks the shipped documentation links and verifies the extracted launcher against the Canon pattern.
 
 ## Reproduce locally
 

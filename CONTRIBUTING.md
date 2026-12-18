@@ -6,6 +6,10 @@ Tell us which platform, OS version and build you used. Include the smallest set 
 
 A short script or a few bars of MIDI often make a useful test case. Project files can embed recordings and samples. Remove private audio and local paths before sharing a project or log.
 
+## Before merging
+
+Read [the test cases](docs/Verification.md). From a clean candidate branch run `./scripts/merge-gate.sh "$(git merge-base HEAD origin/main)"`. Attach the report for the exact candidate. Preserve a summary of failures, their fixes and any manual checks still pending. The editor suite is available separately with `./Tests/editor.sh`. The Strudel reference comparison is optional and runs outside the app build.
+
 ## Build and test
 
 Use a Mac with full Xcode selected for command-line builds and Python 3 available. Open [Bandroom.xcodeproj](Bandroom.xcodeproj) and choose **Bandroom** for macOS 14+ or **BandroomMobile** for iOS 17+. Both targets share [Sources](Sources) and [Art](Art).
@@ -33,6 +37,7 @@ For a faster feedback cycle, run an individual check.
 | `./Tests/check-modules.sh` | Synthetic input, MIDI, MusicXML and printable scores |
 | `./Tests/render3.sh` | Offline mixing, sample playback, effects and WAV formats |
 | `./Tests/studio3.sh` | Studio edits, undo, scripting and session recovery on a Mac desktop |
+| `./Tests/recovery.sh` | Performance instruments, held notes, recovery, save errors and a stem export with a changing selection |
 | `./Tests/ideas3.sh` | Proposal permissions over a private test socket, stale edits, audition, undo, recovery, loops, keyboard hit targets and graph geometry |
 | `./Tests/idea-bench.sh --output /tmp/bandroom-auditions --iterations 5` | Optional Jade Steps rule-planning and four-way render benchmark with measured raw and matched WAVs |
 
@@ -54,3 +59,26 @@ See [release builds and drafts](docs/RELEASING.md) for downloadable artifacts an
 - Add a regression test for a bug fix. For UI changes, include a screenshot at the affected window or device size.
 - Keep builds, local sessions and personal Xcode settings out of the patch.
 - Contribute source under the [Apache License, Version 2.0](LICENSE). For new samples, artwork or third-party code, include the source, license and required credits alongside the files.
+
+## Keep changes and documentation together
+
+Read the [engineering review](docs/Engineering-Review.md) for the two session models, storage limits, test boundaries and release priorities. Compare a committed branch to its local merge base before opening a pull request. These scripts require only Python 3 and Git.
+
+```sh
+python3 -I scripts/check-docs.py --base "$(git merge-base HEAD origin/main)"
+python3 -I scripts/check-docs.py --self-test
+python3 -I scripts/check-bundle.py --self-test
+```
+
+| Change | Include in the same comparison |
+| --- | --- |
+| App source or scripting behavior | Update [English](docs/Studio-Guide.md) and [Chinese](docs/Getting-Started.zh-CN.md) guides, [release notes](RELEASE_NOTES.md) and a regression check in Tests. |
+| CLI, live control, scripting engine or agent launcher | Also update the [agent skill](bandroom-studio/SKILL.md) and the affected [protocol reference](bandroom-studio/references). Show one valid command and its failure behavior. |
+| Build verification, packaging or CI | Update this file or the [release process](docs/RELEASING.md). |
+| Documentation only | Review the links and translations. No app test is required by the path check. |
+
+The check compares committed paths through HEAD. A removed test or guide never counts as an update. On GitHub it reads the event base locally. With no event it uses the parent commit. A shallow history without a usable implicit base emits a warning. Passing an explicit base requires that commit to exist. The script never downloads history.
+
+For an internal change where a rule is inapplicable, explain the reason in the pull request. A reviewer can reproduce a scoped exception with `--waive 'guides=Internal type rename with identical controls'`. Use one named rule per exception and record the result. An exception on a local run does not disable CI. Use `--help` for rule names. The script checks paths. Reviewers still verify the meaning, translation and test result.
+
+After staging the documentation, examples, licenses and audio excerpts in a private folder outside the checkout, run `python3 -I scripts/check-bundle.py "$kit" --commit "$(git rev-parse HEAD)"` before zipping it. The check keeps local guide and image paths, converts source links to GitHub links at that commit and rejects missing local assets. It edits only the staged copy. See [release checks](docs/RELEASING.md) for the full packaging run.
