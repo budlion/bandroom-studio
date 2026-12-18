@@ -505,8 +505,8 @@ private struct Readout: ViewModifier {
 }
 
 extension View {
-  func rack(_ classical: Bool, band: Bool = false) -> some View {
-    padding(.horizontal, 11).padding(.vertical, 9)
+  func rack(_ classical: Bool, band: Bool = false, compactStage: Bool = false) -> some View {
+    padding(.horizontal, compactStage ? 6 : 11).padding(.vertical, compactStage ? 2 : 9)
       .background(SkinCabinet(classical: classical, band: band))
   }
   func lcd(_ size: CGFloat = 14) -> some View {
@@ -594,6 +594,7 @@ struct StageLayout3 {
 
   var compactBar: Bool { width >= 500 && (width < 1100 || height < 500) }
   var floatingPedals: Bool { height < 540 }
+  var shortStage: Bool { compactBar && floatingPedals }
 }
 
 struct Rack: View {
@@ -756,15 +757,17 @@ struct Rack: View {
     }
   }
   @AppStorage("bandroom.piano.focus") private var keysOnly = false
-  private var canFocusPiano: Bool {
-    s.full && s.track == 0 && s.mode == 0 && s.practice == nil && !s.running && !s.rec
+  @AppStorage("bandroom.strings.focus") private var stringsOnly = false
+  private var canFocus: Bool {
+    s.full && (s.track == 0 || s.track >= 5) && s.mode == 0 && s.practice == nil && !s.running && !s.rec
   }
+  private var focusEnabled: Bool { canFocus && (s.track == 0 ? keysOnly : stringsOnly) }
   private func focusButton(_ focusedKeys: Bool, icon: Bool = false) -> some View {
     pad(icon ? "" : focusedKeys ? s.l("控制", "Controls") : s.l("专注", "Focus"),
-      focusedKeys ? "slider.horizontal.3" : "viewfinder", focusedKeys, 32) {
+      focusedKeys ? "slider.horizontal.3" : "viewfinder", focusedKeys, 44) {
       s.releaseAll()
-      keysOnly.toggle()
-    }.accessibilityLabel(focusedKeys ? s.l("显示演奏控制", "Show controls") : s.l("专注弹奏", "Focus on keys"))
+      if s.track == 0 { keysOnly.toggle() } else { stringsOnly.toggle() }
+    }.accessibilityLabel(focusedKeys ? s.l("显示演奏控制", "Show controls") : s.l("专注弹奏", "Focus on playing"))
   }
 
   private func compactControls(_ rows: Int, width: CGFloat, focusedKeys: Bool) -> some View {
@@ -773,19 +776,19 @@ struct Rack: View {
       if focusedKeys {
         Spacer()
         focusButton(true)
-        pad("", "speaker.slash.fill") { s.releaseAll() }
+        pad("", "speaker.slash.fill", false, 44) { s.releaseAll() }
           .accessibilityLabel(s.l("全部松开", "All notes off"))
       } else {
-        pad("", "arrow.down.right.and.arrow.up.left") { s.full = false }
+        pad("", "arrow.down.right.and.arrow.up.left", false, 44) { s.full = false }
           .accessibilityLabel(s.l("显示编曲区", "Show tracks"))
         trackMenu(rows).frame(maxWidth: width < 900 ? 95 : 125)
-        pad("", "plus.circle.fill") { s.sheet = "library" }
+        pad("", "plus.circle.fill", false, 44) { s.sheet = "library" }
           .accessibilityLabel(s.l("乐器库", "Library"))
-        if canFocusPiano { focusButton(false, icon: width < 900) }
+        if canFocus { focusButton(false, icon: width < 900) }
         Spacer(minLength: 0)
         if width >= 960 { language }
         if width >= 870 { SkinChooser(skin: $skin, english: s.enMode, compact: true) }
-        playback(short: width < 800, showClock: width >= 620)
+        playback(short: width < 800, showClock: width >= 620, size: 44)
         Menu {
           if width < 800 {
             Button(s.l("回到开头", "Rewind")) { rewind() }
@@ -805,7 +808,7 @@ struct Rack: View {
           }
           Button(s.l("全部松开", "All notes off")) { s.releaseAll() }
         } label: {
-          face("", "ellipsis.circle")
+          face("", "ellipsis.circle", false, 44)
         }.fixedSize().accessibilityLabel(s.l("更多演奏控制", "More performance controls"))
       }
     }
@@ -813,21 +816,22 @@ struct Rack: View {
 
   private func stage(_ rows: Int, _ available: CGFloat, _ compact: Bool, _ layout: StageLayout3) -> some View {
     let singleBar = s.full && layout.compactBar
-    let focusedKeys = (compact || singleBar) && keysOnly && canFocusPiano
+    let focusedKeys = (compact || singleBar) && focusEnabled
     let popover = s.full && layout.floatingPedals
-    return VStack(spacing: 7) {
+    let compactStage = s.full && (compact || layout.shortStage) && s.practice == nil
+    return VStack(spacing: compactStage ? 2 : 7) {
       if singleBar && s.practice == nil {
         compactControls(rows, width: layout.width, focusedKeys: focusedKeys)
       } else if compact && s.practice == nil {
         HStack {
           backToStudio
           Spacer()
-          if canFocusPiano { focusButton(focusedKeys) }
+          if canFocus { focusButton(focusedKeys, icon: layout.width < 380) }
           if focusedKeys {
             pad("", "speaker.slash.fill", false, 32) { s.releaseAll() }
               .accessibilityLabel(s.l("全部松开", "All notes off"))
           } else if s.full {
-            if !canFocusPiano { language }
+            if !canFocus { language }
             SkinChooser(skin: $skin, english: s.enMode, compact: true)
             libraryButton
           }
@@ -847,17 +851,18 @@ struct Rack: View {
       }
       Group {
         if s.mode == 0 {
-          Instrument(s: s, computerOctave: computerOctave, focusedKeys: focusedKeys, floatingPedals: popover).simultaneousGesture(
-            TapGesture().onEnded { focused = true })
+          Instrument(s: s, computerOctave: computerOctave, focusedKeys: focusedKeys,
+            floatingPedals: popover, compactStage: compactStage)
+            .simultaneousGesture(TapGesture().onEnded { focused = true })
         } else if s.mode == 1 {
           Roll(s: s)
         } else {
           Transcribe(s: s)
         }
-      }.frame(height: available)
+      }.frame(height: compactStage && layout.shortStage ? nil : available)
         .settle3(s.mode, travel: 0)
         .settle3(s.track, travel: 0)
-    }.rack(classical)
+    }.rack(classical, compactStage: compactStage)
   }
   private var workspace: some View {
     GeometryReader { g in
@@ -871,9 +876,11 @@ struct Rack: View {
       let smallHeight = narrow ? 39.0 : board ? 34.0 : 41.0
       let timeHeight = s.fold ? 0 : Double(rows) * smallHeight + (narrow ? 163 : 129)
       let chrome = (twoLines ? 111.0 : 64.0) + (w > 810 ? 68.0 : 108.0) + (short ? 41.0 : 0)
-      let fullHeight = singleBar ? 94.0 : narrow ? (keysOnly && canFocusPiano ? 49.0 : 132.0) : 82.0
+      let fullHeight = singleBar ? 100.0 : narrow ? (focusEnabled ? 49.0 : 132.0) : 82.0
       let used: CGFloat = (s.full ? fullHeight : chrome + timeHeight + 88) + (board && !(s.full && layout.floatingPedals) ? 189 : 0)
       let available = max(board ? 185 : (s.full ? 210 : 292), g.size.height - used - (narrow && !singleBar ? 42 : 0) - (s.silent ? 26 : 0))
+      // Let the instrument fill exactly what is left after the transport and audio warning.
+      let fitStage = s.full && layout.shortStage && s.practice == nil
       ScrollView(.vertical, showsIndicators: false) {
         VStack(spacing: 8) {
           audioStatus
@@ -881,7 +888,8 @@ struct Rack: View {
           stage(rows, s.practice == nil ? available : clip(g.size.height - 335, 214, 400), narrow, layout)
             .settle3(s.practice != nil, .navigation, travel: 0)
         }.frame(width: s.practice == nil ? w : min(960, w))
-          .padding(.vertical, 11)
+          .padding(.vertical, fitStage ? 3 : 11)
+          .frame(height: fitStage ? g.size.height : nil)
           .frame(maxWidth: .infinity, minHeight: s.practice == nil ? nil : g.size.height)
       }.onAppear {
         if g.size.height < 500 && g.size.width > g.size.height { s.full = true }
@@ -1200,28 +1208,28 @@ struct Rack: View {
     s.select(s.track, s.song.loop ? s.song.lo : 0)
   }
   var transport: some View { playback(short: false) }
-  private func playback(short: Bool, showClock: Bool = true) -> some View {
+  private func playback(short: Bool, showClock: Bool = true, size: CGFloat = 38) -> some View {
     HStack(spacing: 5) {
       if !short {
-        pad("", "backward.end.fill", false, 38) { rewind() }
+        pad("", "backward.end.fill", false, size) { rewind() }
           .accessibilityLabel(s.l("回到开头", "Rewind"))
       }
-      pad("", s.running ? "pause.fill" : "play.fill", true, 38) { play() }
+      pad("", s.running ? "pause.fill" : "play.fill", true, size) { play() }
         .accessibilityLabel(s.running ? s.l("停止", "Stop") : s.l("播放", "Play"))
       Button {
         if s.running { s.stop() } else if s.track == 4 { s.voiceRecord() } else { s.start(true) }
       } label: {
-        face("", "", s.rec, 38).overlay(
-          Image(systemName: s.rec ? "stop.fill" : "record.circle").font(.title2).foregroundStyle(
+        face("", "", s.rec, size).overlay(
+          Image(systemName: s.rec ? "stop.fill" : "record.circle").font(.system(size: 22)).foregroundStyle(
             .red))
       }.accessibilityLabel(s.rec ? s.l("停止录音", "Stop recording") : s.l("录音", "Record"))
         .accessibilityIdentifier(s.rec ? "stage.stop-recording" : "stage.record")
       if !short {
-        pad("", "repeat", s.song.loop, 38) {
+        pad("", "repeat", s.song.loop, size) {
           s.song.loop.toggle()
           s.dirty = true
         }
-        pad("", "metronome", s.metro, 38) { s.metro.toggle() }
+        pad("", "metronome", s.metro, size) { s.metro.toggle() }
       }
       if showClock {
         let p = max(0, Int(s.pos))

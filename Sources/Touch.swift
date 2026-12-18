@@ -1,6 +1,7 @@
 import SwiftUI
 
-typealias Finger = (Int, CGPoint?) -> Void
+// After a layout change, ignore moves from old contacts until a fresh press.
+typealias Finger = (_ id: Int, _ position: CGPoint?, _ began: Bool) -> Void
 #if os(macOS)
   struct Surface: NSViewRepresentable {
     let action: Finger
@@ -10,10 +11,12 @@ typealias Finger = (Int, CGPoint?) -> Void
       var action: Finger?
       override var isFlipped: Bool { true }
       override func mouseDown(with e: NSEvent) {
-        action?(1, convert(e.locationInWindow, from: nil))
+        action?(1, convert(e.locationInWindow, from: nil), true)
       }
-      override func mouseDragged(with e: NSEvent) { mouseDown(with: e) }
-      override func mouseUp(with e: NSEvent) { action?(1, nil) }
+      override func mouseDragged(with e: NSEvent) {
+        action?(1, convert(e.locationInWindow, from: nil), false)
+      }
+      override func mouseUp(with e: NSEvent) { action?(1, nil, false) }
     }
   }
 #else
@@ -27,14 +30,16 @@ typealias Finger = (Int, CGPoint?) -> Void
     func updateUIView(_ v: InputView, context: Context) { v.action = action }
     final class InputView: UIView {
       var action: Finger?
+      // MIDI and computer keyboard IDs are negative.
+      private func id(_ touch: UITouch) -> Int { ObjectIdentifier(touch).hashValue & Int.max }
       override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        for t in touches { action?(ObjectIdentifier(t).hashValue, t.location(in: self)) }
+        for t in touches { action?(id(t), t.location(in: self), true) }
       }
       override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        touchesBegan(touches, with: event)
+        for t in touches { action?(id(t), t.location(in: self), false) }
       }
       override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        for t in touches { action?(ObjectIdentifier(t).hashValue, nil) }
+        for t in touches { action?(id(t), nil, false) }
       }
       override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         touchesEnded(touches, with: event)
@@ -42,7 +47,7 @@ typealias Finger = (Int, CGPoint?) -> Void
     }
   }
 #endif
-struct Zone {
+struct Zone: Equatable {
   let rect: CGRect, n: Int
   var string: Int? = nil, fret: Int? = nil
 }
@@ -78,19 +83,37 @@ func keys(_ notes: [Int], _ w: CGFloat, _ h: CGFloat, _ split: Bool) -> [Zone] {
   }
   return zones
 }
+struct SurfaceContacts3 {
+  private var previous = [Int: CGPoint]()
+
+  mutating func move(_ id: Int, to point: CGPoint, began: Bool) -> CGPoint? {
+    guard began || previous[id] != nil else { return nil }
+    let start = began ? point : previous[id]
+    previous[id] = point
+    return start
+  }
+  mutating func end(_ id: Int) -> Bool { previous.removeValue(forKey: id) != nil }
+  mutating func cancel() -> [Int] {
+    let ids = Array(previous.keys)
+    previous.removeAll()
+    return ids
+  }
+}
+
 struct PlaySurface: View {
   @ObservedObject var s: Studio
   let zones: [Zone]
-  @State var previous = [Int: CGPoint]()
+  @State private var contacts = SurfaceContacts3()
+  private func cancelTouches() {
+    for id in contacts.cancel() { s.release(id) }
+  }
   var body: some View {
-    Surface { key, p in
+    Surface { key, p, began in
       guard let p else {
-        previous[key] = nil
-        s.release(key)
+        if contacts.end(key) { s.release(key) }
         return
       }
-      let a = previous[key] ?? p
-      previous[key] = p
+      guard let a = contacts.move(key, to: p, began: began) else { return }
       let dx = p.x - a.x
       let dy = p.y - a.y
       let count = clip(Int(ceil(max(abs(dx), abs(dy)) / 12)), 1, 128)
@@ -107,6 +130,7 @@ struct PlaySurface: View {
           s.release(key)
         }
       }
-    }
+    }.onChange(of: zones) { _, _ in cancelTouches() }
+      .onDisappear(perform: cancelTouches)
   }
 }
