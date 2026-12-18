@@ -40,6 +40,7 @@
 		1D560ED98CEAAF6C6B34B71D /* Zheng57.wav in Resources */ = {isa = PBXBuildFile; fileRef = B20EEE8FDEFBF0BD1ABDD365 /* Zheng57.wav */; };
 		1DCD1C212B822D2E55AD8A80 /* Panels3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C231B28045924B944F4A4CD /* Panels3.swift */; };
 		1F687BB9B4FFFDBAC59F477E /* Devices3.swift in Sources */ = {isa = PBXBuildFile; fileRef = F63B65E3FA85DCD4E205FB3C /* Devices3.swift */; };
+		1F74FF272760291B984A3584 /* Audition3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D9518173C3C83444AB72120 /* Audition3.swift */; };
 		2004E5D9B2243664263C823C /* Erhu79.wav in Resources */ = {isa = PBXBuildFile; fileRef = 691657F9904DFA93E856744E /* Erhu79.wav */; };
 		201BE8F729D5F61D8EBA323D /* FluidR3-License.txt in Resources */ = {isa = PBXBuildFile; fileRef = 6B3DB693D92C06D900347D6D /* FluidR3-License.txt */; };
 		206D0FF982E0509167ED3491 /* Rack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43A9D5BD6D523B46476DBEE0 /* Rack.swift */; };
@@ -199,6 +200,7 @@
 		C959DA203178410A0B943E64 /* Erhu69.wav in Resources */ = {isa = PBXBuildFile; fileRef = B7E3EC5C8D4E48016AD175DA /* Erhu69.wav */; };
 		CCF8BF93F66492F6C01F4B39 /* Peaks3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61C1B9F3F8BCBEE97E25F385 /* Peaks3.swift */; };
 		CE333CC555AD0FFF2495F963 /* Blueprint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13BFC043F587E4E18C2D7CE8 /* Blueprint.swift */; };
+		CEA357849A9B5446075516BF /* Audition3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D9518173C3C83444AB72120 /* Audition3.swift */; };
 		CEA8C11959D77F9D63BC33FC /* StrudelPanel3.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBAA9A52EABCAB44B051302D /* StrudelPanel3.swift */; };
 		CF2E140F7E53444D02426587 /* Blueprint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13BFC043F587E4E18C2D7CE8 /* Blueprint.swift */; };
 		CF39F52252AF3B5545916EA2 /* ScenePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E39B78902DD9E0240D1CCB9 /* ScenePanel.swift */; };
@@ -261,6 +263,7 @@
 		13BFC043F587E4E18C2D7CE8 /* Blueprint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Blueprint.swift; sourceTree = "<group>"; };
 		1B78EFCA5FE9F95D8A3C2307 /* ProjectData3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectData3.swift; sourceTree = "<group>"; };
 		1D2CCD699ED651C764BDF921 /* Erhu67.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Erhu67.wav; sourceTree = "<group>"; };
+		1D9518173C3C83444AB72120 /* Audition3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Audition3.swift; sourceTree = "<group>"; };
 		1EF5FB86208A6B7FA8C49E22 /* Zheng38.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Zheng38.wav; sourceTree = "<group>"; };
 		2118BDBF16CD221F1812448E /* Studio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Studio.swift; sourceTree = "<group>"; };
 		215DF7847BE73B1839C97C7D /* Zheng65.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Zheng65.wav; sourceTree = "<group>"; };
@@ -397,6 +400,7 @@
 				3DB17EDF96BF4FA6B39B6807 /* App.swift */,
 				F0CAF9477B56B77FFC9C97D2 /* Arrangements.swift */,
 				B98F0FA6953CF296E256C546 /* Audio.swift */,
+				1D9518173C3C83444AB72120 /* Audition3.swift */,
 				5A8D979248B2C827CB088186 /* AUSource3.swift */,
 				EF538D34B06D8F618BEAC1A2 /* Automation3.swift */,
 				13BFC043F587E4E18C2D7CE8 /* Blueprint.swift */,
@@ -725,6 +729,7 @@
 				482908605C24012758219B74 /* App.swift in Sources */,
 				19504FDFC285E2B721883E82 /* Arrangements.swift in Sources */,
 				6BCF2D4587554536A542084C /* Audio.swift in Sources */,
+				CEA357849A9B5446075516BF /* Audition3.swift in Sources */,
 				2E9180B6B6179F570A685887 /* Automation3.swift in Sources */,
 				CE333CC555AD0FFF2495F963 /* Blueprint.swift in Sources */,
 				D8F123FD853E8284DCB5B573 /* Bridge3.swift in Sources */,
@@ -798,6 +803,7 @@
 				DEC7C7EED35A82D065BEFB85 /* App.swift in Sources */,
 				3C8EFC5253BF3419DFCD8289 /* Arrangements.swift in Sources */,
 				F84D68D112DF27FF07F1116B /* Audio.swift in Sources */,
+				1F74FF272760291B984A3584 /* Audition3.swift in Sources */,
 				A812102E9B70045F73AE6961 /* Automation3.swift in Sources */,
 				CF2E140F7E53444D02426587 /* Blueprint.swift in Sources */,
 				9D027AE41CFC0704B31825CA /* Bridge3.swift in Sources */,
