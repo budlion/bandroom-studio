@@ -12,6 +12,25 @@ Both PDF guides use the same page numbers. Start on page 3 to export your first 
 
 This guide covers the development build after [3.0.0](../RELEASE_NOTES.md#version-300). The PDF guides and screenshots in the 2026-12-18 repository snapshot show earlier controls. Follow the steps below for the current workspace, recording and previews.
 
+## Practice without changing a project
+
+Choose **Learn** (the book on a narrow screen), **Project → Learning center**, or **⇧⌘L** on Mac. **Start** opens a four-bar piano and nylon guitar score. **For this tool** offers a shortcut based on the active editor, when different from the next lesson. You can also choose any lesson directly.
+
+1. **Listen and write.** Play through the first bar and count the four beats. Select Guitar and turn on S. In the next exercise tap the C4 row on beat 3 of bar 1. Then practice Undo.
+2. **Time and balance.** Lower the guitar fader, pan the guitar right, slow bar 1 with Constant, then set a point on the piano volume curve.
+3. **Tone and space.** Change the piano voice, raise send A, turn a knob on an existing guitar pedal, then listen to a rig and keep it as a scene.
+4. **Build the ensemble.** Preview a one-track Strudel rhythm, try Chamber Pulse, play a take over four bars, then lower master gain.
+
+Try **Show hint** if you get stuck. After a change, switch between **Original** and **Play** to hear the exercise before and after your edit. A check appears when the goal is met. Follow the Studio path underneath to try the same technique on your own music after closing Learn. Playback and full-audition tasks need a working output.
+
+**Restart** gives you a fresh score for this lesson. **Next lesson** finds the first unfinished exercise. **Close** discards practice edits. Only completion and the last lesson ID persist locally. **Continue** reopens an unfinished lesson with a fresh score. Replaying a lesson keeps its checkmark.
+
+## Try an arrangement plug-in
+
+Open **AI Arrange**, select bars and instrument tracks with notes, then expand **Arrangement plug-ins**. Try **Preview example · Chamber Pulse**. It accents every fourth onset starting with the first and softens and shortens alternating notes. Listen to the whole candidate and keep it, then undo once. The built-in example needs no installation.
+
+To add a recipe, choose **Install JSON plug-in**. Use the switch to disable or re-enable it and **Remove** to uninstall it. Remove the old ID before replacing it. A kept take retains its notes. These recipes transform selected notes. For audio effects and instrument plug-ins use Audio Units. See [format and limits](Agent-Capabilities.md#arrangement-plug-ins).
+
 ## Listen and explore
 
 These 30-second excerpts were rendered locally with the included sounds. Both arrangements draw on Pachelbel's Canon in D.

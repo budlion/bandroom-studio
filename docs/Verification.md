@@ -101,3 +101,15 @@ A successful device probe checks connection or routing only. Record the actual s
 See [validation and follow-up measurements](Validation-3.0.0.md). The full offline run includes [the agent surface check](../Tests/CapabilityCheck.py). Require complete coverage of the declared commands, explicit rejection of out-of-scope requests and equal-length audio for each alternative. For a performance insert, try a stale revision, undo, redo, a tempo change and a recording near the final bar.
 
 Run `Tests/ios-smoke.sh /path/to/empty-results` on a Mac with XcodeGen and an installed iPhone Simulator runtime. It creates and removes a dedicated simulator. Check the three screenshots in the result bundle, including the landscape recording controls. With the SDK only, add `--build-only` to check compilation without launching. VoiceOver speech, physical contact and real audio require separate checks.
+
+## Guided Studio regression cases
+
+`bash Tests/ideas3.sh --lessons` runs the lesson and recipe tests and writes the learning views to DEST. The merge gate preserves these as `diagnostics/Learn-*.png`. Open the images after a run. Tests check model transitions. They cannot guarantee that someone heard a note.
+
+| Case | Steps and expected result |
+| --- | --- |
+| LEARN-01 | Leave unsaved music open. Enter Learn from the book and from Project. Play through beat four, open a hint, restart, finish and close. Reopen. Progress survives, the scratch score resets and the original project and undo remain unchanged. |
+| LEARN-02 | Try both tracks soloed, a note in bar two, panning left, or changing just the pedal output. These do not satisfy the matching goals. Retry with the hinted action. Switch between Original and Play. Check that only one plays. |
+| LEARN-03 | Open Strudel, Record and Compare rigs within separate lessons. Close or accept each child panel. Return to the same exercise. Switch language, change skin, use large text, rotate the phone and test VoiceOver. |
+| EXT-01 | Install the example twice. Reject the second copy. Disable it and reopen. Re-enable, generate a candidate, interrupt listening, listen fully, keep, remove the recipe and undo once. No recipe is needed to reopen accepted notes. |
+| MIX-01 | Test a four-bar take with count-in, an early stop, MIDI sustain and disconnection. Compare two rigs on a guitar, then on audio. Verify the surrounding scenes. Test the three Strudel modes, change source and check stale previews. |

@@ -94,7 +94,7 @@ mkdir -p "$docs/docs"/{pdf,audio,images} "$docs/bandroom-studio"/{agents,referen
 cp README.md CONTRIBUTING.md RELEASE_NOTES.md "$docs/"
 cp docs/Getting-Started.zh-CN.md docs/RELEASING.md "$docs/docs/"
 cp docs/Interaction-Motion.md docs/Studio-Guide.md "$docs/docs/"
-cp docs/{Engineering-Review,Verification,Verification-2026-12-18,Strudel,Take-Transfer,Agent-Capabilities,Strudel-Live-Decision,MIDI-Clock,Validation-3.0.0}.md "$docs/docs/"
+cp docs/{Architecture-Review-2026-12-19,Engineering-Review,Verification,Verification-2026-12-18,Strudel,Take-Transfer,Agent-Capabilities,Strudel-Live-Decision,MIDI-Clock,Validation-3.0.0}.md "$docs/docs/"
 cp docs/pdf/Bandroom-Engineering-Review-2026-12-18.pdf "$docs/docs/pdf/"
 cp docs/images/{Bandroom.svg,Session.png} "$docs/docs/images/"
 cp docs/pdf/Bandroom-Studio-{Architecture-zh-CN,Guide-en,Guide-zh-CN}.pdf "$docs/docs/pdf/"
@@ -120,6 +120,13 @@ export BANDROOM_BIN="$scratch/check/$mac/Bandroom.app/Contents/MacOS/Bandroom"
   --from "$scratch/check/$kit/Examples/Canon.strudel" --only strudel-source \
   --out "$scratch/roundtrip" > "$scratch/strudel.json"
 cmp "$scratch/roundtrip/original.strudel" "$repo/Examples/Canon.strudel"
+launcher="$scratch/check/$kit/bandroom-studio/scripts/bandroom"
+printf '%s\n' 'studio.note(0,60,0,1);studio.note(0,64,2,1);' > "$scratch/notes.js"
+"$launcher" studio --from blank --js "$scratch/notes.js" --only project --out "$scratch/notes" > "$scratch/notes.json"
+"$launcher" studio --from "$scratch/notes/project.json" --scope 0 1 0 \
+  --plugin "$scratch/check/$kit/Examples/Chamber-Pulse.plugin.json" > "$scratch/pulse.json"
+"$launcher" studio --from "$scratch/notes/project.json" --scope 0 1 0 \
+  --proposal "$scratch/pulse.json" > "$scratch/proposal.json"
 shasum -a 256 ./*.zip > SHA256SUMS
 check_empty
 cp -n ./*.zip SHA256SUMS "$out/"

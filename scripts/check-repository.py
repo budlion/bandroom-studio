@@ -58,7 +58,7 @@ def main():
         "Examples/Canon.strudel", "Art/strudel.js", "Tests/StrudelCheck.py", "Tests/editor.sh",
         "README.md", "docs/Getting-Started.zh-CN.md", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md",
         "Art/Ensemble.dat", "Art/Ensemble.json", "Art/SpaceIR.wav", "Art/Yanyu.json",
-        "Art/Jade.json", "Art/Stars.csv", "Bandroom.xcodeproj/project.pbxproj",
+        "Art/Jade.json", "Art/Stars.csv", "Art/Chamber-Pulse.plugin.json", "Bandroom.xcodeproj/project.pbxproj",
         "bandroom-studio/SKILL.md", "bandroom-studio/scripts/bandroom", "scripts/verify.sh",
         "docs/pdf/Bandroom-Studio-Architecture-zh-CN.pdf",
         "docs/pdf/Bandroom-Studio-Guide-en.pdf", "docs/pdf/Bandroom-Studio-Guide-zh-CN.pdf",
@@ -67,7 +67,7 @@ def main():
     # Both XcodeGen targets share all Swift sources and script resources. A new
     # file missing from the checked-in project can pass a standalone swiftc test.
     project = Path("Bandroom.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
-    for category, prefix, suffix in [("Sources", "Sources/", ".swift"), ("Resources", "Art/", ".js")]:
+    for category, prefix, suffix in [("Sources", "Sources/", ".swift"), ("Resources", "Art/", (".js", ".plugin.json"))]:
         expected = {Path(f).name for f in files if f.startswith(prefix) and f.endswith(suffix)}
         groups = re.findall(r"isa = PBX" + category + r"BuildPhase;.*?files = \((.*?)\);", project, re.S)
         if len(groups) != 2:
