@@ -31,13 +31,20 @@ import AppKit
       guard let scroll = directoryScroll(view), let content = scroll.documentView else {
         print("Missing scroll view"); exit(9)
       }
-      require(scroll.hasVerticalScroller && scroll.scrollerStyle == .legacy && scroll.verticalScroller?.isHidden == false,
-        "Overflowing tools have a visible native scrollbar")
+      guard let rail = directoryBar(view) else { print("Missing directory scrollbar"); exit(17) }
+      require(!rail.isHidden && rail.frame.width > 0 && rail.rect(for: .knob).height > 0 &&
+        rail.knobProportion > 0 && rail.knobProportion < 1, "Overflowing tools have a visible native scrollbar")
       let start = scroll.contentView.bounds.minY
-      scroll.contentView.scroll(to: CGPoint(x: 0, y: content.frame.height - scroll.contentView.bounds.height))
+      rail.doubleValue = 1
+      require(rail.sendAction(rail.action, to: rail.target), "Native scrollbar dispatch")
+      await settle(300)
+      let end = scroll.contentView.bounds.maxY
+      require(scroll.contentView.bounds.minY != start && abs(end - content.frame.height) < 2 &&
+        rail.doubleValue > 0.99, "Scrollbar reaches the last row")
+      scroll.contentView.scroll(to: .zero)
       scroll.reflectScrolledClipView(scroll.contentView)
       await settle(250)
-      require(scroll.contentView.bounds.minY != start, "Tool list reaches its last row")
+      require(rail.doubleValue < 0.01, "Wheel or trackpad scroll updates thumb")
       if let search = searchField(view) { window.makeFirstResponder(search) }
       refresh(tools)
       refresh(editors)
@@ -164,6 +171,11 @@ import AppKit
   private static func refresh(_ menu: NSMenu) {
     menu.delegate?.menuNeedsUpdate?(menu)
     menu.update()
+  }
+  private static func directoryBar(_ root: NSView) -> NSScroller? {
+    if let v = root as? NSScroller, v.accessibilityIdentifier() == "tools.scrollbar" { return v }
+    for child in root.subviews { if let v = directoryBar(child) { return v } }
+    return nil
   }
   private static func directoryScroll(_ root: NSView) -> NSScrollView? {
     if let v = root as? NSScrollView, v.accessibilityIdentifier() == "tools.scroll" { return v }
