@@ -70,7 +70,7 @@ async function run() {
     assert.equal(await page.locator("#song").evaluate(el => el.paused), true);
     for (const lang of ["zh", "en"]) {
       if (lang === "en") await click("#lang");
-      for (const [width,height] of [[1440,950],[1280,800],[1024,768],[768,1024],[390,844],[320,640]]) {
+      for (const [width,height] of [[1440,950],[1280,800],[1024,768],[931,820],[834,1194],[768,1024],[390,844],[320,640]]) {
         await page.setViewportSize({width,height});
         await page.evaluate(() => window.scrollTo(0,0));
         await page.waitForFunction(() => document.querySelector(".sleeve img:not([hidden])").naturalWidth > 0);
@@ -88,7 +88,7 @@ async function run() {
     await page.locator("#playground").scrollIntoViewIfNeeded();
     await shot("practice");
     await shot("page",true);
-    console.log("6 widths × 2 languages, silent on arrival");
+    console.log("8 widths × 2 languages, silent on arrival");
     const ready = () => page.waitForFunction(() => {
       const a = document.querySelector("#song");
       return !a.paused && a.currentTime > .08 && a.readyState >= 2;
@@ -152,8 +152,49 @@ async function run() {
     await page.waitForSelector("#keys button");
     assert.equal(await page.locator("html").getAttribute("lang"),"en");
     await click("#lang");
+    assert.ok(!await page.locator("#advanced").evaluate(el => el.open));
+    assert.equal(await page.locator("#advanced-index").evaluate(el => el.open), false);
+    const search = page.locator("#lookup");
+    await search.fill("混响");
+    assert.equal(await page.locator("#features .feature:visible").count(),1);
+    await search.fill("sTrUdEl");
+    assert.ok(await page.locator("#advanced-index").evaluate(el => el.open));
+    await search.fill("unknown-field-for-test");
+    assert.equal(await page.locator("#features .feature:visible").count(),0);
+    await search.fill("");
+    assert.equal(await page.locator("#advanced-index").evaluate(el => el.open),false);
+    await click("#lang");
+    await search.fill("声卡");
+    assert.equal(await page.locator("#features .feature:visible").count(),1);
+    await search.fill("");
+    await page.locator("#features").scrollIntoViewIfNeeded();
+    await shot("features-en");
+    await click("#lang");
+    await page.evaluate(() => document.querySelector("#features").scrollIntoView({behavior:"instant"}));
+    await shot("features-zh");
+    await search.fill("Strudel");
+    await click('[data-jump="strudel"]');
+    assert.equal(await page.locator('[data-image="strudel"]').getAttribute("aria-expanded"),"true");
+    await click("#advanced summary");
+    await page.waitForSelector('[data-image="largekeys"][aria-expanded="true"]');
+    await search.fill("");
+    await page.setViewportSize({width:834,height:1194});
+    await page.evaluate(() => window.scrollTo(0,0));
+    await click("#nav-toggle");
+    await page.waitForSelector("#main-nav");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#nav-toggle").getAttribute("aria-expanded"),"false");
+    await click("#nav-toggle");
+    await click('#main-nav a[href="#features"]');
+    await page.waitForFunction(() => location.hash === "#features");
+    await shot("tablet-index");
+    await page.setViewportSize({width:1194,height:834});
+    await layout();
+    assert.ok(await page.locator("#main-nav").isVisible());
+    console.log("Bilingual feature search, empty state, hidden tools, links and disclosure reset");
     for (const width of [1280, 390]) {
       await page.setViewportSize({width,height:800});
+      if (!await page.locator("#advanced").evaluate(el => el.open)) await click("#advanced summary");
       for (const button of await page.locator(".chapter h3 button").all()) {
         await button.click();
         await page.waitForFunction(() => {
@@ -172,6 +213,13 @@ async function run() {
     await phone.goto(base);
     await phone.waitForSelector("#keys button");
     if (output) await phone.screenshot({path:path.join(output, "phone.png")});
+    await phone.tap("#nav-toggle");
+    await phone.waitForSelector("#main-nav");
+    if (output) await phone.screenshot({path:path.join(output,"phone-menu.png")});
+    await phone.tap('#main-nav a[href="#features"]');
+    assert.equal(await phone.locator("#nav-toggle").getAttribute("aria-expanded"),"false");
+    await phone.waitForURL("**/#features");
+    await phone.evaluate(() => window.scrollTo({top:0,behavior:"instant"}));
     await phone.tap(".play-link");
     await phone.locator("#playground").scrollIntoViewIfNeeded();
     await phone.locator("#keys button").nth(5).tap();

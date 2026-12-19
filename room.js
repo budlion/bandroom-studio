@@ -344,6 +344,76 @@ one("#zoom").onclick = () => {
 one("#dismiss").onclick = () => modal.close();
 modal.onclick = event => { if (event.target === modal) modal.close(); };
 
+// The compact navigation uses the desktop anchors, including the localized guide.
+const navButton = one("#nav-toggle");
+const nav = one("#main-nav");
+function menuState(open) {
+  navButton.setAttribute("aria-expanded", String(open));
+  label(navButton, open ? t("关闭菜单", "Close menu") : t("打开菜单", "Open menu"));
+}
+navButton.onclick = () => menuState(navButton.getAttribute("aria-expanded") !== "true");
+document.addEventListener("click", event => {
+  if (!navButton.contains(event.target)) menuState(false);
+});
+document.addEventListener("focusin", event => {
+  if (!nav.contains(event.target) && !navButton.contains(event.target)) menuState(false);
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && navButton.getAttribute("aria-expanded") === "true") {
+    menuState(false);
+    navButton.focus();
+  }
+});
+matchMedia("(max-width:930px)").addEventListener("change", () => menuState(false));
+
+// Search both languages without throwing away the reader's place or folding preference.
+const lookup = one("#lookup");
+const more = one("#advanced-index");
+const extraChapters = one("#advanced");
+const rows = all("#features .feature").map(row => ({
+  row,
+  terms: allTerms(row)
+}));
+function allTerms(row) {
+  return Array.from(row.querySelectorAll("[data-en]"))
+    .map(el => [el.textContent, el.dataset.en].join(" ")).join(" ").toLowerCase();
+}
+let beforeSearch = false;
+let searching = false;
+function findFeatures() {
+  const query = lookup.value.trim().toLowerCase();
+  if (!searching && query) beforeSearch = more.open;
+  const words = query.split(/\s+/);
+  let count = 0;
+  for (const {row,terms} of rows) {
+    row.hidden = !words.every(word => terms.includes(word));
+    if (!row.hidden) count++;
+  }
+  for (const group of all(".feature-family, #advanced-index")) {
+    group.hidden = !group.querySelector(".feature:not([hidden])");
+  }
+  if (query) more.open = !more.hidden;
+  else if (searching) more.open = beforeSearch;
+  searching = !!query;
+  one("#matches").textContent = !query ? "" : count
+    ? t("找到 " + count + " 项", count + (count === 1 ? " result" : " results"))
+    : t("未找到。试试「录音」或「混响」。", "No results. Try “record” or “reverb”.");
+}
+lookup.oninput = findFeatures;
+extraChapters.ontoggle = () => {
+  if (!extraChapters.open && extraChapters.contains(chapter)) chapters[0].click();
+};
+for (const link of all("[data-jump]")) {
+  link.onclick = event => {
+    event.preventDefault();
+    extraChapters.open = true;
+    const item = chapters.find(button => button.dataset.image === link.dataset.jump);
+    item.click();
+    item.focus({preventScroll:true});
+    item.scrollIntoView({block:"center"});
+  };
+}
+
 function translate() {
   document.documentElement.lang = t("zh-CN", "en");
   document.title = "Bandroom Studio · " + t("同一首卡农，换支乐队", "One canon, two ensembles");
@@ -355,6 +425,11 @@ function translate() {
     link.href = "https://github.com/budlion/bandroom-studio/blob/v3.0.0/docs/" +
       t("Getting-Started.zh-CN.md", "Studio-Guide.md");
   }
+  menuState(false);
+  label(nav, t("页面导航", "Site navigation"));
+  label(lookup, t("查找功能", "Find features"));
+  lookup.placeholder = t("查找功能，例如「混响」", "Search features, e.g. reverb");
+  findFeatures();
   label(seek, t("播放进度", "Seek"));
   label(one("#dismiss"), t("关闭", "Close"));
   drawTrack();

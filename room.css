@@ -354,3 +354,68 @@ footer .wordmark { font-size: 19px; margin-right: auto }
   .enlarged img { max-width: 890px }
   #photoTitle { font-size: 14px }
 }
+
+/* Keep the same navigation links in wide, split and compact windows. */
+#nav-toggle, .nav-files { display: none }
+#features { border-top: 1px solid var(--line); padding-block: clamp(42px, 5vw, 78px); background: #f2efe5 }
+.index-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 26px }
+.index-head h2 { margin-bottom: 0 }
+.search { display: flex; align-items: center; gap: 10px; font-size: 16px; padding: 0 14px; width: min(100%,346px); min-height: 48px; border: 1px solid #ada898; border-radius: 6px; background: var(--paper) }
+.search:focus-within { outline: 2px solid #317a85; outline-offset: 2px }
+.search input { background: transparent; outline: none; border: none; color: inherit; font: inherit; width: 100%; min-width: 0 }
+.search input::placeholder { color: var(--faint) }
+#matches:not(:empty) { margin-block: 15px; color: var(--red) }
+.index-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 34px 6% }
+.feature-family, .extra { border-top: 1px solid #c5c0af; padding-top: 17px }
+.feature-family h3, .extra summary { display: flex; align-items: baseline; gap: 13px; font-size: 23px; font-family: var(--serif); line-height: 1.3; letter-spacing: -.02em }
+.feature-family h3 small { color: var(--red); font: 14px var(--mono) }
+.feature { display: grid; grid-template-columns: minmax(100px,28%) 1fr; gap: 14px; margin-top: 16px }
+.feature h4, .feature h3 { font: 600 15px/1.7 -apple-system,BlinkMacSystemFont,Arial,sans-serif; margin: 0 }
+.feature p { font-size: 15px; line-height: 1.75; color: #555248; overflow-wrap: anywhere }
+.feature a { color: var(--red); text-decoration: underline; text-underline-offset: 3px }
+.extra, .coming { margin-top: 30px }
+.extra summary, #advanced summary { cursor: pointer; list-style: none; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px }
+#advanced summary { font-size: 16px; padding: 14px 0; color: var(--faint); border-bottom: 1px solid var(--line) }
+.extra summary::-webkit-details-marker, #advanced summary::-webkit-details-marker { display: none }
+.extra summary::after, #advanced summary::after { content: ""; width: 9px; height: 9px; margin-right: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) }
+.extra[open] summary::after, #advanced[open] summary::after { transform: rotate(-135deg) }
+#advanced summary:hover, .extra summary:hover, .coming h3 { color: var(--red) }
+.coming { border-top: 1px solid var(--line); padding-top: 22px }
+.extra .feature, .coming { grid-template-columns: minmax(120px,17%) 1fr }
+@media (max-width: 1060px) {
+  nav { gap: 17px }
+  .feature-family .feature { display:block }
+  .feature-family h4 { margin: 0 0 3px }
+}
+@media (max-width: 930px) {
+  #nav-toggle { display:grid; place-items:center; order: 3; height: 44px; width: 38px; margin-right: -7px; font-size: 18px }
+  .tools { margin: 0 12px 0 auto }
+  #main-nav { display:none; position:absolute; z-index: 4; top: calc(100% + 4px); left: 0; right: 0; background: var(--paper); border-radius: 6px; border: 1px solid var(--line); box-shadow: 0 10px 25px #1e150f26; padding: 6px 17px }
+  #nav-toggle[aria-expanded=true] + #main-nav { display: grid; gap: 0 }
+  #main-nav a { display: block; font-size: 16px; padding: 13px 0 }
+  #main-nav a + a { border-top: 1px solid var(--line) }
+  .index-grid { column-gap: 5% }
+}
+@media (max-width: 740px) {
+  .index-grid { grid-template-columns: 1fr; gap: 24px }
+  .search { width: 100% }
+  .extra .feature, .coming { display: block }
+  .feature p { font-size: 14px }
+  .extra summary,.feature-family h3 { font-size: 21px }
+  .feature p { margin-top: 3px }
+}
+@media (max-width: 430px) {
+  .tools { gap: 10px; margin-right: 4px }
+  .tools .play-link { padding-inline: 10px }
+  .tools .play-link .icon { display:none }
+}
+@media (max-width: 365px) {
+  .tools .play-link { display:none }
+}
+#nav-toggle { -webkit-tap-highlight-color: transparent; border-radius: 50% }
+#nav-toggle[aria-expanded="true"] { color: var(--red) }
+@media (min-width: 931px) and (max-width: 1025px) {
+  nav { gap: 14px; font-size: 14px }
+  .wordmark { font-size: 21px }
+  .tools { gap: 17px }
+}

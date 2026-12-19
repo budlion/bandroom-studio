@@ -13,6 +13,12 @@ The site lives on the `gh-pages` branch, separate from the native project. It us
 - **Design** — Use two illustrated sleeves for the same record and a playable keyboard with fixed-do labels. Keep the mobile shortcut for playing. Place the installation files after the musical examples.
 - **Release review** — Use screenshots from Bandroom with a visible development label on the learning center. The downloads and regular guides point to [3.0.0](https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0). The Mac archive is unsigned and the mobile archive targets the arm64 simulator.
 
+## Feature index and navigation
+
+The [index](https://budlion.github.io/bandroom-studio/#features) covers practice, recording, editing, mixing and sharing. Each entry can be found in English or Chinese. A matching search exposes advanced tools. Clearing the search restores the previous disclosure state. A separate note describes development builds. Keep the 3.0.0 instructions intact until a newer download replaces them.
+
+The narrow navigation uses the same anchors as the wide header. On a tablet or phone, open it with the menu button. The practice shortcut remains in the header when space permits. Use Escape to close the menu with a keyboard.
+
 ## Preview and verify
 
 Serve the checkout over HTTP so that module imports and audio requests have a normal origin. From its parent directory run `python3 -m http.server 8080 --bind 127.0.0.1 --directory bandroom-studio`. Open [localhost](http://127.0.0.1:8080/).
@@ -28,7 +34,7 @@ SCREENSHOTS="$test_dir/screens" node checks/site.cjs
 node checks/site.cjs https://budlion.github.io/bandroom-studio/
 ```
 
-Set `BROWSER_PATH` to use an existing Chrome executable. The suite mutes the browser and checks actual playback position, decoded sample peaks, note offsets and timing. It also covers two languages across six viewport sizes, persistence, seeking, switching instruments, touch, keyboard shortcuts, seven galleries, dialog dismissal and local failure recovery. See [the test cases](checks/site.cjs).
+Set `BROWSER_PATH` to use an existing Chrome executable. The suite mutes the browser and checks actual playback position, decoded sample peaks, note offsets and timing. It also covers two languages across eight viewport sizes, persistence, seeking, switching instruments, touch, keyboard shortcuts, seven galleries, bilingual feature lookup, advanced disclosures, the touch menu, dialog dismissal and local failure recovery. See [the test cases](checks/site.cjs).
 
 Before publishing, listen on headphones and phone speakers. Check that side B starts at the beginning, changing languages keeps the audio moving, and the two-beat gap between Mi and Sol closes when you fill in beat three. On a small screen, try panning an enlarged screenshot. Verify the three asset names against the release and keep the limitations next to each download.
 

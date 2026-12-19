@@ -34,11 +34,16 @@
 <a class="skip" href="#listen"><span data-en="Skip to music">跳至试听</span></a>
 <header class="wrap masthead">
   <a class="wordmark" href="#top" id="top"><img src="assets/mark.svg" width="36" height="36" alt="">Bandroom Studio</a>
-  <nav>
+  <button id="nav-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="打开菜单">
+    <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+  </button>
+  <nav id="main-nav" aria-label="页面导航">
     <a href="#listen"><span data-en="Listen">听音室</span></a>
     <a href="#playground"><span data-en="Play a bar">四拍练习</span></a>
     <a href="#studio"><span data-en="Studio">工作台</span></a>
+    <a href="#features"><span data-en="Features">功能索引</span></a>
     <a class="guide" href="https://github.com/budlion/bandroom-studio/blob/v3.0.0/docs/Getting-Started.zh-CN.md"><span data-en="Guide">使用手册</span> <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
+    <a class="nav-files" href="#download"><span data-en="Downloads">下载与版本</span></a>
   </nav>
   <div class="tools">
     <button type="button" id="lang" aria-label="Switch to English"><svg class="icon" aria-hidden="true"><use href="#globe"/></svg> <span>EN</span></button>
@@ -134,17 +139,20 @@
           <div class="detail" id="part3" hidden><p><span data-en="Draw a dip in the backing track’s volume curve. Try the two reverb sends to compare close plucks with a concert hall tail. Each track can also host Audio Units.">在伴奏的音量曲线上画一道缓坡，让旋律浮出来。试试两路混响，比较近处的拨弦声和音乐厅里的余韵。每轨还可以接入 Audio Units。</span></p></div>
         </div>
         <div class="chapter">
-          <h3><button aria-expanded="false" aria-controls="part4" data-image="arrange" data-desc="对比原曲与改编方案的试听窗口" data-english="Audition window for comparing arrangement ideas"><small>05</small> <span data-en="Write a reply for erhu">让二胡接一句</span></button></h3>
+          <h3><button aria-expanded="false" aria-controls="part6" data-image="lessons" data-desc="开发版学习中心的前两组练习" data-english="First two groups of lessons in the development build"><small>05</small> <span data-en="In development · 16 lessons">开发版 · 十六节小课</span></button></h3>
+          <div class="detail" id="part6" hidden><p><span data-en="In the development build, practice recording, effects and arrangement plug-ins on a separate four-bar score. Compare with the original without editing your project. These lessons are not in 3.0.0.">在开发版的「学习中心」，用独立的四小节练习曲练听辨、录音、效果器和编曲插件。随时播放原版作比较。练习不会改动自己的工程。3.0.0 尚未包含这套课程。</span></p><a href="https://github.com/budlion/bandroom-studio/blob/main/docs/Studio-Guide.md#practice-without-changing-a-project"><span data-en="Explore the syllabus">查看开发版课程</span> <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a></div>
+        </div>
+        <details id="advanced">
+          <summary><span data-en="Advanced tools">进阶工具</span></summary>
+        <div class="chapter">
+          <h3><button aria-expanded="false" aria-controls="part4" data-image="arrange" data-desc="对比原曲与改编方案的试听窗口" data-english="Audition window for comparing arrangement ideas"><small>06</small> <span data-en="Write a reply for erhu">让二胡接一句</span></button></h3>
           <div class="detail" id="part4" hidden><p><span data-en="In Jade Steps, select bars 49–52. Ask AI Arrange for fewer guzheng plucks or an erhu answer to the flute. Listen against the original before keeping a take. One undo restores the score.">在《玉阶听泉》里选第 49 至 52 小节。用 AI 编曲减少古筝的重复拨弦，或让二胡应答笛声。先和原曲对照听，选中喜欢的一版再写入，也可以撤销。</span></p></div>
         </div>
         <div class="chapter">
-          <h3><button aria-expanded="false" aria-controls="part5" data-image="strudel" data-desc="带语法高亮的 Strudel 编辑器" data-english="Strudel editor showing highlighted pattern syntax"><small>06</small> <span data-en="Write a rhythm in code">用代码写节奏</span></button></h3>
+          <h3><button aria-expanded="false" aria-controls="part5" data-image="strudel" data-desc="带语法高亮的 Strudel 编辑器" data-english="Strudel editor showing highlighted pattern syntax"><small>07</small> <span data-en="Write a rhythm in code">用代码写节奏</span></button></h3>
           <div class="detail" id="part5" hidden><p><span data-en="Try the piano and drums example in the script editor. Change one note and listen for two cycles before adding tracks. Write in JavaScript or import and export the supported subset of Strudel.">在脚本编辑器试试钢琴和鼓的示例，改一个音，听两轮，再写入新轨。可用 JavaScript 编曲，也能导入和导出受支持的 Strudel 语法子集。</span></p><a href="https://github.com/budlion/bandroom-studio/blob/v3.0.0/docs/Strudel.md"><span data-en="Supported syntax">支持哪些写法</span> <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a></div>
         </div>
-        <div class="chapter">
-          <h3><button aria-expanded="false" aria-controls="part6" data-image="lessons" data-desc="开发版学习中心的前两组练习" data-english="First two groups of lessons in the development build"><small>07</small> <span data-en="In development · 16 lessons">开发版 · 十六节小课</span></button></h3>
-          <div class="detail" id="part6" hidden><p><span data-en="In the development build, practice recording, effects and arrangement plug-ins on a separate four-bar score. Compare with the original without editing your project. These lessons are not in 3.0.0.">在开发版的「学习中心」，用独立的四小节练习曲练听辨、录音、效果器和编曲插件。随时播放原版作比较。练习不会改动自己的工程。3.0.0 尚未包含这套课程。</span></p><a href="https://github.com/budlion/bandroom-studio/blob/main/docs/Studio-Guide.md#practice-without-changing-a-project"><span data-en="Explore the syllabus">查看开发版课程</span> <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a></div>
-        </div>
+        </details>
       </div>
       <figure id="frame">
         <button type="button" id="zoom"><img id="screen" loading="lazy" src="assets/largekeys.webp" alt="双排钢琴键与彩色唱名"><span><svg class="icon" aria-hidden="true"><use href="#expand"/></svg> <span data-en="Enlarge">放大</span></span></button>
@@ -157,6 +165,64 @@
     <div class="afterword">
       <h3><span data-en="When you finish">写完以后</span></h3>
       <p><span data-en="Send a WAV to a friend, or keep editing the score with MIDI or MusicXML. To arrange together, share a project file. It includes the original recordings, even the parts you trimmed.">把整曲导出为 WAV 送给朋友，或用 MIDI、MusicXML 继续改谱。想一起编曲，可以分享工程文件。工程里包含录音原件，连剪掉的部分也在。</span></p>
+    </div>
+  </section>
+
+  <section id="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <div class="index-head">
+        <div>
+          <p class="kicker"><svg class="icon" aria-hidden="true"><use href="#bars"/></svg> BANDROOM STUDIO · 3.0.0</p>
+          <h2 id="features-title"><span data-en="Feature index">功能索引</span></h2>
+        </div>
+        <label class="search">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input id="lookup" type="search" placeholder="查找功能，例如「混响」" aria-label="查找功能">
+        </label>
+      </div>
+      <p id="matches" role="status"></p>
+      <div class="index-grid">
+        <section class="feature-family">
+          <h3><small>01</small><span data-en="Play by ear">演奏与练耳</span></h3>
+          <div class="feature"><h4><span data-en="Keys and solfège">键盘与唱名</span></h4><p><span data-en="Choose one or two rows, move across 88 notes, try 10 keyboard voices and show computer key hints.">单排或双排钢琴、88 键音域、10 种键盘音色、键位提示与移调。</span></p></div>
+          <div class="feature"><h4><span data-en="Practice a phrase">练一句</span></h4><p><span data-en="Echo three to five notes, change the ending, compare both versions and export MIDI.">跟弹三到五个音，改写尾音，比较两种结尾，导出 MIDI。</span></p></div>
+          <div class="feature"><h4><span data-en="Instruments">中西乐器</span></h4><p><span data-en="Try guzheng, erhu, pipa, guqin, dizi, accordion, harmonica, guitar, bass, drums and orchestral instruments.">古筝、二胡、琵琶、古琴、笛子、手风琴、口琴、吉他、贝斯、鼓组与管弦乐器。</span></p></div>
+        </section>
+        <section class="feature-family">
+          <h3><small>02</small><span data-en="Record and arrange">录音与编曲</span></h3>
+          <div class="feature"><h4><span data-en="Audio and MIDI">声卡与 MIDI</span></h4><p><span data-en="Connect a MIDI keyboard, microphone or audio interface. Record separate mono tracks or pair two inputs for stereo.">接入 MIDI 键盘、麦克风或声卡。单声道分轨录制，或把两个输入录成立体声。</span></p></div>
+          <div class="feature"><h4><span data-en="Takes and tracks">演奏与音轨</span></h4><p><span data-en="Insert a take as separate instrument tracks. Duplicate, reorder, mute or solo parts and loop a bar range.">录下演奏，按乐器插入新轨。可复制、重排、静音、独奏和循环小节。</span></p></div>
+          <div class="feature"><h4><span data-en="Notes and waveforms">音符与波形</span></h4><p><span data-en="Edit a piano roll, quantize notes, change the meter and tempo, or trim an audio clip.">在钢琴卷帘里改音，量化节奏、调整拍号与速度，剪辑音频片段。</span></p></div>
+        </section>
+        <section class="feature-family">
+          <h3><small>03</small><span data-en="Tone and mix">音色与混音</span></h3>
+          <div class="feature"><h4><span data-en="Guitar pedal graph">吉他效果器蓝图</span></h4><p><span data-en="Patch pedals in series or parallel, adjust path gain, bypass pedals and switch scenes along the timeline.">串联或并联踏板，调节每路增益，旁通节点，在时间线上切换效果场景。</span></p></div>
+          <div class="feature"><h4><span data-en="Instruments and plug-ins">音源与插件</span></h4><p><span data-en="Layer samples by pitch and velocity or use compatible Audio Units instruments and effects.">按音高与力度叠加采样，也能接入兼容的 Audio Units 音源和效果器。</span></p></div>
+          <div class="feature"><h4><span data-en="Mixer and space">混音台与空间</span></h4><p><span data-en="Adjust pan, volume automation, EQ and two reverb sends. Compare dry sound with a concert hall tail.">调节声像、音量曲线、均衡和两路混响发送，比较近处原声和音乐厅余韵。</span></p></div>
+          <div class="feature"><h4><span data-en="Mastering">母带</span></h4><p><span data-en="Set threshold, ratio and ceiling, then check loudness and peaks.">调整阈值、压缩比与输出上限，检查响度和峰值。</span></p></div>
+        </section>
+        <section class="feature-family">
+          <h3><small>04</small><span data-en="Save and share">保存与分享</span></h3>
+          <div class="feature"><h4><span data-en="Local projects">本地工程</span></h4><p><span data-en="Save versions, compare changes and restore a project. Open JSON, MIDI, MusicXML and ABC files.">保存版本、比较与恢复工程。可打开 JSON、MIDI、MusicXML 和 ABC 文件。</span></p></div>
+          <div class="feature"><h4><span data-en="Audio and scores">音频与乐谱</span></h4><p><span data-en="Export a stereo or single-track WAV with rate, bit depth and tail controls. Share MIDI, MusicXML, staff notation, numbered notation or guitar tabs.">导出混音或单轨 WAV，设置采样率、位深和尾音。支持 MIDI、MusicXML、五线谱、简谱和吉他六线谱。</span></p></div>
+          <div class="feature"><h4><span data-en="Language and layout">语言与布局</span></h4><p><span data-en="Choose English or Chinese and one of nine themes. Play full-screen and arrange in portrait, landscape or a wide window.">中英切换、九种皮肤、全屏乐器、横竖屏与宽屏工作区。</span></p></div>
+        </section>
+      </div>
+      <details class="extra" id="advanced-index">
+        <summary><span data-en="Advanced tools">进阶工具</span></summary>
+        <div class="feature">
+          <h4><span data-en="Script editor and preview">脚本与试听</span></h4>
+          <p><span data-en="Arrange with JavaScript. The supported subset of Strudel includes highlighting, suggestions, import, preview, track creation and export.">用 JavaScript 编曲。Strudel 支持部分语法的高亮、提示、导入、试听、写入新轨和导出。</span> <a href="#studio" data-jump="strudel"><span data-en="View editor">看编辑器</span> ↗</a></p>
+        </div>
+        <div class="feature">
+          <h4><span data-en="AI Arrange and local tools">AI 编曲与本机工具</span></h4>
+          <p><span data-en="Select a phrase and audition variations before keeping one. On Mac, use the command line or agent skill to work with a score.">圈选乐句，比较原稿和改编方案，试听后决定是否采纳。Mac 可通过命令行和 Agent Skill 操作。</span> <a href="#studio" data-jump="arrange"><span data-en="View comparison">看试听界面</span> ↗</a></p>
+        </div>
+      </details>
+      <aside class="feature coming">
+        <h3><span data-en="In development">开发版</span></h3>
+        <p><span data-en="The development build adds 16 lessons, four-bar recording, rig comparisons and arrangement plug-ins. Search All tools in either language and tap the light bulb for a tip. Use ⌘K on Mac or tap the four squares on iPad. These additions are outside the 3.0.0 download.">16 节练习课、四小节跟录、效果器对比和编曲插件已在开发版提供。新版「全部工具」可中英文搜索，灯泡会给出当前编辑器的小提示。Mac 用 ⌘K 打开，iPad 点四方格。3.0.0 下载版暂不含这些功能。</span></p>
+      </aside>
     </div>
   </section>
   <section class="download" id="download" aria-labelledby="get-title">
