@@ -4,6 +4,9 @@
 
 ### Studio 3.2 development preview
 
+- Each skin has its own window and project title colors. A rabbit wearing headphones appears in the Dock and on the Home Screen. Purple stays the default.
+- 九款皮肤各有对应的窗口标题和工程名颜色。应用图标换成戴耳机的小兔，默认保留糖果紫。
+
 - The tools palette and Strudel side panels now use short transitions. Blueprint zoom follows the display and yields to gestures. Moving the playhead reuses unchanged note drawings.
 - 优化进阶工具、编辑页和 Strudel 侧栏切换。蓝图缩放跟随显示器刷新，手势可以随时接管。播放头移动时复用同页的音符绘制结果。
 

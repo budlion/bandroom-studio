@@ -144,7 +144,7 @@ struct Panel: View {
     VStack(spacing: 18) {
       HStack {
         Text("BANDROOM").font(.system(size: 18, weight: .black, design: .rounded)).italic()
-          .foregroundStyle(skin.accent)
+          .foregroundStyle(skin.titleInk).motion3(skin, .palette)
         Spacer()
         pad("", "xmark") { s.sheet = "" }
       }

@@ -206,7 +206,7 @@ On Mac, run `"$BR" studio --devices` for a read-only inventory of channel names,
 
 ## Pick a theme
 
-Candy Purple is the default for new installations. Your saved choice takes priority. On Mac, the title bar and the running Dock icon follow the palette. Finder uses the bundled purple icon. On iPhone or iPad, enable **Match Home Screen icon** in **Themes** to change the icon with the theme. Turning it off restores purple. Short transitions distinguish changes in selection and workspace. Turn on the system **Reduce Motion** setting for immediate changes. See the [interaction review and test plan](Interaction-Motion.md).
+Candy Purple is the default for new installations. Your saved choice takes priority. The project title follows the palette in Studio, on Stage and in Strudel. On Mac, the window title, title bar and the background behind the headphone rabbit in the Dock change together. Finder keeps the purple rabbit. On iPhone or iPad, enable **Match Home Screen icon** in **Themes** to change the icon with the theme. Turning it off restores purple. Short transitions distinguish changes in selection and workspace. Turn on the system **Reduce Motion** setting for immediate changes. See the [interaction review and test plan](Interaction-Motion.md).
 
 In Studio use **Settings → Themes**. On the performance desk use the palette button. Your theme and language stay on this device. Sharing a project leaves the recipient's preferences alone.
 

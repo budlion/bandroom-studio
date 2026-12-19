@@ -23,7 +23,7 @@ extension StudioView3 {
               Text("BANDROOM").font(.system(size: 18, weight: .black, design: .serif)).tracking(1.5)
             }
             Text(studioLabel()).font(.caption2).tracking(1.8)
-          }.foregroundStyle(skin.accent).fixedSize()
+          }.foregroundStyle(skin.titleInk).motion3(skin, .palette).fixedSize()
           Divider().frame(height: 30)
         }
         Button {
@@ -32,7 +32,7 @@ extension StudioView3 {
           VStack(alignment: .leading, spacing: 2) {
             Text(tr(d.score.title)).font(
               .system(size: small ? 15 : 19, weight: .semibold, design: skin.heading)
-            ).lineLimit(1)
+            ).foregroundStyle(skin.titleInk).motion3(skin, .palette).lineLimit(1)
             let trackCount = d.score.parts.count == 1 ? "1 track" : "\(d.score.parts.count) tracks"
             let barCount = d.score.bars.count == 1 ? "1 bar" : "\(d.score.bars.count) bars"
             Text(compact ? s.l("\(d.score.parts.count) 轨 · \(d.score.bars.count) 小节", "\(trackCount) · \(barCount)") :

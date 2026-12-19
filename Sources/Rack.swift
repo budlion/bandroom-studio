@@ -78,6 +78,17 @@ enum StudioSkin: String, CaseIterable {
     case .mint: return rgb(green)
     }
   }
+  // Keep titles independent of the yellow action buttons shared by all four Candy skins.
+  var titleInk: Color { tone(0xffd98b, 0x9ceeda, 0xe0cdff, 0xffc8e6, 0xb8e4ff, 0xa2f7d3, 0x982356, 0x145693, 0x065e47) }
+  func wordmarkInk(_ letter: Int) -> Color {
+    switch self {
+    case .candy: return track(letter)
+    case .candyPink: return rgb([0xffc8e6, 0xffedae, 0xffa9c9, 0xffe7fa][letter % 4])
+    case .candyBlue: return rgb([0xb8e4ff, 0x9ef6e9, 0xe3d6ff, 0xffedae][letter % 4])
+    case .candyGreen: return rgb([0xa2f7d3, 0xffedae, 0xbcffeb, 0xc9ff9e][letter % 4])
+    default: return titleInk
+    }
+  }
   var accent: Color { tone(0xf4c376, 0x93eacf, 0xffdd80, 0xffe283, 0xffe28c, 0xffe480, 0xab2e64, 0x2062a2, 0x116c50) }
   var surface: Color { tone(0x2c2925, 0x1e424c, 0x49437a, 0x823959, 0x2a5382, 0x205e4e, 0xffe7f1, 0xdfefff, 0xdcf8e9) }
   var panel: Color { tone(0x201e1b, 0x142e39, 0x363361, 0x642d4e, 0x1e416a, 0x164939, 0xffffff, 0xffffff, 0xffffff) }
@@ -279,11 +290,11 @@ struct CandyWordmark: View {
   var body: some View {
     HStack(spacing: 0) {
       ForEach(Array("BANDROOM".enumerated()), id: \.offset) { i, letter in
-        Text(String(letter)).foregroundStyle(skin.track(i))
+        Text(String(letter)).foregroundStyle(skin.wordmarkInk(i))
       }
     }.font(.system(size: 18, weight: .black, design: .rounded))
       .shadow(color: skin.base, radius: 0, y: 2)
-      .fixedSize().accessibilityElement(children: .ignore).accessibilityLabel("Bandroom")
+      .motion3(skin, .palette).fixedSize().accessibilityElement(children: .ignore).accessibilityLabel("Bandroom")
   }
 }
 
@@ -1128,7 +1139,7 @@ struct Rack: View {
         CandyWordmark()
       } else if skin == .celadon || skin.isLight {
         Text("BANDROOM").font(.system(size: 17, weight: .bold, design: heading))
-          .tracking(1.6).foregroundStyle(skin.accent).fixedSize()
+          .tracking(1.6).foregroundStyle(skin.titleInk).fixedSize()
       } else {
         Text("BANDROOM")
           .font(
@@ -1145,7 +1156,7 @@ struct Rack: View {
       } label: {
         Text((s.dirty ? "●  " : "") + tr(s.song.title)).lineLimit(1).minimumScaleFactor(0.7)
           .font(.system(size: 16, weight: .semibold, design: skin.heading))
-          .foregroundStyle(skin == .classic ? rgb(0xffe4ac) : skin.text).padding(.horizontal, 8)
+          .foregroundStyle(skin.titleInk).motion3(skin, .palette).padding(.horizontal, 8)
           .frame(
             maxWidth: 290, minHeight: 34
           )

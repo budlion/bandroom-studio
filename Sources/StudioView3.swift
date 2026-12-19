@@ -2,6 +2,40 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 #if os(macOS)
+  /// AppKit owns the window title, traffic lights and drag area. Only replace its visible ink.
+  final class StudioTitle3: NSTitlebarAccessoryViewController {
+    private final class Strip: NSView {
+      override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+    let label = NSTextField(labelWithString: "Bandroom")
+    override func loadView() {
+      label.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
+      label.sizeToFit()
+      label.setAccessibilityElement(false)  // The window already announces its title.
+      let strip = Strip(frame: NSRect(x: 0, y: 0, width: label.frame.width + 16, height: 24))
+      label.setFrameOrigin(NSPoint(x: 8, y: floor((strip.bounds.height - label.frame.height) / 2)))
+      label.autoresizingMask = [.minYMargin, .maxYMargin]
+      strip.addSubview(label)
+      view = strip
+    }
+
+    static func apply(_ skin: StudioSkin, to window: NSWindow) {
+      guard window.styleMask.contains(.titled), !window.isSheet else { return }
+      // Both desks can be attached during a transition. Share a single accessory per window.
+      let title: StudioTitle3
+      if let current = window.titlebarAccessoryViewControllers.first(where: { $0 is StudioTitle3 }) as? StudioTitle3 {
+        title = current
+      } else {
+        title = StudioTitle3()
+        title.layoutAttribute = .left
+        window.addTitlebarAccessoryViewController(title)
+      }
+      let ink = NSColor(skin.titleInk)
+      if title.label.textColor != ink { title.label.textColor = ink }
+      if window.titleVisibility != .hidden { window.titleVisibility = .hidden }
+    }
+  }
+
   /// Color the window that hosts this desk, including its native title bar.
   /// The host may attach after the initial SwiftUI update or change during full screen.
   struct WindowPalette3: NSViewRepresentable {
@@ -26,6 +60,7 @@ import UniformTypeIdentifiers
         if window.titlebarSeparatorStyle != .none { window.titlebarSeparatorStyle = .none }
         let name: NSAppearance.Name = skin.isLight ? .aqua : .darkAqua
         if window.appearance?.name != name { window.appearance = NSAppearance(named: name) }
+        StudioTitle3.apply(skin, to: window)
       }
     }
     func makeNSView(context: Context) -> Host { Host() }

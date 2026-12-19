@@ -607,7 +607,7 @@ extension StrudelPanel3 {
       }.accessibilityIdentifier("strudel.browser")
       if !layout.compact {
         Text("Strudel").font(.headline.bold()).foregroundStyle(skin.accent)
-        Text(tr(d.score.title)).foregroundStyle(skin.muted).lineLimit(1).truncationMode(.middle)
+        Text(tr(d.score.title)).foregroundStyle(skin.titleInk).motion3(skin, .palette).lineLimit(1).truncationMode(.middle)
       }
       Spacer(minLength: 0)
       Button {

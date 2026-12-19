@@ -95,57 +95,128 @@ func icon(_ size: Int, mac: Bool, badge: Bool = false, colors: [Int] = purple) {
     c.scaleBy(x: 824 / 1024, y: 824 / 1024)
   }
   let bg = box(0, 0, 1024, 1024, mac || badge ? 225 : 0)
+  let unit = D(size) / 1024
   if mac {
     group {
-      c.setShadow(offset: CGSize(width: 0, height: -17), blur: 34, color: color(0, 0.46))
+      c.setShadow(offset: CGSize(width: 0, height: -17 * unit), blur: 34 * unit, color: color(0, 0.46))
       draw(bg, 0x062427)
     }
   }
   shade(bg, colors, p(225, 40), p(340, 330), 820)
   if mac || badge { draw(box(7, 7, 1010, 1010, 218), 0xcaffeb, 12, 0.18) }
-  let compact = size <= 64 || badge
-  if !compact {
-    for i in 0..<7 { draw(oval(512, 468, 332 + D(i) * 16), 0xb2f9d4, 1.8, 0.11) }
-  }
-  group {
-    c.translateBy(x: 512, y: 512)
-    c.rotate(by: 0.23)
-    c.translateBy(x: -512, y: -512)
-    let pick = CGMutablePath()
-    pick.move(to: p(512, 882))
-    pick.addCurve(to: p(154, 374), control1: p(430, 882), control2: p(154, 554))
-    pick.addCurve(to: p(512, 169), control1: p(154, 239), control2: p(316, 169))
-    pick.addCurve(to: p(870, 374), control1: p(708, 169), control2: p(870, 239))
-    pick.addCurve(to: p(512, 882), control1: p(870, 554), control2: p(594, 882))
-    pick.closeSubpath()
+  // Match the headphone rabbit on the Candy desk. Everything is drawn in the
+  // same 1024-point space. Simplify the silhouette at menu and small Dock sizes.
+  let compact = size <= 64
+  let ink = 0x352440, cream = 0xfffbef
+  let stroke: D = compact ? 37 : 26
+  c.setLineCap(.round)
+  func mirror(_ body: () -> Void) {
+    body()
     group {
-      c.setShadow(offset: CGSize(width: 3, height: -24), blur: 30, color: color(0, 0.72))
-      draw(pick, 0x743719, 13)
-      draw(pick, 0x884125)
+      c.translateBy(x: 1024, y: 0)
+      c.scaleBy(x: -1, y: 1)
+      body()
     }
-    shade(pick, [0xfff4bd, 0xffcc76, 0xca7239, 0xffce7f], p(361, 192), p(612, 848))
-    draw(pick, 0xffe7ac, 6, 0.96)
-    if !compact {
+  }
+  func glint(_ x: D, _ y: D, _ r: D, _ tint: Int) {
+    let star = CGMutablePath()
+    star.move(to: p(x, y - r))
+    for (dx, dy): (D, D) in [(0.78, 0), (0, 1), (-0.78, 0), (0, -1)] {
+      star.addQuadCurve(to: p(x + dx*r, y + dy*r), control: p(x, y))
+    }
+    draw(star, tint, r * 0.13)
+    draw(star, tint)
+  }
+  if !compact {
+    let light = (colors[0] >> 16) >= 0xf5 && (colors[0] >> 8 & 255) > 0xef
+    let gold = light ? 0xd67a21 : 0xffde78
+    glint(122, 326, 50, gold)
+    glint(930, 403, 31, light ? 0x9470b6 : 0xfffaf1)
+    group {
+      c.translateBy(x: 913, y: 227)
+      c.rotate(by: 0.22)
+      let flag = CGMutablePath()
+      flag.move(to: p(0, 39))
+      flag.addLine(to: p(0, -43))
+      flag.addQuadCurve(to: p(32, -12), control: p(5, -29))
+      draw(flag, gold, 18)
+      draw(oval(-17, 37, 27, 21), gold)
+    }
+  }
+  let head = CGMutablePath()
+  head.move(to: p(512, 327))
+  head.addCurve(to: p(181, 641), control1: p(306, 327), control2: p(181, 481))
+  head.addCurve(to: p(512, 882), control1: p(181, 804), control2: p(347, 882))
+  head.addCurve(to: p(843, 641), control1: p(677, 882), control2: p(843, 804))
+  head.addCurve(to: p(512, 327), control1: p(843, 481), control2: p(718, 327))
+  head.closeSubpath()
+  let band = CGMutablePath()
+  band.move(to: p(150, 627))
+  band.addCurve(to: p(512, 305), control1: p(150, 441), control2: p(300, 305))
+  band.addCurve(to: p(874, 627), control1: p(724, 305), control2: p(874, 441))
+  func ears(_ body: (CGPath) -> Void) {
+    mirror {
       group {
-        c.translateBy(x: 28, y: 27)
-        c.scaleBy(x: 0.945, y: 0.945)
-        draw(pick, 0x652615, 4, 0.62)
+        c.translateBy(x: 323, y: 287)
+        c.rotate(by: -0.37)
+        body(oval(0, 0, 100, 194))
       }
     }
-    let center = p(512, 455)
-    draw(oval(512, 455, 241), 0x5f2d15)
-    shade(oval(512, 455, 234), brass, p(330, 272), p(646, 653))
-    shade(
-      oval(512, 455, compact ? 226 : 210), [0x031116, 0x082126, 0x115154], p(512, 240), p(512, 676))
-    if !compact { draw(oval(512, 455, 220), 0x182429, 5) }
-    for j in -1...1 {
-      let y = center.y + D(j) * 86
-      let wire = box(88, y - 16, 848, 32, 16)
-      draw(wire, 0x122a2a, compact ? 25 : 15)
-      shade(wire, [0xc37533, 0xffeca3, 0xfff6d0, 0xf5be62], p(100, y), p(936, y))
-      if !compact { draw(box(115, y - 10, 794, 4, 2), 0xffffff, 0, 0.58) }
+  }
+  let cup = box(91, 530, 151, 241, 69)
+  if !compact {
+    // One continuous sticker edge, including the tips of both ears.
+    group {
+      c.setShadow(offset: CGSize(width: 0, height: -22 * unit), blur: 24 * unit, color: color(ink, 0.32))
+      c.beginTransparencyLayer(auxiliaryInfo: nil)
+      draw(head, cream, 64)
+      ears { draw($0, cream, 64) }
+      draw(band, cream, 150)
+      mirror { draw(cup, cream, 64) }
+      c.endTransparencyLayer()
     }
   }
+  ears { path in
+    shade(path, [cream, 0xffead6], p(0, -125), p(0, 130))
+    draw(path, ink, stroke)
+    shade(oval(0, 12, 48, 135), [0xff829d, 0xffbfbd], p(0, -117), p(0, 100))
+  }
+  shade(head, [cream, cream, 0xffead7], p(512, 393), p(512, 842))
+  group {
+    c.addPath(head)
+    c.clip()
+    draw(oval(512, 563, 344, 277), cream)
+  }
+  draw(head, ink, stroke)
+  draw(band, ink, 69 + stroke * 1.7)
+  draw(band, 0x41c4ba, 67)
+  draw(band, 0x8bf8de, 40)
+  if !compact {
+    group {
+      c.translateBy(x: 0, y: -17)
+      draw(band, 0xdcfff1, 11)
+    }
+  }
+  mirror {
+    draw(oval(315, 698, 52, 29), 0xff92a5)
+    draw(oval(374, 615, compact ? 49 : 39, compact ? 62 : 54), ink)
+    if !compact {
+      draw(oval(362, 595, 13), 0xffffff)
+      draw(oval(386, 639, 7), 0xad85b7)
+    }
+    let smile = CGMutablePath()
+    smile.move(to: p(512, 677))
+    smile.addCurve(to: p(447, 696), control1: p(510, 717), control2: p(462, 718))
+    draw(smile, ink, compact ? 28 : 18)
+    shade(cup, [0xb5fff0, 0x68ead6, 0x25b7b4], p(142, 536), p(208, 755))
+    draw(cup, ink, stroke)
+    if !compact {
+      draw(box(130, 570, 68, 162, 34), 0x197889)
+      draw(box(131, 575, 65, 140, 32), 0x32979c)
+      draw(box(146, 594, 30, 96, 15), 0x9affdf)
+    }
+  }
+  draw(oval(512, 665, compact ? 29 : 23, compact ? 21 : 16), ink)
 }
 let folder = "Icons.xcassets/AppIcon.appiconset/"
 var entries = [[String: String]]()
@@ -161,7 +232,7 @@ try render(folder + "Mobile.png", 1024, 1024, opaque: true) { icon(1024, mac: fa
 entries.append([
   "idiom": "universal", "platform": "ios", "size": "1024x1024", "filename": "Mobile.png",
 ])
-// The Classic theme keeps its original badge.
+// Match the Classic desk badge to its Dock icon.
 try render("Art/Badge.png", 256, 256) {
   icon(256, mac: false, badge: true, colors: backgrounds[0].1)
 }
@@ -186,6 +257,7 @@ for (theme, colors) in backgrounds {
   }
 }
 if CommandLine.arguments.contains("--icons-only") { exit(0) }
+
 let steel = [0x231c17, 0xbbb3a5, 0xfff8ec, 0x79716b, 0x383432, 0xbfb7aa, 0x433831]
 let ebony = [0x100d0d, 0x423332, 0x241918, 0x080806]
 func line(_ a: D, _ b: D, _ x: D, _ y: D, _ rgb: Int, _ w: D = 1, _ alpha: D = 1) {

@@ -723,15 +723,41 @@ import SwiftUI
       defer { prefs.removePersistentDomain(forName: domain) }
       try check(StudioSkin.initial == .candy && StudioSkin.initial.dockImageName == nil
         && StudioSkin.initial.alternateIconName == nil, "Candy Purple is the primary app icon")
+      func luminance(_ color: Color) throws -> Double {
+        guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { throw Failure.invalid }
+        func channel(_ c: CGFloat) -> Double {
+          let v = Double(c)
+          return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel(rgb.redComponent) + 0.7152 * channel(rgb.greenComponent)
+          + 0.0722 * channel(rgb.blueComponent)
+      }
+      try check(Set(StudioSkin.allCases.map(\.titleInk)).count == StudioSkin.allCases.count,
+        "Distinct title colors across all themes")
+      for skin in StudioSkin.allCases {
+        let ink = try luminance(skin.titleInk)
+        let ratios = try [skin.base, skin.panel, skin.surface].map { background in
+          let value = try luminance(background)
+          return (max(ink, value) + 0.05) / (min(ink, value) + 0.05)
+        }
+        try check(ratios.allSatisfy { $0 >= 4.5 }, "Title contrast " + skin.rawValue)
+      }
       let others = StudioSkin.allCases.filter { $0 != .initial }
       try check(Set(others.compactMap(\.dockImageName)).count == others.count
         && Set(others.compactMap(\.alternateIconName)).count == others.count,
         "Every other skin has a distinct dock and mobile icon")
+      let catalog = root.appending(path: "Icons.xcassets")
+      var icons = Set<Data>()
+      for file in ["Mobile.png", "icon_16x16.png", "icon_512x512.png"] {
+        let url = catalog.appending(path: "AppIcon.appiconset").appending(path: file)
+        let bytes = try Data(contentsOf: url)
+        try check(NSImage(data: bytes) != nil && icons.insert(bytes).inserted, "Primary rabbit icon " + file)
+      }
       for theme in others {
-        let catalog = root.appending(path: "Icons.xcassets")
         for path in [theme.dockImageName! + ".imageset", theme.alternateIconName! + ".appiconset"] {
           let file = catalog.appending(path: path).appending(path: "Icon.png")
-          try check(NSImage(contentsOf: file) != nil, "Readable icon " + path)
+          let bytes = try Data(contentsOf: file)
+          try check(NSImage(data: bytes) != nil && icons.insert(bytes).inserted, "Distinct readable icon " + path)
         }
       }
       d.tab = 2
@@ -751,6 +777,7 @@ import SwiftUI
           .defaultAppStorage(prefs).preferredColorScheme(.dark))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
           styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window.title = "Bandroom"
         window.contentView = view
         // Prime native controls, fonts and SwiftUI's first layout. The first and
         // last reference frames must both follow a light-to-dark transition.
@@ -777,6 +804,12 @@ import SwiftUI
             && window.backgroundColor.usingColorSpace(.sRGB) == NSColor(skin.base).usingColorSpace(.sRGB)
             && window.standardWindowButton(.closeButton) != nil,
             label + " native window and title bar " + skin.rawValue)
+          let titles = window.titlebarAccessoryViewControllers.compactMap { $0 as? StudioTitle3 }
+          try check(titles.count == 1 && window.titleVisibility == .hidden && window.title == "Bandroom"
+            && titles[0].label.stringValue == window.title && titles[0].layoutAttribute == .left
+            && titles[0].label.textColor?.usingColorSpace(.sRGB) == NSColor(skin.titleInk).usingColorSpace(.sRGB)
+            && titles[0].view.bounds.contains(titles[0].label.frame),
+            label + " one legible title with native window identity " + skin.rawValue)
           guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
             throw Failure.invalid
           }
