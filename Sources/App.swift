@@ -1,5 +1,9 @@
 import SwiftUI
 
+#if os(macOS) && !arch(arm64)
+  #error("Bandroom for Mac requires Apple silicon (arm64).")
+#endif
+
 @main struct Launcher {
   @MainActor static func main() {
     #if os(macOS)

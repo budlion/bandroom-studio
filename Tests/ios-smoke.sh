@@ -2,6 +2,7 @@
 # A disposable simulator keeps real projects, ports and microphone grants out of the test.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+bash Tests/native-mac.sh
 out=$1
 case "${2:-}" in
   --ipad) export BANDROOM_UI_DEVICE=iPad ;;
@@ -17,7 +18,7 @@ cleanup() {
   rm -rf -- "$tmp"
 }
 trap cleanup EXIT
-cp -R Sources Art Icons.xcassets project.yml Tests/Mobile "$tmp/"
+cp -R Sources Art Config Icons.xcassets project.yml Tests/Mobile "$tmp/"
 cd "$tmp"
 cat >> project.yml <<'YAML'
   StageLifecycle:

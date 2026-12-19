@@ -24,13 +24,14 @@ check_empty() {
 }
 check_empty
 cd "$(dirname "$0")/.."
+bash Tests/native-mac.sh
 repo=$PWD
 commit=$(git rev-parse --verify HEAD)
 scratch=$(cd "${TMPDIR:-/tmp}" && mktemp -d "$PWD/bandroom-package.XXXXXXXX")
 trap 'rm -rf -- "$scratch"' EXIT
 export HOME="$scratch/home" CFFIXED_USER_HOME="$scratch/home" TMPDIR="$scratch/tmp/"
 mkdir -p "$HOME/Library/Preferences" "$TMPDIR" "$scratch/src" "$scratch/dist"
-cp -R Bandroom.xcodeproj Sources Art Icons.xcassets "$scratch/src/"
+cp -R Bandroom.xcodeproj Sources Art Config Icons.xcassets "$scratch/src/"
 cd "$scratch/src"
 
 prefix="Bandroom-Studio-$version"
@@ -56,26 +57,18 @@ archive() {
 }
 
 xcodebuild -version
-build_release Bandroom macOS "arm64 x86_64"
+build_release Bandroom macOS arm64
 build_release BandroomMobile "iOS Simulator" arm64
 
 products="$scratch/build/Build/Products"
-mac="$prefix-macOS-universal-unsigned"
+mac="$prefix-macOS-arm64-unsigned"
 ios="$prefix-iOS-Simulator-arm64-unsigned"
 kit="$prefix-docs-and-skill"
 mkdir -p "$scratch/$mac" "$scratch/$ios"
 ditto "$products/Release/Bandroom.app" "$scratch/$mac/Bandroom.app"
 ditto "$products/Release-iphonesimulator/BandroomMobile.app" "$scratch/$ios/BandroomMobile.app"
-# Apple's and LLVM's lipo parse -verify_arch arguments differently.
-verify_arch() {
-  local architectures
-  architectures=$(xcrun lipo -archs "$1")
-  [[ " $architectures " == *" $2 "* ]] || { echo "Missing $2 in $1 ($architectures)" >&2; exit 1; }
-}
-for arch in arm64 x86_64; do
-  verify_arch "$scratch/$mac/Bandroom.app/Contents/MacOS/Bandroom" "$arch"
-done
-verify_arch "$scratch/$ios/BandroomMobile.app/BandroomMobile" arm64
+bash "$repo/Tests/native-mac.sh" "$scratch/$mac/Bandroom.app"
+[[ $(xcrun lipo -archs "$scratch/$ios/BandroomMobile.app/BandroomMobile") == arm64 ]] || invalid "Expected arm64 simulator"
 for asset in Art/*; do
   for target in "$scratch/$mac/Bandroom.app/Contents/Resources" "$scratch/$ios/BandroomMobile.app"; do
     resource="$target/${asset##*/}"
@@ -95,7 +88,7 @@ cp README.md CONTRIBUTING.md RELEASE_NOTES.md "$docs/"
 cp docs/Getting-Started.zh-CN.md docs/RELEASING.md "$docs/docs/"
 cp docs/Interaction-Motion.md docs/Studio-Guide.md "$docs/docs/"
 cp docs/{Architecture-3.2,Architecture-Review-2026-12-19,Engineering-Review,Verification,Verification-2026-12-18,Strudel,Take-Transfer,Agent-Capabilities,Strudel-Live-Decision,MIDI-Clock,Validation-3.0.0}.md "$docs/docs/"
-cp docs/pdf/Bandroom-Engineering-Review-2026-12-18.pdf "$docs/docs/pdf/"
+cp docs/pdf/Bandroom-Studio-Architecture-3.2.pdf docs/pdf/Bandroom-Engineering-Review-2026-12-18.pdf "$docs/docs/pdf/"
 cp docs/images/{Bandroom.svg,Session.png} "$docs/docs/images/"
 cp docs/pdf/Bandroom-Studio-{Architecture-zh-CN,Guide-en,Guide-zh-CN}.pdf "$docs/docs/pdf/"
 cp docs/images/{Automation,BlueprintEN,Mixer,Stage,PianoHints,CandyPurple,CandyPink,CandyBlue,CandyGreen,Celadon,Mint,Rose,Sky}.png "$docs/docs/images/"
@@ -112,6 +105,7 @@ archive "$kit"
 cd "$scratch/dist"
 ditto -x -k "$mac.zip" "$scratch/check"
 ditto -x -k "$kit.zip" "$scratch/check"
+bash "$repo/Tests/native-mac.sh" "$scratch/check/$mac/Bandroom.app"
 export BANDROOM_BIN="$scratch/check/$mac/Bandroom.app/Contents/MacOS/Bandroom"
 "$scratch/check/$kit/bandroom-studio/scripts/bandroom" studio --from demo \
   --out "$scratch/render" --only audio > "$scratch/report.json"

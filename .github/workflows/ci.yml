@@ -168,11 +168,12 @@ jobs:
       - name: Verify all three ZIPs after transfer
         run: |
           test "$(find . -maxdepth 1 -name '*.zip' | wc -l)" -eq 3
+          test "$(find . -maxdepth 1 -name '*-macOS-arm64-unsigned.zip' | wc -l)" -eq 1
           sha256sum ./*.zip | sort | diff - <(sort SHA256SUMS)
           for archive in ./*.zip; do unzip -tq "$archive"; done
           {
             echo "### Verified downloads"
-            echo 'Unsigned universal macOS, arm64 iOS Simulator, documentation and agent skill.'
+            echo 'Unsigned Apple silicon macOS (arm64), arm64 iOS Simulator, documentation and agent skill.'
             echo ' '
             sed 's/^/    /' SHA256SUMS
           } >> "$GITHUB_STEP_SUMMARY"
@@ -208,6 +209,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          test "$(find . -maxdepth 1 -name '*-macOS-arm64-unsigned.zip' | wc -l)" -eq 1
           sha256sum ./*.zip | sort | diff - <(sort SHA256SUMS)
           flags=()
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -218,5 +220,5 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --draft --verify-tag --generate-notes "${flags[@]}" \
             --title "Bandroom Studio $GITHUB_REF_NAME" \
-            --notes "Unsigned test builds for macOS (arm64 and x86_64) and iOS Simulator (arm64). Includes the user guides and agent skill. Check SHA256SUMS before use." \
+            --notes "Unsigned test builds for macOS (Apple silicon only) and iOS Simulator (arm64). Includes the user guides and agent skill. Check SHA256SUMS before use." \
             ./*.zip SHA256SUMS

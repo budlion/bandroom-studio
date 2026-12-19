@@ -86,4 +86,4 @@ run bundle-self-test python3 -I scripts/check-bundle.py --self-test
 run verification env BANDROOM_REPORT="$out/stress.json" BANDROOM_DIAGNOSTICS="$out/diagnostics" \
   bash scripts/verify.sh --with-ios
 run themes env DEST="$theme_build" bash Tests/studio3.sh --themes
-run package bash scripts/package.sh "${BANDROOM_GATE_VERSION:-3.0.0-dev.1}" "$out/packages"
+run package bash scripts/package.sh "${BANDROOM_GATE_VERSION:-3.2.0-dev.1}" "$out/packages"

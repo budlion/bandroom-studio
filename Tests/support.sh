@@ -9,8 +9,9 @@ else
   trap 'rm -rf -- "$d"' EXIT
 fi
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+bash Tests/native-mac.sh
 export HOME="$d/home" CFFIXED_USER_HOME="$d/home" TMPDIR="$d/tmp/"
-export MACOSX_DEPLOYMENT_TARGET=14.0
+swift_test=(xcrun swiftc -swift-version 5 -target arm64-apple-macosx14.0 -D BANDROOM_TESTING)
 mkdir -p "$HOME/Library/Preferences" "$TMPDIR"
 
 engine=(Sources/{Song,Routing,Guitar,Hall,Catalog,Arrangements,Audio,HallDSP,Ensemble,Opus,ProjectData3,Master3,Render3,Library3,Plugins3,AUSource3}.swift)
@@ -20,7 +21,7 @@ compile_app_test() {
     if [[ "$file" != Sources/App.swift ]]; then files+=("$file"); fi
   done
   cp Art/* "$d/"
-  xcrun swiftc -swift-version 5 -module-cache-path "$d/cache" "${files[@]}" "$@"
+  "${swift_test[@]}" -module-cache-path "$d/cache" "${files[@]}" "$@"
 }
 
 start_test_server() {

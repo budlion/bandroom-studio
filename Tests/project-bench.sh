@@ -68,6 +68,6 @@ import Foundation
 }
 SWIFT
 cp Art/Ensemble.{dat,json} Art/Jade.json Art/{Erhu,Zheng}*.wav "$d/"
-xcrun swiftc -swift-version 5 -O -whole-module-optimization -module-cache-path "$d/cache" "${engine[@]}" Sources/{Vault3,Peaks3}.swift "$d/Profile.swift" -o "$d/profile"
+"${swift_test[@]}" -O -whole-module-optimization -module-cache-path "$d/cache" "${engine[@]}" Sources/{Vault3,Peaks3}.swift "$d/Profile.swift" -o "$d/profile"
 cd "$d"
 ./profile

@@ -2,6 +2,7 @@
 # Run on a trusted local checkout. Keep DerivedData across invocations, separate from release archives.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+bash Tests/native-mac.sh
 case "${1:-mac}" in
   mac|sim|both) target=${1:-mac} ;;
   *) echo "Usage: $0 [mac|sim|both]" >&2; exit 2 ;;
@@ -21,7 +22,8 @@ build() {
   printf '%s built in %ss\n%s\n' "$scheme" "$((SECONDS-start))" "$cache/Build/Products/$product"
 }
 if [[ $target != sim ]]; then
-  build Bandroom "platform=macOS,arch=$(uname -m)" Debug/Bandroom.app
+  build Bandroom "platform=macOS,arch=arm64" Debug/Bandroom.app
+  bash Tests/native-mac.sh "$cache/Build/Products/Debug/Bandroom.app"
 fi
 if [[ $target != mac ]]; then
   build BandroomMobile "generic/platform=iOS Simulator" Debug-iphonesimulator/BandroomMobile.app

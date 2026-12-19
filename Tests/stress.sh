@@ -6,7 +6,7 @@ cp Art/* "$d/"
 src=(Sources/{Hall,HallDSP,Guitar,Audio,Ensemble,Song,Catalog,Canon,Arrangements,Routing}.swift)
 suite=Stress
 if [[ "${1:-}" == "--soak" ]]; then suite=Soak; fi
-xcrun swiftc -swift-version 5 -O -whole-module-optimization -module-cache-path "$d/cache" \
+"${swift_test[@]}" -O -whole-module-optimization -module-cache-path "$d/cache" \
   "${src[@]}" "Tests/$suite.swift" -o "$d/$suite"
 cd "$d"
 "./$suite"

@@ -15,6 +15,7 @@ if [[ -n "$diagnostics" ]]; then
   diagnostics=$(cd "$diagnostics" && pwd -P)
 fi
 cd "$(dirname "$0")/.."
+bash Tests/native-mac.sh
 if [[ ! -f Bandroom.xcodeproj/project.pbxproj ]]; then
   echo "Missing Bandroom.xcodeproj. Check out the complete repository." >&2
   exit 1
@@ -38,7 +39,7 @@ cleanup() {
 trap cleanup EXIT
 export HOME="$scratch/home" CFFIXED_USER_HOME="$scratch/home" TMPDIR="$scratch/tmp/"
 mkdir -p "$HOME/Library/Preferences" "$TMPDIR" "$scratch/tree"
-cp -R Bandroom.xcodeproj Sources Art Icons.xcassets Tests Examples "$scratch/tree/"
+cp -R Bandroom.xcodeproj Sources Art Config Icons.xcassets Tests Examples "$scratch/tree/"
 cd "$scratch/tree"
 
 xcodebuild -version
@@ -46,9 +47,10 @@ build_release() {
   echo "Building $1 for $2"
   xcodebuild -quiet -project Bandroom.xcodeproj -scheme "$1" -configuration Release \
     -destination "$2" -derivedDataPath "$scratch/build" \
-    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO build
+    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES build
 }
-build_release Bandroom "platform=macOS,arch=$(uname -m)"
+build_release Bandroom "platform=macOS,arch=arm64"
+bash Tests/native-mac.sh "$scratch/build/Build/Products/Release/Bandroom.app"
 if [[ "${1:-}" == --with-ios ]]; then
   build_release BandroomMobile "generic/platform=iOS Simulator"
 fi
