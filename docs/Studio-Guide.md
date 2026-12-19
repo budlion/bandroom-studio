@@ -10,7 +10,7 @@ Press **Space** to play or stop a project on the Mac. Choose **Project → Setti
 
 Both PDF guides use the same page numbers. Start on page 3 to export your first mix, page 10 to route two guitars, page 12 to blend room and hall reverb, or page 17 to preview and apply agent edits. The architecture report covers project data, timing, signal flow, recovery and test coverage.
 
-Studio 3.2 runs on Apple silicon Macs with macOS 14 or later, and on iOS or iPadOS 17 or later. Use a native arm64 terminal for the Mac command line. Existing projects keep the same format. On iPad the Strudel editor restores its selection using the native text cursor. On Mac, paths containing spaces or a percent sign can be passed to the CLI in quotes. The PDF guides and screenshots in the 2026-12-18 repository snapshot show earlier controls. Follow the steps below for the current workspace, recording and previews.
+Studio 3.2 runs on Apple silicon Macs with macOS 14 or later, and on iOS or iPadOS 17 or later. Use a native arm64 terminal for the Mac command line. Builds made with Xcode 26 keep the audio connection and playback methods available in that SDK. With Xcode 27 and system version 27 or later, Bandroom selects the newer methods automatically. No project conversion or audio setting is required. Existing projects keep the same format. On iPad the Strudel editor restores its selection using the native text cursor. On Mac, paths containing spaces or a percent sign can be passed to the CLI in quotes. The PDF guides and screenshots in the 2026-12-18 repository snapshot show earlier controls. Follow the steps below for the current workspace, recording and previews.
 
 ## Find a tool
 
