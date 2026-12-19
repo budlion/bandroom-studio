@@ -60,6 +60,6 @@ To share a recording, export WAV. Editable projects include the original audio, 
 
 ---
 
-[Contributing](CONTRIBUTING.md) · [Roadmap](https://github.com/budlion/bandroom-studio/issues/1) · [Builds](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml) · [Apache 2.0](LICENSE) · [Credits](NOTICE) · [Third-party licenses](THIRD_PARTY_NOTICES.md)
+[Architecture](docs/Architecture-3.2.md) · [Contributing](CONTRIBUTING.md) · [Roadmap](https://github.com/budlion/bandroom-studio/issues/1) · [Builds](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml) · [Apache 2.0](LICENSE) · [Credits](NOTICE) · [Third-party licenses](THIRD_PARTY_NOTICES.md)
 
 Bandroom Studio is an independent project. The original handbook and its artwork are excluded from this repository.

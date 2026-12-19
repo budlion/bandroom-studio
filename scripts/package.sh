@@ -94,7 +94,7 @@ mkdir -p "$docs/docs"/{pdf,audio,images} "$docs/bandroom-studio"/{agents,referen
 cp README.md CONTRIBUTING.md RELEASE_NOTES.md "$docs/"
 cp docs/Getting-Started.zh-CN.md docs/RELEASING.md "$docs/docs/"
 cp docs/Interaction-Motion.md docs/Studio-Guide.md "$docs/docs/"
-cp docs/{Architecture-Review-2026-12-19,Engineering-Review,Verification,Verification-2026-12-18,Strudel,Take-Transfer,Agent-Capabilities,Strudel-Live-Decision,MIDI-Clock,Validation-3.0.0}.md "$docs/docs/"
+cp docs/{Architecture-3.2,Architecture-Review-2026-12-19,Engineering-Review,Verification,Verification-2026-12-18,Strudel,Take-Transfer,Agent-Capabilities,Strudel-Live-Decision,MIDI-Clock,Validation-3.0.0}.md "$docs/docs/"
 cp docs/pdf/Bandroom-Engineering-Review-2026-12-18.pdf "$docs/docs/pdf/"
 cp docs/images/{Bandroom.svg,Session.png} "$docs/docs/images/"
 cp docs/pdf/Bandroom-Studio-{Architecture-zh-CN,Guide-en,Guide-zh-CN}.pdf "$docs/docs/pdf/"

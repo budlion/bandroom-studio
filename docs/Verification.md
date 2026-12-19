@@ -132,3 +132,7 @@ Run `bash Tests/editor.sh` on a logged-in Mac. The merge gate saves the director
 | NAV-03 | Fold the editor, select Mixer from the directory, then reopen the directory and select Learn. Each selection must reveal the right editor or sheet, without changing the score, undo history or cursor. |
 | NAV-04 | Inspect Notes, Mixer and Space tips, turn tips off, relaunch and restore them in Settings. Compare the WAV rate in Settings with Master. Cancel without changing an output. |
 | NAV-05 | On iPad, rotate while searching. Repeat with a narrow Split View and an external keyboard. Check dismissal and Settings with touch alone. At large text sizes check scrolling, VoiceOver labels and clearance above the keyboard. |
+
+## Studio 3.2 integration
+
+`Tests/ArchitectureCheck.swift` is part of the editor suite. It checks every directory command against 24 contexts, stale menu dispatch, capacity limits, stage handoff, failed validation during gestures and competing Live transports. The history suite injects storage failures and delayed writes. The graph suite tests net-zero edits and stale destinations. The linked pattern suite checks track identity after a restore. On a logged-in Mac also run the separate window test and inspect both menu clicks and keyboard result states. The unsigned documentation kit contains the [architecture review](Architecture-3.2.md).

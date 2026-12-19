@@ -30,3 +30,5 @@ description: 通过 Bandroom 3 原生应用进行摇滚、古典及中西混合�
 ### 本机撤销和重做
 
 只在用户授权完整本机控制及指定改动后使用。演奏台用 `"$BR" live '{"action":"undo"}'`，随后用 `"$BR" live '{"action":"redo"}'` 复原。录制中或有编辑面板时会拒绝，先结束录制和面板。制作台用 `studioStatus` 读取最新 revision，分别传给 `studioUndo` 或 `studioRedo`，过期版本会失败。每份历史最多 40 步，重做不执行脚本。邀请模式没有这些权限。
+
+3.2 中先核对 `studioStatus` 的 `projectID`、`canUndo`、`canRedo`，使用最新 `revision`，循环变化也会令旧请求失效。`studioSave` 返回 `queued` 仅表示排队。两端播放互斥，录制时禁止通过其他编辑请求打断录制。

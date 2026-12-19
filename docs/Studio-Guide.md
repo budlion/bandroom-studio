@@ -77,6 +77,12 @@ Switching to an instrument queues the current project for saving. Backgrounding 
 
 Use [capabilities and comparisons](Agent-Capabilities.md) to check what an agent can do, interpret a request in English or Chinese and audition two proposals offline. A preview never grants permission to apply it.
 
+### Move between desks
+
+From the Mac performance desk, choose **Studio → Editors → Notes** to return directly to the piano roll. Finish recording or close the active dialog first. If the recovery save fails, the performance stays open. When replacing an arrangement, Studio archives the previous project first. A write failure or a new edit while saving cancels the switch.
+
+Inside a blueprint, **Test** plays the draft. Use the arrows to compare edits, then choose **Done** to record the net change in the parent project. Revert all changes before leaving to preserve its redo history. If the target track or project changed, the draft stays open for review.
+
 ## Undo and redo
 
 Add a track, then choose **Edit → Undo Add tracks** (⌘Z) and **Redo Add tracks** (⇧⌘Z). On touch screens use the two arrows or the overflow menu. In Studio an undo restores the music, selected track, playhead and loop. A take, an accepted arrangement, a script or a Strudel write is one edit. Redo restores the accepted result without running the script or recording again.
@@ -152,6 +158,10 @@ Set **Compare at bar**, select a take and press **Listen from this bar**. Switch
 If preview is blocked, check mute, solo and faders. Remove Audio Units in a copy of the project. Try a phrase under 85 seconds to allow for the 90-second limit with context. A nearly silent take or one that matches the original audio sample for sample cannot be kept.
 
 On Mac, **Invite a local agent** opens a separate five-minute, one-proposal session. Any process under your account can read the authorized note data while it is open. The session cannot run scripts, play, save or apply. Keep full local control off during this handoff. See the [proposal protocol](../bandroom-studio/references/production.md) and [evaluation plan](https://github.com/budlion/bandroom-studio/issues/7).
+
+### Check the destination tracks
+
+Older and imported drafts default to **New tracks** until you explicitly choose **Update linked** and preview. The editor remembers the last committed source, ordered track IDs, placement and cycles locally. Restoring an earlier project version can change these links even when the text looks identical.
 
 ### Turn a Strudel pattern into tracks
 

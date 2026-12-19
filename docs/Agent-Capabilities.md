@@ -80,3 +80,7 @@ Each input proposal must be a regular file of at most 1 MiB with 1–512 edits. 
 Use `studio --classify "soften"` to inspect the local rule before planning. Only a `recognized` result supplies a direction for `--plan-text`. Empty, unknown, negated and conflicting instructions fail during planning. A positive keyword match is still a suggestion. Confirm the changes before writing an accepted project.
 
 See [verification](Verification.md), [the Skill protocol](../bandroom-studio/references/production.md) and [the contract test](../Tests/CapabilityCheck.py).
+
+## Studio 3.2 control revisions
+
+Read `studioStatus` before a transaction. Check `projectID`, `canUndo`, `canRedo` and `looping`. Pass the opaque `revision` back to the next operation. A loop edit changes it even when `scoreRevision` is unchanged. Replaying the previous request, using an empty history or editing during a gesture fails. Refresh the status and inspect the target again. A successful `studioSave` returns `saveStatus` equal to `queued`. Verify the saved version in the app before claiming durable storage. Stop active playback before starting the other desk. A recording may receive notes, status queries or an explicit stop.

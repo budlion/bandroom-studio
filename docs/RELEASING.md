@@ -49,3 +49,5 @@ Only the tag-push job has repository write access. It uses the built-in workflow
 The workflow does not publish to TestFlight or the App Store. Keep signing identities and profiles out of the repository. The [contribution guide](../CONTRIBUTING.md) lists the component checks.
 
 For a release candidate, set `BANDROOM_GATE_VERSION=3.0.0` (substitute the intended tag without the v) on `scripts/merge-gate.sh`. Its packages folder then holds the exact named archives produced in the final stage. Ordinary merge runs default to a development version.
+
+For 3.2 previews, the documentation archive includes [the command architecture](Architecture-3.2.md). The PDF guides describe the December 18 controls. Use the Markdown guides for focused commands and Strudel. Keep the major.minor series in project.yml so a mainline build receives a single patch component.

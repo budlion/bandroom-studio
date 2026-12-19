@@ -8,6 +8,8 @@ The Strudel workspace fills the Studio window. Small Mac windows expand on entry
 
 Use the document button by the tabs to create, rename, import or export a draft. Each project can have eight local drafts. The editor remembers the active tab, selection, scroll position, bar and cycles on this device. Find text with ⌘F, step through matches with ⌘G or ⇧⌘G, jump to a line with ⌘L and preview with ⌘Return. On touch screens, use the magnifying glass and line number. Export a draft before moving to another device.
 
+Older and imported drafts default to **New tracks** until you explicitly choose **Update linked** and preview. The editor remembers the last committed source, ordered track IDs, placement and cycles locally. Restoring an earlier project version can change these links even when the text looks identical.
+
 **Update linked** applies a revised pattern to the most recently linked tracks. Keep the same start, cycles, layer count and instruments. If someone edited notes in that region, choose **New tracks** to preserve both takes. Adding a new set moves the link there. One undo restores the previous notes, source and link. To start from a compatible arrangement, choose **Copy from project notes**. This makes a separate draft. Save the complete project for its audio, automation, effects and mix.
 
 The workspace ships in the app. The editor and parser share a narrow data boundary with the timeline. Arrangement recipe plug-ins propose changes to existing notes. Audio Units process audio. Neither owns navigation, undo or local draft storage. The [design discussion](https://github.com/budlion/bandroom-studio/issues/11) covers the alternatives. The [live runtime decision](Strudel-Live-Decision.md) remains separate.
@@ -91,6 +93,8 @@ The last command previews a change without writing. Append `--expect SHA256 --on
 The [live runtime assessment](Strudel-Live-Decision.md) explains why file import remains separate from program execution.
 
 ## 简体中文
+
+旧草稿和从文件导入的草稿默认写入新轨。若要更新旧轨，请在片段设置中选「更新关联轨」并重新预览。编辑器在本机核对上次提交的原文、轨道顺序、位置和周期。还原旧工程后，即使文本一致，关联的音轨也可能已变。
 
 Strudel 工作区占满制作台窗口。Mac 的小窗口会自动放大。若未手动移动或调整窗口，返回编曲时恢复原尺寸。iPad 上点四格图标搜索 Strudel，左右侧栏按钮可以展开草稿与音轨、片段设置。Mac 上也可从系统菜单「制作台 → 进阶工具 → Strudel 工作区」进入。首次打开后，用「Strudel」和「编曲」或 ⇧⌘J 在同一工程内切换。返回编曲会停止试听，保留原来的音乐。
 

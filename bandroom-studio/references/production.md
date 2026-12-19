@@ -142,3 +142,5 @@ src=frozen/project.json
 ### 本机撤销和重做
 
 只在用户授权完整本机控制及指定改动后使用。演奏台用 `"$BR" live '{"action":"undo"}'`，随后用 `"$BR" live '{"action":"redo"}'` 复原。录制中或有编辑面板时会拒绝，先结束录制和面板。制作台用 `studioStatus` 读取最新 revision，分别传给 `studioUndo` 或 `studioRedo`，过期版本会失败。每份历史最多 40 步，重做不执行脚本。邀请模式没有这些权限。
+
+3.2 的 `studioStatus` 还返回 `projectID`、`scoreRevision`、`canUndo`、`canRedo`、`looping`。发送请求时始终使用最新 `revision`。即使乐谱未改，循环操作也会使旧令牌失效。禁止自动重发过期的撤销命令。历史为空或手势未结束会被拒绝。版本保存返回 `saveStatus=queued` 只表示已排队，需从版本库核对实际写入结果。

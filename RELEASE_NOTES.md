@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Studio 3.2 development preview
+
+- In the performance desk, choose a Studio editor from the Mac menu. Recording and open dialogs protect the current task. Finishing a blueprint commits only the final change.
+- Switching projects waits for a checkpoint. Strudel drafts with uncertain links default to new tracks. Live requests use a fresh control revision after undo, redo and loop changes. [Design and compatibility](docs/Architecture-3.2.md)
+- 现在可从演奏台通过菜单切回指定编辑器。蓝图只提交最终变化。切换工程前等待存档，Strudel 来源变化后默认写入新轨。
+
 - The Advanced button stays at the top of All tools. On Mac, use a visible scrollbar when the list overflows and switch tools from the menu bar without closing the directory first.
 
 - **Strudel workspace** fills the Studio window. Switch between code and the arrangement with ⇧⌘J. Use up to eight local drafts per project, search, go to line and preview before writing. Update linked tracks in one undoable edit, or keep both versions on separate tracks. A manual note change blocks an in-place update.
