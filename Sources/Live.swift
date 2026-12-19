@@ -313,6 +313,11 @@
       if action != "status" && action != "project" && action != "stop" && !s.sheet.isEmpty {
         throw Problem("Finish the open editor before sending changes")
       }
+      guard TransportPolicy3.permits(action, recording: s.rec, stagePlaying: s.running,
+        studioPlaying: s.desk?.playing == true || s.desk?.progress != nil,
+        startingRecord: (msg["enabled"] as? Bool) ?? true) else {
+        throw Problem("Stop the active transport before changing playback or recording")
+      }
       if action.hasPrefix("studio") {
         guard let d=s.desk else{throw Problem("Studio not attached")}
         do { return (try d.remote(msg),nil) }

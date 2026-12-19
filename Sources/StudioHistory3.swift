@@ -9,31 +9,28 @@ struct CommandHistory3<State, Label> {
     let label: Label
   }
 
-  private var past: [Command] = []
-  private var future: [Command] = []
+  private var ledger: CommandLedger3<Command>
   private var depth = 0
   private var groupLabel: Label?
   private var pending: Command?
-  private let limit: Int
   private let equivalent: (State, State) -> Bool
 
   init(limit: Int = 40, equivalent: @escaping (State, State) -> Bool) {
-    precondition(limit > 0)
-    self.limit = limit
+    ledger = CommandLedger3(limit: limit)
     self.equivalent = equivalent
   }
 
-  var undoAction: Label? { pending?.label ?? past.last?.label }
-  var redoAction: Label? { pending == nil ? future.last?.label : nil }
+  var undoAction: Label? { pending?.label ?? ledger.past.last?.label }
+  var redoAction: Label? { pending == nil ? ledger.future.last?.label : nil }
   func next(forward: Bool) -> State? {
-    if forward { return pending == nil ? future.last?.state : nil }
-    return pending?.state ?? past.last?.state
+    if forward { return pending == nil ? ledger.future.last?.state : nil }
+    return pending?.state ?? ledger.past.last?.state
   }
   var undoStates: [State] {
-    guard let pending else { return past.map(\.state) }
-    return past.suffix(limit - 1).map(\.state) + [pending.state]
+    guard let pending else { return ledger.past.map(\.state) }
+    return ledger.past.suffix(ledger.limit - 1).map(\.state) + [pending.state]
   }
-  var redoStates: [State] { pending == nil ? future.map(\.state) : [] }
+  var redoStates: [State] { pending == nil ? ledger.future.map(\.state) : [] }
 
   mutating func begin(_ label: Label? = nil) {
     if depth == 0 { groupLabel = label }
@@ -47,7 +44,7 @@ struct CommandHistory3<State, Label> {
   }
 
   mutating func finish() {
-    if let pending { commit(pending) }
+    if let pending { ledger.record(pending) }
     pending = nil
     groupLabel = nil
     depth = 0
@@ -61,34 +58,22 @@ struct CommandHistory3<State, Label> {
       return
     }
     let command = Command(state: before, label: groupLabel ?? label())
-    if depth == 0 { commit(command) } else { pending = command }
+    if depth == 0 { ledger.record(command) } else { pending = command }
   }
 
   /// The performance desk captures its pre-edit state before mutating a song.
   mutating func capture(_ state: State, label: Label) {
     finish()
-    commit(Command(state: state, label: label))
-  }
-
-  private mutating func commit(_ command: Command) {
-    past.append(command)
-    if past.count > limit { past.removeFirst() }
-    future.removeAll()
+    ledger.record(Command(state: state, label: label))
   }
 
   /// Check the destination before moving the stack pointers.
   mutating func step(forward: Bool, current: State, validate: (State) throws -> Void) rethrows -> State? {
+    guard let destination = next(forward: forward) else { return nil }
+    try validate(destination)
     finish()
-    guard let action = forward ? future.last : past.last else { return nil }
-    try validate(action.state)
-    let inverse = Command(state: current, label: action.label)
-    if forward {
-      future.removeLast()
-      past.append(inverse)
-    } else {
-      past.removeLast()
-      future.append(inverse)
-    }
+    guard let action = ledger.next(forward: forward) else { return nil }
+    ledger.advance(forward: forward, inverse: Command(state: current, label: action.label))
     return action.state
   }
 }

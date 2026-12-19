@@ -143,6 +143,20 @@ import AppKit
         await settle(310)
         require(desk.score == (forward ? withTrack : score), "Edit menu click " + title)
       }
+      // Exercise the other focused window state by entering through the actual menu.
+      refresh(tools)
+      guard let instruments = tools.items.firstIndex(where: { $0.title == "Play instruments" }) else { exit(14) }
+      tools.performActionForItem(at: instruments)
+      await settle(650)
+      require(!studio.producing, "Instruments enters performance")
+      refresh(tools)
+      guard let stageEditors = tools.items.first(where: { $0.title == "Editors" })?.submenu else { exit(15) }
+      refresh(stageEditors)
+      guard let notes = stageEditors.items.firstIndex(where: { $0.title == "Notes" && $0.isEnabled }) else { exit(16) }
+      stageEditors.performActionForItem(at: notes)
+      await settle(760)
+      require(studio.producing && desk.tab == 0 && desk.sheet == nil && desk.score == score,
+        "Menu hands off from performance to the requested editor")
       exit(0)
     }
   }

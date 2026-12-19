@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Only the focused, unblocked production desk can handle Studio commands.
+/// The focused scene owns menu dispatch, including the transition from performance.
 /// The directory and menu share a destination. File pickers and editing dialogs block both.
 struct StudioMenuTarget3 {
+  let policy: StudioRouting3
   let directory: () -> Void
   let open: (StudioTool3) -> Void
 }
@@ -36,11 +37,13 @@ struct StudioMenus3: SwiftUI.Commands {
         entry(.instruments)
         entry(.record)
         entry(.loop)
+        entry(.take)
         Divider()
         Menu(tr("编辑器", "Editors")) {
           ForEach(StudioTool3.editors, id: \.self) { entry($0) }
         }
         entry(.blueprint)
+        entry(.compare)
         entry(.units)
         entry(.importAudio)
         entry(.versions)
@@ -56,23 +59,27 @@ struct StudioMenus3: SwiftUI.Commands {
     }
   }
   private func entry(_ tool: StudioTool3) -> some View {
-    Button(tool.title) { target?.open(tool) }
+    Button(tool.title) { target?.open(tool) }.disabled(target?.policy.allows(tool) != true)
   }
 }
 
 extension StudioView3 {
-  var menuTarget: StudioMenuTarget3? {
-    guard canNavigate || directoryActive else { return nil }
-    return StudioMenuTarget3(directory: openDirectory, open: { chooseTool(.tool($0)) })
+  private var routing: StudioRouting3 {
+    d.routing(canNavigate ? .arrangement : (navigationReady && d.sheet == .tools ? .directory : .blocked),
+      hasTake: s.lastTake != nil)
   }
-  private var directoryActive: Bool {
-    navigationReady && d.sheet == .tools
+  var menuTarget: StudioMenuTarget3? {
+    guard routing.canBrowse else { return nil }
+    return StudioMenuTarget3(policy: routing, directory: openDirectory, open: { chooseTool(.tool($0)) })
   }
   func openDirectory() {
-    if directoryActive { d.sheet = nil } else if canNavigate { d.sheet = .tools }
+    if routing.surface == .directory { d.sheet = nil } else if canNavigate { d.sheet = .tools }
   }
   func chooseTool(_ request: StudioRequest3) {
-    if directoryActive { d.sheet = nil }
+    let policy = routing
+    guard policy.canBrowse else { return }
+    if let reason = policy.rejection(request) { d.hint = reason; return }
+    if policy.surface == .directory { d.sheet = nil }
     perform(request)
   }
   func directoryButton(compact: Bool) -> some View {
@@ -95,6 +102,7 @@ extension StudioView3 {
   }
   func perform(_ request: StudioRequest3) {
     guard canNavigate else { return }
+    if let reason = routing.rejection(request) { d.hint = reason; return }
     switch request {
     case .project(let action):
       if action == .rename { editName(1); return }
@@ -108,11 +116,12 @@ extension StudioView3 {
         case .jade: next = Opus.from(try .jade())
         case .rename: return
         }
-        d.save(version: true)
-        d.install(next)
+        d.replaceProject(next)
       }
     case .add(let instrument):
+      let before = d.score.parts.count
       d.add(instrument)
+      guard d.score.parts.count > before else { return }
       selectEditor(instrument == 4 ? 4 : 0)
     case .rename: editName(2)
     case .duplicate: d.append(d.part.duplicate())
@@ -121,35 +130,24 @@ extension StudioView3 {
     case .down: if d.index + 1 < d.score.parts.count { d.update { $0.parts.swapAt(d.index, d.index + 1) } }
     case .export(let code): d.bounce(code)
     case .tool(let tool):
-      guard tool.unavailable(instrument: d.part.instrument, hasTake: s.lastTake != nil) == nil else { return }
-      switch tool {
-      case .learn: show(.learn)
+      switch tool.destination {
+      case .panel(let sheet): show(sheet)
       case .instruments: s.openInstruments(d.part.instrument)
-      case .record: show(.capture)
-      case .take: show(.take)
-      case .loop: show(.loop)
-      case .notes, .automation, .mixer, .meter, .audio, .tone, .space, .master:
-        if let tab = StudioTool3.editors.firstIndex(of: tool) { selectEditor(tab) }
-      case .importAudio: selectEditor(4); d.request("clip")
-      case .blueprint: show(.rig)
-      case .compare: show(.rigCompare)
-      case .units: show(.insert)
+      case .editor(let tab): selectEditor(tab)
+      case .audioImport: selectEditor(4); d.request("clip")
       case .open: d.request("project")
       case .save: d.save(version: true)
-      case .versions: show(.versions)
       case .strudel:
         patterns.load(d.score, bar: d.bar)
         patternProject = d.score.id
         show(.strudel)
-      case .script: show(.script)
-      case .arrange: show(.assistant)
       case .settings:
         #if os(macOS)
           openSettings()
         #else
           d.sheet = .preferences
         #endif
-      case .export, .tracks, .projects: break // These entries have submenus, never a default action.
+      case .submenu: return // rejected by the routing policy
       }
     }
   }

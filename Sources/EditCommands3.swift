@@ -26,11 +26,16 @@ struct EditTarget3 {
   }
 }
 
+private struct NativeTextKey3: FocusedValueKey { typealias Value = Bool }
 private struct MusicCommandKey3: FocusedValueKey { typealias Value = EditTarget3 }
 private struct GraphCommandKey3: FocusedValueKey { typealias Value = EditTarget3 }
 private struct DraftCommandKey3: FocusedValueKey { typealias Value = EditTarget3 }
 
 extension FocusedValues {
+  var nativeText3: Bool? {
+    get { self[NativeTextKey3.self] }
+    set { self[NativeTextKey3.self] = newValue }
+  }
   var musicEdits3: EditTarget3? {
     get { self[MusicCommandKey3.self] }
     set { self[MusicCommandKey3.self] = newValue }
@@ -46,12 +51,13 @@ extension FocusedValues {
 }
 
 struct EditCommands3: SwiftUI.Commands {
+  @FocusedValue(\.nativeText3) private var nativeText
   @FocusedValue(\.musicEdits3) private var document
   @FocusedValue(\.graphEdits3) private var graph
   @FocusedValue(\.draftEdits3) private var drafts
 
   var body: some SwiftUI.Commands {
-    if let target = graph ?? document {
+    if nativeText != true, let target = graph ?? document {
       CommandGroup(replacing: .undoRedo) {
         Button(target.undoTitle) { target.step(false) }
           .keyboardShortcut("z", modifiers: .command).disabled(!target.canUndo)

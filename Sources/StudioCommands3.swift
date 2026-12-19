@@ -61,7 +61,7 @@ extension StudioView3 {
   func playInstruments(_ compact: Bool) -> some View {
     let title = s.l("乐器演奏", "Play instruments")
     return pad(compact ? s.l("乐器", "Instruments") : title, "pianokeys", true, 33) {
-      s.openInstruments(d.part.instrument)
+      perform(.tool(.instruments))
     }.accessibilityLabel(title).help(title).accessibilityIdentifier("studio.instruments")
   }
   func clockText(_ sec: Double) -> String {
@@ -86,7 +86,7 @@ extension StudioView3 {
       }.keyboardShortcut(.space, modifiers: [])
         .accessibilityLabel(d.playing || d.progress != nil ? s.l("停止", "Stop") : s.l("播放", "Play"))
         .accessibilityValue(d.progress.map { "\(Int($0 * 100))%" } ?? "")
-      pad(compact ? "" : s.l("录音", "Record"), "record.circle", false, 33) { show(.capture) }
+      pad(compact ? "" : s.l("录音", "Record"), "record.circle", false, 33) { perform(.tool(.record)) }
         .accessibilityLabel(s.l("录音", "Record"))
     }
   }
@@ -97,7 +97,7 @@ extension StudioView3 {
         Divider()
       }
       compareRigs
-      Button(s.l("学习中心", "Learning center"), systemImage: "book") { show(.learn) }
+      Button(s.l("学习中心", "Learning center"), systemImage: "book") { perform(.tool(.learn)) }
       Divider()
       Button(ProjectAction3.blank.title) { perform(.project(.blank)) }
       Button(s.l("打开工程 · JSON / MIDI / MusicXML / ABC", "Open project · JSON / MIDI / MusicXML / ABC")) {
@@ -105,13 +105,13 @@ extension StudioView3 {
       }
       Demos3(choose: perform)
       Divider()
-      Button(s.l("插入演奏到新轨", "Insert take on new tracks")) { show(.take) }
+      Button(s.l("插入演奏到新轨", "Insert take on new tracks")) { perform(.tool(.take)) }
         .disabled(s.lastTake == nil)
       Button(ProjectAction3.copyStage.title) { perform(.project(.copyStage)) }
       Divider()
-      Button(s.l("保存当前版本", "Save current version")) { d.save(version: true) }.keyboardShortcut("s")
-      Button(s.l("版本库和比较", "Versions and comparison")) { show(.versions) }
-      Button(s.l("工程改名", "Rename project")) { editName(1) }
+      Button(s.l("保存当前版本", "Save current version")) { perform(.tool(.save)) }.keyboardShortcut("s")
+      Button(s.l("版本库和比较", "Versions and comparison")) { perform(.tool(.versions)) }
+      Button(s.l("工程改名", "Rename project")) { perform(.project(.rename)) }
       Divider()
       Button(s.l("设置", "Settings"), systemImage: "gearshape") { perform(.tool(.settings)) }
       Menu(ToolGroup3.advanced.title) {
@@ -154,12 +154,12 @@ extension StudioView3 {
       TrackOptions3(english: s.enMode, choose: perform)
     } label: {
       face(s.l("新音轨", "New track"), "plus", true, 30)
-    }.menuStyle(.borderlessButton).fixedSize()
+    }.menuStyle(.borderlessButton).fixedSize().disabled(d.score.parts.count >= Opus.trackLimit)
   }
 
   @ViewBuilder private var compareRigs: some View {
     if [1, 4].contains(d.part.instrument) {
-      Button(s.l("效果器对比", "Compare rigs")) { show(.rigCompare) }
+      Button(s.l("效果器对比", "Compare rigs")) { perform(.tool(.compare)) }
     }
   }
 
@@ -167,13 +167,13 @@ extension StudioView3 {
     let full = width >= (s.enMode ? 1150 : 1040)
     let short = width < 560
     return HStack(spacing: short ? 4 : 7) {
-      pad(width < 680 ? "" : s.l("学习", "Learn"), "book", false, 30) { show(.learn) }
+      pad(width < 680 ? "" : s.l("学习", "Learn"), "book", false, 30) { perform(.tool(.learn)) }
         .keyboardShortcut("l", modifiers: [.command, .shift])
         .accessibilityLabel(s.l("学习中心", "Learning center"))
         .accessibilityIdentifier("studio.learn")
       addTrack
       if width >= 460 {
-        pad(short ? "" : s.l("循环", "Loop"), "repeat", d.loop != nil, 30) { show(.loop) }
+        pad(short ? "" : s.l("循环", "Loop"), "repeat", d.loop != nil, 30) { perform(.tool(.loop)) }
           .accessibilityLabel(s.l("循环", "Loop"))
       }
       if width >= 720 {
@@ -185,18 +185,18 @@ extension StudioView3 {
         }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
       }
       pad(short ? "" : s.l("蓝图", "Blueprint"), "point.3.connected.trianglepath.dotted", false, 30) {
-        show(.rig)
+        perform(.tool(.blueprint))
       }.accessibilityLabel(s.l("效果器蓝图", "Effects blueprint")).help(s.l("蓝图", "Blueprint"))
       if full {
         pad("AU", "puzzlepiece.extension", d.part.au != nil || d.part.auInstrument != nil, 30) {
-          show(.insert)
+          perform(.tool(.units))
         }
       }
       if width >= 890 {
         pad(s.l("导入音频", "Import audio"), "waveform.badge.plus", false, 30) { perform(.tool(.importAudio)) }
       }
       if full {
-        pad(s.l("版本", "Versions"), "clock.arrow.circlepath", false, 30) { show(.versions) }
+        pad(s.l("版本", "Versions"), "clock.arrow.circlepath", false, 30) { perform(.tool(.versions)) }
       }
       Spacer(minLength: 0)
       pad("", "arrow.uturn.backward", false, 30) { d.history(false) }.disabled(!d.canUndo).accessibilityLabel(d.undoTitle).help(d.undoTitle)

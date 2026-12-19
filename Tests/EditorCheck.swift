@@ -363,6 +363,7 @@ import SwiftUI
   }
   static func main() throws {
     let app = NSApplication.shared
+    try ArchitectureCheck.run()
     try CommandHistoryCheck.run()
     try StageHistoryCheck.run()
     try NativeCodeCheck.run()

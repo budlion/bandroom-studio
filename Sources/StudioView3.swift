@@ -48,13 +48,27 @@ import UniformTypeIdentifiers
 struct Root3: View {
   @ObservedObject var s: Studio
   @StateObject private var d = Desk3()
+  @State private var entry: StudioEntry3?
+  private var stageMenu: StudioMenuTarget3? {
+    guard let policy = s.stageRouting(d) else { return nil }
+    return StudioMenuTarget3(policy: policy, directory: { enter(.directory) }, open: { enter(.tool($0)) })
+  }
+  private func enter(_ request: StudioEntry3) {
+    guard s.leaveStage(for: request, desk: d) else { return }
+    entry = request
+  }
+  private func consumeEntry() -> StudioEntry3? {
+    defer { entry = nil }
+    return entry
+  }
   @Environment(\.scenePhase) private var phase
   var body: some View {
     ZStack {
       if s.producing {
-        StudioView3(s: s, d: d)
+        StudioView3(s: s, d: d, consumeEntry: consumeEntry)
       } else {
         Rack(s: s).focusedSceneValue(\.musicEdits3, s.stageHistoryAvailable ? .stage(s) : nil)
+          .focusedSceneValue(\.studioMenu3, stageMenu)
       }
     }.settle3(s.producing, .navigation, travel: 0)
       .onAppear { s.desk = d }
@@ -116,6 +130,7 @@ struct StudioView3: View {
   @AppStorage("studio.layout.paired") private var paired = true
   @State var editing = false
   @StateObject var patterns = StrudelDrafts3()
+  var consumeEntry: () -> StudioEntry3? = { nil }
   @State var patternProject: UUID?
   private var coversDesk: Bool { d.sheet == .rig || d.sheet == .strudel || d.sheet == .tools }
   @AppStorage("studio.showTips") private var showTips = true
@@ -220,6 +235,13 @@ struct StudioView3: View {
       s.l("移除所选轨及其片段？", "Remove the selected track and its clips?"), isPresented: $pendingDelete
     ) {
       Button(s.l("移除当前音轨", "Remove track"), role: .destructive) { d.drop() }
+    }
+    .onAppear {
+      switch consumeEntry() {
+      case .directory: openDirectory()
+      case .tool(let tool): perform(.tool(tool))
+      case nil: break
+      }
     }
     .onChange(of: d.tab) { _, _ in folded = false }
     .onChange(of: phase) { _, p in
@@ -485,7 +507,7 @@ struct StudioView3: View {
       Mixer3(narrow: slimMixer, score: d.score, selected: d.focus, focus: { d.focus = $0 }, apply: { d.install($0) })
     case 3: TempoPanel3(d: d)
     case 4: WaveEdit3(part: d.part, clock: d.score.clock, at: d.at, apply: d.apply).id(d.focus)
-    case 5: TonePanel3(d: d) { s.openInstruments(d.part.instrument) }
+    case 5: TonePanel3(d: d) { perform(.tool(.instruments)) }
     case 6: RoomPanel3(d: d)
     default: MasterPanel3(d: d)
     }
@@ -493,7 +515,7 @@ struct StudioView3: View {
   var footer: some View {
     HStack {
       if s.lastTake != nil {
-        pad(s.l("插入演奏", "Insert take"), "waveform.badge.plus", true, 32) { show(.take) }
+        pad(s.l("插入演奏", "Insert take"), "waveform.badge.plus", true, 32) { perform(.tool(.take)) }
           .accessibilityHint(s.l(
             "将刚录制的演奏插入新轨，保留已有编曲。",
             "Add your latest performance on new tracks. Keep the existing arrangement."))

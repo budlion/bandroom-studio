@@ -159,8 +159,7 @@ struct Versions3: View {
       ScrollView { Text(note).frame(maxWidth: .infinity, alignment: .leading) }.frame(height: 120)
       pad(tr("恢复所选版本", "Restore selected version"), "arrow.counterclockwise", true) {
         if let proposal {
-          d.save(version: true)
-          d.install(proposal, action: .project)
+          d.replaceProject(proposal)
           dismiss()
         }
       }.disabled(proposal == nil)

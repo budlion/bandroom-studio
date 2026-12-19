@@ -191,6 +191,7 @@ struct StrudelBinding3: Codable, Equatable {
   var startBeat: Double
 }
 struct Opus: Codable, Equatable {
+  static let trackLimit = 96
   var version = 3
   // Last imported source. It is inert and remains independent of subsequent note edits.
   var strudelOriginal: Data?
@@ -311,7 +312,7 @@ struct Opus: Codable, Equatable {
     let limit = length
     try require(duration <= 900 && duration > 0, "工程需在 15 分钟内")
     try require(
-      (1...96).contains(parts.count) && Set(parts.map(\.id)).count == parts.count
+      (1...Self.trackLimit).contains(parts.count) && Set(parts.map(\.id)).count == parts.count
         && noteCount <= 100000, "最多 96 条独立音轨和 100000 个音符，轨道 ID 不能重复")
     try require(
       halls.count == 2 && halls.allSatisfy { $0.valid } && impulses.count == 2 && master.valid,

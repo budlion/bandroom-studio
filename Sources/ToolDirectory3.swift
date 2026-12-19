@@ -1,9 +1,5 @@
 import SwiftUI
 
-enum StudioRequest3 {
-  case project(ProjectAction3), tool(StudioTool3), add(Int), duplicate, rename, up, down, remove, export(String)
-}
-
 enum ProjectAction3: CaseIterable {
   case blank, rename, copyStage, jiangyue, canon, jade
   var title: String {
@@ -50,7 +46,7 @@ struct TrackChanges3: View {
   @ObservedObject var d: Desk3
   let choose: (StudioRequest3) -> Void
   var body: some View {
-    Button(tr("复制音轨", "Duplicate track")) { choose(.duplicate) }
+    Button(tr("复制音轨", "Duplicate track")) { choose(.duplicate) }.disabled(d.score.parts.count >= Opus.trackLimit)
     Button(tr("轨道改名", "Rename track")) { choose(.rename) }
     Button(tr("上移", "Move up")) { choose(.up) }.disabled(d.index == 0)
     Button(tr("下移", "Move down")) { choose(.down) }.disabled(d.index + 1 >= d.score.parts.count)
@@ -187,8 +183,8 @@ struct ToolDirectory3: View {
 
   }
   @ViewBuilder private func cell(_ tool: StudioTool3) -> some View {
-    let reason = tool.unavailable(instrument: d.part.instrument, hasTake: hasTake)
-    let submenu = tool == .tracks || tool == .export || tool == .projects
+    let reason = tool.destination == .submenu ? nil : d.routing(.directory, hasTake: hasTake).rejection(.tool(tool))
+    let submenu = tool.destination == .submenu
     let label = HStack(spacing: 9) {
       Image(systemName: tool.icon).foregroundStyle(skin.accent).frame(width: 22)
       VStack(alignment: .leading, spacing: 2) {
@@ -208,6 +204,7 @@ struct ToolDirectory3: View {
           Demos3(choose: select)
         } else if tool == .tracks {
           Menu(tr("新音轨", "New track")) { TrackOptions3(english: StudioLanguage.shared.english, choose: select) }
+            .disabled(d.score.parts.count >= Opus.trackLimit)
           TrackChanges3(d: d, choose: select)
         } else { ExportOptions3(d: d, choose: select) }
       } label: { label }
