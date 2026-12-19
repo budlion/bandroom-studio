@@ -727,7 +727,7 @@ struct StrudelEditor3: View {
     Canvas { context, size in
       for mark in control.marks {
         let label = Text(String(mark.number)).font(.system(size: 11, design: .monospaced))
-          .foregroundColor(mark.number == control.line ? skin.accent : skin.muted.opacity(0.74))
+          .foregroundStyle(mark.number == control.line ? skin.accent : skin.muted.opacity(0.74))
         context.draw(label, at: CGPoint(x: size.width - 6, y: mark.y + 1), anchor: .topTrailing)
       }
     }.frame(width: 48).clipped().accessibilityHidden(true)
@@ -762,7 +762,7 @@ struct StrudelEditor3: View {
       Label(control.guide.hint, systemImage: "chevron.left.forwardslash.chevron.right")
         .font(.caption).foregroundStyle(skin.muted).lineLimit(2)
       if !control.guide.choices.isEmpty {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal) {
           HStack(spacing: 6) {
             ForEach(control.guide.choices, id: \.label) { option in
               Button {
@@ -778,7 +778,7 @@ struct StrudelEditor3: View {
               }.buttonStyle(.plain).help(option.insert)
             }
           }
-        }.fixedSize(horizontal: false, vertical: true)
+        }.scrollIndicators(.hidden, axes: .horizontal).fixedSize(horizontal: false, vertical: true)
       }
     }.padding(.horizontal, 10).padding(.vertical, 7).frame(
       maxWidth: .infinity, alignment: .leading

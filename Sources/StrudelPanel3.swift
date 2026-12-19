@@ -680,7 +680,7 @@ extension StrudelPanel3 {
   private var fileTabs: some View {
     HStack(spacing: 4) {
       ScrollViewReader { proxy in
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal) {
           HStack(spacing: 4) {
             ForEach(drafts.items) { item in
               Button { drafts.select(item.id) } label: {
@@ -692,7 +692,8 @@ extension StrudelPanel3 {
                 .accessibilityAddTraits(item.id == drafts.selected ? [.isSelected] : [])
             }
           }
-        }.onChange(of: drafts.selected, initial: true) { _, id in proxy.scrollTo(id) }
+        }.scrollIndicators(.hidden, axes: .horizontal)
+          .onChange(of: drafts.selected, initial: true) { _, id in proxy.scrollTo(id) }
       }
       // These actions target the draft shelf. Keep ⌘Z and ⇧⌘Z with native text editing.
       icon("arrow.uturn.backward", drafts.undoLabel) { drafts.undo() }

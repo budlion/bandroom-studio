@@ -517,7 +517,7 @@ struct Instrument: View {
             height: height), n: $0.element)
       } : keys(notes, width, height, split)
     return ScrollViewReader { proxy in
-      ScrollView(.horizontal, showsIndicators: false) {
+      ScrollView(.horizontal) {
         VStack(spacing: 0) {
           if top == 0 {
             EmptyView()
@@ -597,7 +597,7 @@ struct Instrument: View {
               let size = min(pluck ? 11 : 14, r.width * 0.36, max(1, band.name.height * 0.8))
               c.draw(
                 Text(pitch(n)).font(.system(size: size, weight: .semibold))
-                  .foregroundColor(pluck ? skin.text : .black.opacity(0.7)),
+                  .foregroundStyle(pluck ? skin.text : .black.opacity(0.7)),
                 at: CGPoint(x: r.midX, y: y))
             }
           }.frame(width: width, height: height)
@@ -615,7 +615,7 @@ struct Instrument: View {
               }
             }.overlay(PlaySurface(s: s, zones: zones))
         }
-      }.scrollDisabled(width <= w)
+      }.scrollIndicators(.hidden, axes: .horizontal).scrollDisabled(width <= w)
         .overlay(alignment: .top) {
           if top > 0 && skin.isCandy {
             CandyStaff(title: s.name(t), note: s.held.values.map(\.n).filter { $0 >= 0 }.max())
@@ -643,7 +643,7 @@ struct Instrument: View {
     let size = min(13, height, (width - 1) / (CGFloat(hint.count) * 0.64))
     c.draw(
       Text(hint).font(.system(size: size, weight: .bold, design: .monospaced))
-        .foregroundColor(dark ? ink : .white),
+        .foregroundStyle(dark ? ink : .white),
       at: CGPoint(x: box.midX, y: box.midY))
   }
   private func drawScaleKey(
@@ -660,12 +660,12 @@ struct Instrument: View {
     c.fill(Path(roundedRect: box, cornerRadius: height / 2), with: .color(CandyScale.color(n)))
     let size = min(14, height * 0.68, width * 0.47)
     c.draw(
-      Text(label).font(.system(size: size, weight: .heavy, design: .rounded)).foregroundColor(
+      Text(label).font(.system(size: size, weight: .heavy, design: .rounded)).foregroundStyle(
         textColor),
       at: CGPoint(x: r.midX, y: box.midY))
     if showScale {
       c.draw(
-        Text(pitch(n)).font(.system(size: 10, weight: .medium)).foregroundColor(textColor),
+        Text(pitch(n)).font(.system(size: 10, weight: .medium)).foregroundStyle(textColor),
         at: CGPoint(x: r.midX, y: box.minY - 8))
     }
   }
@@ -830,7 +830,7 @@ struct Instrument: View {
             c.draw(
               Text(fret == 0 ? pitch(z.n) : String(fret)).font(
                 .system(size: 10, weight: .bold, design: .serif)
-              ).foregroundColor(skin.isCandy ? tone : rgb(0xffefd7)),
+              ).foregroundStyle(skin.isCandy ? tone : rgb(0xffefd7)),
               at: CGPoint(x: r.midX, y: r.midY))
           }
           if s.held.values.contains(where: { $0.n == z.n && $0.string == z.string }) {

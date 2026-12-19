@@ -83,7 +83,7 @@ struct Roll: View {
           Path(CGRect(x: x, y: 32, width: i % 4 == 0 ? 2 : 1, height: g.height - 32)),
           with: .color(skin == .classic ? Color.black.opacity(0.66) : skin.outline.opacity(0.55)))
         c.draw(
-          Text("\(b+1).\(i+1)").font(.caption2).foregroundColor(
+          Text("\(b+1).\(i+1)").font(.caption2).foregroundStyle(
             i % 4 == 0 ? skin.accent : skin.text),
           at: CGPoint(x: x + w / 2, y: 16))
       }
@@ -94,8 +94,8 @@ struct Roll: View {
         let tone = skin.isCandy && t != 3 ? CandyScale.color(e.n) : skin.accent
         c.fill(Path(roundedRect: r, cornerRadius: skin.isCandy ? 9 : 3), with: .color(tone))
         c.draw(
-          Text(labelNote(t, e.n)).font(.caption.bold()).foregroundColor(
-            skin.isLight ? .white : .black),
+          Text(labelNote(t, e.n)).font(.caption.bold()).foregroundStyle(
+            skin.isLight ? Color.white : Color.black),
           at: CGPoint(x: r.midX, y: r.midY))
       }
       if s.running {

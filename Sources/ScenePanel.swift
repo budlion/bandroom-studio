@@ -14,9 +14,13 @@ struct ScenePanel: View {
   @State private var focusEditor = false
   @State private var auditioned = false
 
-  private enum Action: Identifiable {
+  private enum Action {
     case replace(UUID)
     case remove(UUID)
+    var removing: Bool {
+      if case .remove = self { return true }
+      return false
+    }
     var id: UUID {
       switch self {
       case .replace(let id), .remove(let id): return id
@@ -203,23 +207,19 @@ struct ScenePanel: View {
         name = ""
       }
     }
-    .alert(item: $pending) { task in
-      let removing: Bool
-      switch task {
-      case .remove: removing = true
-      case .replace: removing = false
+    .alert(
+      pending?.removing == true ? s.l("删除快照？", "Delete cue?")
+        : s.l("用当前蓝图替换音色？", "Replace this sound with the current rig?"),
+      isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+      presenting: pending
+    ) { task in
+      Button(task.removing ? s.l("删除", "Delete") : s.l("替换", "Replace"), role: .destructive) {
+        confirm(task)
       }
+      Button(s.l("取消", "Cancel"), role: .cancel) {}
+    } message: { task in
       let item = cues.first(where: { $0.id == task.id })
-      let caption =
-        removing
-        ? s.l("删除快照？", "Delete cue?")
-        : s.l("用当前蓝图替换音色？", "Replace this sound with the current rig?")
-      return Alert(
-        title: Text(caption), message: Text(item.map { location($0.step) + "   " + $0.name } ?? ""),
-        primaryButton: .destructive(Text(removing ? s.l("删除", "Delete") : s.l("替换", "Replace"))) {
-          confirm(task)
-        },
-        secondaryButton: .cancel(Text(s.l("取消", "Cancel"))))
+      Text(item.map { location($0.step) + "   " + $0.name } ?? "")
     }
   }
   private var liveRig: some View {
