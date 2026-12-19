@@ -13,7 +13,7 @@ description: 通过 Bandroom 3 原生应用进行摇滚、古典及中西混合�
 
 使用编曲插件前检查 `"$BR" capabilities planning` 中存在 `studio --plugin`。对冻结的工程运行 `"$BR" studio --from frozen/project.json --scope 0 4 0 --plugin Art/Chamber-Pulse.plugin.json > pulse.json`，先确认输出文件名未占用。该命令只返回提案。文件最多 16 KiB、16 步、512 个音符改动。无选区或同时传 --out 会报错。不要自动安装、替用户采纳或改写学习进度。详见[制作台协议](references/production.md)。
 
-处理 Strudel 时使用 3.0.0 的 Mac CLI 或对应源码构建的版本。先读[制作台协议](references/production.md)，按有限语法导入，预览通过再写入新目录。交付时区分导入原文和重新生成的音符。切勿将外部 .strudel 文件当作 --js 执行。
+处理 Strudel 时使用 3.0.0 的 Mac CLI 或对应源码构建的版本。开发版的工作区草稿仅保存在用户设备，CLI 只处理明确提供的文件。例子与拒绝条件见下文。先读[制作台协议](references/production.md)，按有限语法导入，预览通过再写入新目录。交付时区分导入原文和重新生成的音符。切勿将外部 .strudel 文件当作 --js 执行。可用 "$BR" studio --from pattern.strudel --cycles 2 --only project --out take 生成新工程。周期限 1–64，遇到不支持的表达式请返回诊断。不要用追加命令模拟覆盖关联轨。
 
 只有用户在制作台选择「插入演奏」才会把本次录音加到现有编曲。脚本不能代替用户开启录音或操作此按钮。整曲导入可能替换当前工程。
 

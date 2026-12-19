@@ -2,9 +2,19 @@
 
 [简体中文](#简体中文) · [English guide](Studio-Guide.md) · [Canon example](../Examples/Canon.strudel)
 
+## Workspace and arrangement
+
+The Strudel workspace fills the Studio window. Small Mac windows expand on entry and return to their previous size unless you resize or move them. On iPad, tap the four squares and search for Strudel. Use the side buttons to show the track list, local drafts or inspector. On Mac, use **Studio → Advanced → Strudel workspace**. After the first visit, **Strudel** and **Arrange** switch views in the same project (⇧⌘J). Returning stops the preview and leaves your music untouched.
+
+Use the document button by the tabs to create, rename, import or export a draft. Each project can have eight local drafts. The editor remembers the active tab, selection, scroll position, bar and cycles on this device. Find text with ⌘F, step through matches with ⌘G or ⇧⌘G, jump to a line with ⌘L and preview with ⌘Return. On touch screens, use the magnifying glass and line number. Export a draft before moving to another device.
+
+**Update linked** applies a revised pattern to the most recently linked tracks. Keep the same start, cycles, layer count and instruments. If someone edited notes in that region, choose **New tracks** to preserve both takes. Adding a new set moves the link there. One undo restores the previous notes, source and link. To start from a compatible arrangement, choose **Copy from project notes**. This makes a separate draft. Save the complete project for its audio, automation, effects and mix.
+
+The workspace ships in the app. The editor and parser share a narrow data boundary with the timeline. Arrangement recipe plug-ins propose changes to existing notes. Audio Units process audio. Neither owns navigation, undo or local draft storage. The [design discussion](https://github.com/budlion/bandroom-studio/issues/11) covers the alternatives. The [live runtime decision](Strudel-Live-Decision.md) remains separate.
+
 ## Play a pattern
 
-Open **Studio → Project → Advanced → Script editor → Strudel**. Type `no`, tap the **note** suggestion and edit the quoted notes. The keyboard, pointer and suggestion strip all use the same selection. This example plays a melody over drums.
+Open **Studio → Project → Advanced → Strudel workspace**. Type `no`, tap the **note** suggestion and edit the quoted notes. The keyboard, pointer and suggestion strip all use the same selection. This example plays a melody over drums.
 
 ```js
 stack(
@@ -17,17 +27,17 @@ Choose two cycles and a starting bar with at least eight quarter notes left. Pre
 
 | Mode | What you hear |
 | --- | --- |
-| **New tracks** | Only the new parts. This is the default. It uses a temporary mix without the project's existing recordings or Audio Units. |
+| **Pattern** | Only the new parts. This is the default. It uses a temporary mix without the project's existing recordings or Audio Units. |
 | **Original** | The existing project over the chosen range, before insertion. |
 | **Mix** | The same passage with the new parts added to the arrangement. |
 
 The first **Listen** in **Original** or **Mix** renders both versions, including their sends, sidechains and master processing. They share the same start and end times. Listening levels are matched for this pair only. **Cancel** stops rendering without writing to the project.
 
-If the project uses Audio Units, choose **New tracks** or compare in a copy with the plug-ins removed. A silent version or a mix identical to the original is unavailable for comparison. Check whether an existing solo masks the new parts.
+If the project uses Audio Units, choose **Pattern** or compare in a copy with the plug-ins removed. A silent version or a mix identical to the original is unavailable for comparison. Check whether an existing solo masks the new parts.
 
 **Add tracks** inserts the current preview and selects the first added track at the starting bar. The comparison is optional. Undo once to remove the whole import. Editing the draft, project, starting bar or cycle count invalidates the preview. Press **Preview** again before inserting.
 
-**Open file** in the editor replaces the draft. **Export** saves the draft, the last imported source, a new pattern for the current project notes, or the new tracks as a WAV. **New tracks WAV** always contains just the isolated parts, even after listening to **Mix**. Save a draft before closing the editor. Syntax colors distinguish comments, strings, notes, functions and parameters. Suggestions follow the caret, skip comments and wait for marked text to commit. Above 32,768 UTF-16 units the editor pauses full highlighting and limits completion to the initial range. Validation still reads the whole input.
+**Open file** in the workspace opens a separate tab. **Export** saves the draft, the last imported source, a new pattern for the current project notes, or the new tracks as a WAV. **Pattern WAV** always contains just the isolated parts, even after listening to **Mix**. If local saving is paused, export a copy before leaving. Syntax colors distinguish comments, strings, notes, functions and parameters. Suggestions follow the caret, skip comments and wait for marked text to commit. Above 32,768 UTF-16 units the editor pauses full highlighting and limits completion to the initial range. Validation still reads the whole input.
 
 ## File contract
 
@@ -82,21 +92,27 @@ The [live runtime assessment](Strudel-Live-Decision.md) explains why file import
 
 ## 简体中文
 
-进入 **制作台 → 工程 → 进阶工具 → 脚本编曲 → Strudel**。输入 `no` 选择 `note` 补全，或粘贴上面的钢琴和鼓示例。选择两个周期，从至少还剩八个四分拍的小节开始。点「预览」校验乐句并渲染新增声部，最长 90 秒。选好模式后点「试听」。切换模式会停止播放，再点「试听」从同一段开头听起。
+Strudel 工作区占满制作台窗口。Mac 的小窗口会自动放大。若未手动移动或调整窗口，返回编曲时恢复原尺寸。iPad 上点四格图标搜索 Strudel，左右侧栏按钮可以展开草稿与音轨、片段设置。Mac 上也可从系统菜单「制作台 → 进阶工具 → Strudel 工作区」进入。首次打开后，用「Strudel」和「编曲」或 ⇧⌘J 在同一工程内切换。返回编曲会停止试听，保留原来的音乐。
+
+标签旁的文档按钮可以新建、改名、导入或导出。每个工程最多有 8 份本机草稿，记住当前标签、选区、滚动位置、小节与周期。可用 ⌘F 查找、⌘G 或 ⇧⌘G 切换匹配项、⌘L 跳行、⌘Return 预览。触屏可点放大镜和行号。换设备前请先导出草稿。
+
+「更新关联轨」可以改写最近一次关联的声部。起点、周期、层数和音色需要保持一致。若已在谱面手改这段音符，可选「新轨」保留两个版本，关联会移到新写入的轨道组。一次撤销能恢复原音符、原文和关联。想从现有编曲出发时，用「从当前音符生成副本」生成独立草稿。录音、自动化、效果器与混音请用完整工程保存。
+
+进入 **制作台 → 工程 → 进阶工具 → Strudel 工作区**。输入 `no` 选择 `note` 补全，或粘贴上面的钢琴和鼓示例。选择两个周期，从至少还剩八个四分拍的小节开始。点「预览」校验乐句并渲染新增声部，最长 90 秒。选好模式后点「试听」。切换模式会停止播放，再点「试听」从同一段开头听起。
 
 | 试听模式 | 听到的内容 |
 | --- | --- |
-| **新轨** | 默认只听新增声部，使用临时混音，不载入原工程的录音或 Audio Units。 |
+| **片段** | 默认只听新增声部，使用临时混音，不载入原工程的录音或 Audio Units。 |
 | **原稿** | 写入前的工程在所选区间内的声音。 |
 | **合奏** | 同一段编曲加入新增声部后的声音。 |
 
 首次在「原稿」或「合奏」点「试听」，会分别渲染两份完整工程，保留各自的发送、侧链和母带处理。两版起止时间相同，试听响度只在这两版之间匹配。点「取消」可停止渲染，工程保持不变。
 
-工程含 Audio Units 时，可用「新轨」单独试听，或在工程副本里移除插件再对比。近乎无声的版本、与原稿完全相同的合奏无法对比。请检查已有独奏轨是否让新轨听不见。
+工程含 Audio Units 时，可用「片段」单独试听，或在工程副本里移除插件再对比。近乎无声的版本、与原稿完全相同的合奏无法对比。请检查已有独奏轨是否让新轨听不见。
 
 点「写入新轨」即可插入当前预览，自动选中第一条新增轨并定位到起始小节。是否对比由你决定。一次撤销可移除本次导入。改动草稿、工程、起始小节或周期数后，需要重新点「预览」。
 
-编辑器按上下文提示函数、音色、鼓件和参数，输入法组词期间暂停补全。超过 32,768 个 UTF-16 单元时暂停全文着色，超出的区域也暂停实时提示。**打开文件**会替换草稿。关闭前请用**导出**保存。可以导出草稿、上次导入原文、当前工程的音符或新增轨试听 WAV。即使刚听过「合奏」，「新增轨试听 WAV」也只包含新增声部。原文可能含私密注释，工程会保存这份原文，修改音符不会改写它。
+编辑器按上下文提示函数、音色、鼓件和参数，输入法组词期间暂停补全。超过 32,768 个 UTF-16 单元时暂停全文着色，超出的区域也暂停实时提示。工作区的**打开文件**会创建新标签。若本机保存暂停，离开前请用**导出**保存。可以导出草稿、上次导入原文、当前工程的音符或片段试听 WAV。即使刚听过「合奏」，「片段试听 WAV」也只包含新增声部。原文可能含私密注释，工程会保存这份原文，修改音符不会改写它。
 
 独立导入默认四个周期、4/4 拍、120 BPM。`setcpm(24)` 对应 96 BPM。一个周期固定为四个四分拍，在其他拍号下可能跨小节。插入现有工程时沿用工程速度。如果遇到速度冲突，请移除 `setcpm` 或单独打开。界面小节从 1 开始，命令行 `--start-bar` 从 0 开始。`--cycles` 优先于文件中的周期标记。
 

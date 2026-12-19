@@ -110,6 +110,9 @@ struct StudioView3: View {
   @State private var details = false
   @AppStorage("studio.layout.paired") private var paired = true
   @State var editing = false
+  @StateObject var patterns = StrudelDrafts3()
+  @State var patternProject: UUID?
+  private var coversDesk: Bool { d.sheet == .rig || d.sheet == .strudel }
   @State var pendingTool: StudioRequest3?
   @AppStorage("studio.showTips") private var showTips = true
   @State private var tipOpen = false
@@ -148,16 +151,22 @@ struct StudioView3: View {
       .onGeometryChange(for: CGSize.self) { $0.size } action: { windowSize = $0 }
     #endif
     .focusedSceneValue(\.studioMenu3, menuTarget)
-    .disabled(d.sheet == .rig)
-    .accessibilityHidden(d.sheet == .rig)
+    .disabled(coversDesk)
+    .accessibilityHidden(coversDesk)
     .overlay {
-      if d.sheet == .rig {
+      if d.sheet == .strudel {
+        StrudelPanel3(d: d, code: $patterns.text, workspace: patterns) {
+          patterns.flush()
+          d.sheet = nil
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+          .background(skin.base.ignoresSafeArea())
+      } else if d.sheet == .rig {
         RigSheet3(part: d.part, apply: d.apply) { d.sheet = nil }
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .background(skin.base.ignoresSafeArea())
       }
     }
-    .sheet(item: Binding(get: { d.sheet == .rig ? nil : d.sheet }, set: { d.sheet = $0 }), onDismiss: finishDirectory) { which in
+    .sheet(item: Binding(get: { coversDesk ? nil : d.sheet }, set: { d.sheet = $0 }), onDismiss: finishDirectory) { which in
       modal(which).preferredColorScheme(skin.scheme)
     }
     .fileImporter(
@@ -415,7 +424,7 @@ struct StudioView3: View {
             }
           }
       }
-    case .rig: EmptyView()  // The graph occupies the entire resizable workspace.
+    case .rig, .strudel: EmptyView()  // The graph occupies the entire resizable workspace.
     case .insert: InsertPanel3(part: d.part, apply: d.apply)
     case .capture:
       CapturePanel3(desk: d)

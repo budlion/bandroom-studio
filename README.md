@@ -36,7 +36,7 @@ In **Jade Steps**, open **Project → Advanced →** [AI Arrange](docs/Studio-Gu
 
 [Audio interfaces and MIDI](docs/Studio-Guide.md#connect-an-audio-interface-or-midi-keyboard) · [Themes](docs/Studio-Guide.md#pick-a-theme) · [Scripting](docs/Studio-Guide.md#write-your-own-part) · [Agent skill](bandroom-studio/SKILL.md)
 
-**Strudel** · Open **Project → Advanced → Script editor → Strudel** and try the piano and drums example. Change the last note, listen to two cycles, then add the new tracks in one edit. [Supported patterns](docs/Strudel.md) · [3.0.0 release notes](RELEASE_NOTES.md#version-300)
+**Strudel** · Open **Project → Advanced → Strudel workspace** and try the piano and drums example. Change the last note and listen to two cycles. Add the parts, switch back with ⇧⌘J and update the same tracks. The workspace is in the development build. In 3.0.0, open Project → Script editor → Strudel. [Supported patterns](docs/Strudel.md) · [3.0.0 release notes](RELEASE_NOTES.md#version-300)
 
 **Record a part** · Stop on the performance desk, switch to Studio and choose [Insert take](docs/Take-Transfer.md). Keep the arrangement, add a track for each instrument and undo the whole take in one step.
 

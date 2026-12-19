@@ -1,8 +1,9 @@
+import Combine
 import SwiftUI
 import UniformTypeIdentifiers
 
 enum Sheet3: String, Identifiable {
-  case capture, take, insert, rig, script, versions, assistant, loop, learn, rigCompare, tools, preferences
+  case capture, take, insert, rig, script, versions, assistant, loop, learn, rigCompare, tools, preferences, strudel
   var id: String { rawValue }
 }
 final class Desk3: ObservableObject {
@@ -190,7 +191,9 @@ final class Desk3: ObservableObject {
     stop()
     at = clip(beat, 0, max(0, score.length - 1.0 / 3840))
   }
+  let stopAudition = PassthroughSubject<Void, Never>()
   func stop() {
+    stopAudition.send()
     generation = UUID()
     render?.cancel()
     render = nil

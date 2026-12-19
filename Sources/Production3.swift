@@ -155,6 +155,7 @@ extension Opus {
     var refs = [Data: Data]()
     var masked = self
     masked.strudelOriginal = nil
+    masked.strudelBinding = nil
     masked.mapAssets { d in
       if d.isEmpty { return d }
       let key = Data(UUID().uuidString.utf8)
@@ -179,6 +180,7 @@ extension Opus {
     else { throw Failure.invalid }
     var next = try JSONDecoder().decode(Opus.self, from: Data(json.utf8))
     next.strudelOriginal = strudelOriginal
+    next.strudelBinding = strudelBinding
     try next.mapAssets { key in
       if key.isEmpty { return key }
       guard let media = refs[key] else { throw OpusError("脚本引用的音频不存在") }

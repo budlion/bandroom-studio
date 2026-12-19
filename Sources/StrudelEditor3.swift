@@ -195,7 +195,67 @@ struct StrudelGuide3: Equatable {
   }
 }
 
-@MainActor private final class StrudelControl3: NSObject, ObservableObject {
+/// Native text APIs and stored ranges both count UTF-16 units. A stale range
+/// can refer to a shorter draft or to the middle of a composed character.
+struct StrudelPosition3: Codable, Equatable {
+  var location = 0
+  var length = 0
+  var scrollY = 0.0
+
+  func range(in text: NSString) -> NSRange {
+    var start = min(max(0, location), text.length)
+    if start < text.length { start = text.rangeOfComposedCharacterSequence(at: start).location }
+    let count = min(max(0, length), text.length - start)
+    let value = NSRange(location: start, length: count)
+    return count == 0 ? value : text.rangeOfComposedCharacterSequences(for: value)
+  }
+}
+
+/// Source lines, independent of wrapping. Build once per edit, not per scroll.
+struct StrudelLines3 {
+  let starts: [Int]
+  init(_ text: NSString) {
+    var position = 0
+    var result = [0]
+    while position < text.length {
+      let line = text.lineRange(for: NSRange(location: position, length: 0))
+      position = NSMaxRange(line)
+      if position < text.length || [10, 13, 0x2028, 0x2029].contains(text.character(at: position - 1)) {
+        result.append(position)
+      }
+    }
+    starts = result
+  }
+
+  func index(_ position: Int) -> Int {
+    var lo = 0, hi = starts.count
+    while lo + 1 < hi {
+      let mid = (lo + hi) / 2
+      if starts[mid] <= position { lo = mid } else { hi = mid }
+    }
+    return lo
+  }
+
+  static func find(_ query: String, in text: NSString, from range: NSRange, backwards: Bool) -> NSRange? {
+    guard !query.isEmpty, range.location >= 0, range.location <= text.length, range.length >= 0,
+      range.length <= text.length - range.location else { return nil }
+    let options: NSString.CompareOptions = backwards ? [.caseInsensitive, .backwards] : [.caseInsensitive]
+    let scope = backwards
+      ? NSRange(location: 0, length: range.location)
+      : NSRange(location: NSMaxRange(range), length: text.length - NSMaxRange(range))
+    let hit = text.range(of: query, options: options, range: scope)
+    if hit.location != NSNotFound { return hit }
+    let wrap = text.range(of: query, options: options)
+    return wrap.location == NSNotFound ? nil : wrap
+  }
+}
+
+struct StrudelLineMark3: Equatable {
+  let number: Int
+  let y: CGFloat
+}
+
+@MainActor final class StrudelControl3: NSObject, ObservableObject {
   @Published var guide = StrudelGuide3(hint: "")
   #if os(macOS)
     private let history = UndoManager()
@@ -213,12 +273,121 @@ struct StrudelGuide3: Equatable {
       if binding?.wrappedValue != value { changed() }
     }
   #endif
-  weak var view: PatternTextView3?
+  fileprivate weak var view: PatternTextView3?
   var binding: Binding<String>?
   private var skin: StudioSkin?
   private var updating = false
   private var pending = false
   private var composing = false
+
+  var position: Binding<StrudelPosition3>?
+  private var lines = StrudelLines3("")
+  private var restoring = false
+  private var scrollPending = false
+  // onDisappear can run after the next tab has become the active document.
+  var active = true
+  @Published var marks = [StrudelLineMark3]()
+  @Published var line = 1
+  @Published var column = 1
+
+  private func scroll(to offset: Double) {
+    guard let view, offset.isFinite else { return }
+    #if os(macOS)
+      guard let scroll = view.enclosingScrollView else { return }
+      if let container = view.textContainer { view.layoutManager?.ensureLayout(for: container) }
+      let y = min(CGFloat(offset), max(0, view.bounds.height - scroll.contentView.bounds.height))
+      scroll.contentView.scroll(to: NSPoint(x: 0, y: max(0, y)))
+      scroll.reflectScrolledClipView(scroll.contentView)
+    #else
+      view.layoutIfNeeded()
+      let y = min(CGFloat(offset), max(0, view.contentSize.height - view.bounds.height))
+      view.setContentOffset(CGPoint(x: 0, y: max(0, y)), animated: false)
+    #endif
+  }
+
+  /// Coalesce scrolling, native selection notifications and layout passes.
+  func viewportChanged() {
+    guard position != nil, !scrollPending else { return }
+    scrollPending = true
+    DispatchQueue.main.async { [weak self] in
+      self?.scrollPending = false
+      self?.refreshViewport()
+    }
+  }
+
+  func refreshViewport() {
+    guard active, let position, let view, !marked, !restoring, !composing, !updating else { return }
+    let range = selection
+    #if os(macOS)
+      let y = view.visibleRect.minY
+      guard let manager = view.layoutManager, let container = view.textContainer else { return }
+      let inset = view.textContainerOrigin.y
+    #else
+      let y = view.contentOffset.y
+      let manager = view.layoutManager
+      let container = view.textContainer
+      let inset = view.textContainerInset.top
+    #endif
+    let saved = StrudelPosition3(location: range.location, length: range.length, scrollY: Double(max(0, y)))
+    if saved != position.wrappedValue { position.wrappedValue = saved }
+    let row = lines.index(range.location)
+    let col = range.location - lines.starts[row] + 1
+    if line != row + 1 { line = row + 1 }
+    if column != col { column = col }
+
+    // Draw only visible logical lines. Wrapped continuations have no duplicate number.
+    #if os(macOS)
+      let viewport = view.visibleRect.size
+    #else
+      let viewport = view.bounds.size
+    #endif
+    let rect = CGRect(x: 0, y: max(0, y - inset), width: viewport.width, height: viewport.height + inset)
+    let glyphs = manager.glyphRange(forBoundingRect: rect, in: container)
+    let chars = manager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+    let length = manager.textStorage?.length ?? 0
+    var next = [StrudelLineMark3]()
+    for index in lines.index(chars.location)..<lines.starts.count {
+      let start = lines.starts[index]
+      if start > NSMaxRange(chars) || start > length { break }
+      let fragment: CGRect
+      if start == length {
+        fragment = manager.extraLineFragmentRect
+      } else {
+        let glyph = manager.glyphIndexForCharacter(at: start)
+        fragment = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+      }
+      next.append(StrudelLineMark3(number: index + 1, y: fragment.minY + inset - y))
+    }
+    if next != marks { marks = next }
+  }
+
+  func locate(_ query: String, byLine: Bool, backwards: Bool) -> Bool {
+    guard let view, !marked, !composing else { return false }
+    let hit: NSRange
+    if byLine {
+      guard let n = Int(query), n > 0, n <= lines.starts.count else { return false }
+      hit = NSRange(location: lines.starts[n - 1], length: 0)
+    } else {
+      guard let range = StrudelLines3.find(query, in: value as NSString, from: selection, backwards: backwards)
+      else { return false }
+      hit = range
+    }
+    #if os(macOS)
+      view.setSelectedRange(hit)
+    #else
+      view.selectedRange = hit
+    #endif
+    view.scrollRangeToVisible(hit)
+    viewportChanged()
+    return true
+  }
+  func refocus() {
+    #if os(macOS)
+      if let view { view.window?.makeFirstResponder(view) }
+    #else
+      view?.becomeFirstResponder()
+    #endif
+  }
 
   private var marked: Bool {
     #if os(macOS)
@@ -242,8 +411,9 @@ struct StrudelGuide3: Equatable {
     #endif
   }
 
-  func sync(_ text: Binding<String>, _ palette: StudioSkin) {
+  func sync(_ text: Binding<String>, _ palette: StudioSkin, _ cursor: Binding<StrudelPosition3>?) {
     binding = text
+    position = cursor
     guard let view, !marked, !composing else { return }
     let replace = value != text.wrappedValue
     guard replace || skin != palette else { return }
@@ -256,7 +426,8 @@ struct StrudelGuide3: Equatable {
       let value = text.wrappedValue
       let length = value.utf16.count
       let start = isNew ? length : min(old.location, length)
-      let range = NSRange(location: start, length: min(old.length, length - start))
+      let fallback = StrudelPosition3(location: start, length: old.length)
+      let range = (cursor?.wrappedValue ?? fallback).range(in: value as NSString)
       #if os(macOS)
         history.removeAllActions()
         view.string = value
@@ -267,11 +438,23 @@ struct StrudelGuide3: Equatable {
       #endif
     }
     highlight()
+    if let cursor {
+      lines = StrudelLines3(value as NSString)
+      if replace || isNew {
+        restoring = true
+        let offset = cursor.wrappedValue.scrollY
+        DispatchQueue.main.async { [weak self] in
+          self?.scroll(to: offset)
+          self?.restoring = false
+          self?.viewportChanged()
+        }
+      }
+    }
     updateGuide()
   }
 
   func changed() {
-    guard !updating else { return }
+    guard active, !updating else { return }
     guard !marked else {
       composing = true
       updateGuide()
@@ -281,10 +464,12 @@ struct StrudelGuide3: Equatable {
     updating = true
     if binding?.wrappedValue != value { binding?.wrappedValue = value }
     highlight()
+    if position != nil { lines = StrudelLines3(value as NSString) }
     updating = false
     updateGuide()
   }
   func updateGuide() {
+    viewportChanged()
     guard !pending else { return }
     pending = true
     DispatchQueue.main.async { [weak self] in
@@ -382,6 +567,7 @@ struct StrudelGuide3: Equatable {
 
 #if os(macOS)
   extension StrudelControl3: NSTextViewDelegate {
+    @objc func clipChanged(_ notification: Notification) { viewportChanged() }
     func undoManager(for view: NSTextView) -> UndoManager? { history }
     func textDidChange(_ notification: Notification) { changed() }
     func textViewDidChangeSelection(_ notification: Notification) { updateGuide() }
@@ -391,6 +577,7 @@ struct StrudelGuide3: Equatable {
     @Binding var text: String
     let skin: StudioSkin
     let control: StrudelControl3
+    let position: Binding<StrudelPosition3>?
     func makeNSView(context: Context) -> NSScrollView {
       let scroll = NSTextView.scrollableTextView()
       let view = scroll.documentView as! NSTextView
@@ -412,12 +599,21 @@ struct StrudelGuide3: Equatable {
       view.setAccessibilityLabel(tr("Strudel 源码", "Strudel source"))
       control.view = view
       view.delegate = control
+      if position != nil {
+        let clip = scroll.contentView
+        clip.postsBoundsChangedNotifications = true
+        clip.postsFrameChangedNotifications = true
+        for name in [NSView.boundsDidChangeNotification, NSView.frameDidChangeNotification] {
+          NotificationCenter.default.addObserver(control, selector: #selector(StrudelControl3.clipChanged(_:)), name: name, object: clip)
+        }
+      }
       return scroll
     }
-    func updateNSView(_ scroll: NSScrollView, context: Context) { control.sync($text, skin) }
+    func updateNSView(_ scroll: NSScrollView, context: Context) { control.sync($text, skin, position) }
   }
 #else
   extension StrudelControl3: UITextViewDelegate {
+    func scrollViewDidScroll(_ scrollView: UIScrollView) { viewportChanged() }
     func textViewDidChange(_ textView: UITextView) { changed() }
     func textViewDidChangeSelection(_ textView: UITextView) { updateGuide() }
   }
@@ -426,6 +622,7 @@ struct StrudelGuide3: Equatable {
     @Binding var text: String
     let skin: StudioSkin
     let control: StrudelControl3
+    let position: Binding<StrudelPosition3>?
     func makeUIView(context: Context) -> UITextView {
       let view = UITextView()
       view.backgroundColor = .clear
@@ -443,46 +640,149 @@ struct StrudelGuide3: Equatable {
       view.delegate = control
       return view
     }
-    func updateUIView(_ view: UITextView, context: Context) { control.sync($text, skin) }
+    func updateUIView(_ view: UITextView, context: Context) { control.sync($text, skin, position) }
   }
 #endif
 
 struct StrudelEditor3: View {
   @Binding var text: String
+  let position: Binding<StrudelPosition3>?
   @Environment(\.studioSkin) private var skin
   @StateObject private var control = StrudelControl3()
-  var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      NativeStrudel3(text: $text, skin: skin, control: control).frame(minHeight: 64)
-      Divider().overlay(skin.outline.opacity(0.4))
-      VStack(alignment: .leading, spacing: 4) {
-        Label(control.guide.hint, systemImage: "chevron.left.forwardslash.chevron.right")
-          .font(.caption).foregroundStyle(skin.muted).lineLimit(2)
-        if !control.guide.choices.isEmpty {
-          ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-              ForEach(control.guide.choices, id: \.label) { option in
-                Button {
-                  control.apply(option)
-                } label: {
-                  Text(option.label).font(.system(size: 13, weight: .semibold, design: .monospaced))
-                    .padding(.horizontal, 10).frame(minWidth: 38, minHeight: 30)
-                    .background(skin.surface, in: RoundedRectangle(cornerRadius: 7))
-                    .foregroundStyle(skin.accent)
-                    #if os(iOS)
-                      .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                    #endif
-                }.buttonStyle(.plain).help(option.insert)
-              }
-            }
-          }.fixedSize(horizontal: false, vertical: true)
+  @State private var searching = false
+  @State private var byLine = false
+  @State private var query = ""
+  @State private var failed = false
+  @FocusState private var inputFocus: Bool
+
+  init(text: Binding<String>, position: Binding<StrudelPosition3>? = nil) {
+    _text = text
+    self.position = position
+  }
+
+  private func openSearch(line: Bool) {
+    if byLine != line { query = "" }
+    byLine = line
+    failed = false
+    searching = true
+    inputFocus = true
+  }
+  private func closeSearch() {
+    searching = false
+    inputFocus = false
+    control.refocus()
+  }
+  private func locate(backwards: Bool = false) {
+    failed = !control.locate(query, byLine: byLine, backwards: backwards)
+    if byLine && !failed { closeSearch() }
+  }
+  private var commandSize: CGFloat {
+    #if os(macOS)
+      30
+    #else
+      44
+    #endif
+  }
+  private var navigation: some View {
+    HStack(spacing: 4) {
+      if searching {
+        TextField(byLine ? tr("行号", "Line") : tr("查找", "Find"), text: $query)
+          .textFieldStyle(.plain).focused($inputFocus)
+          .autocorrectionDisabled().accessibilityIdentifier("strudel.query")
+          .onChange(of: query) { _, _ in failed = false }
+          .onSubmit { locate() }
+        if failed {
+          Image(systemName: "exclamationmark.circle").foregroundStyle(skin.accent)
+            .accessibilityLabel(tr("没有匹配项", "No match"))
         }
-      }.padding(.horizontal, 10).padding(.vertical, 7).frame(
-        maxWidth: .infinity, alignment: .leading
-      )
+        if !byLine {
+          Button { locate(backwards: true) } label: {
+            Image(systemName: "chevron.up").frame(width: commandSize, height: commandSize)
+          }.keyboardShortcut("g", modifiers: [.command, .shift])
+            .accessibilityLabel(tr("上一个", "Previous match"))
+        }
+        Button { locate() } label: {
+          Image(systemName: byLine ? "return" : "chevron.down").frame(width: commandSize, height: commandSize)
+        }.keyboardShortcut("g").accessibilityLabel(byLine ? tr("跳转", "Go") : tr("下一个", "Next match"))
+        Button { closeSearch() } label: {
+          Image(systemName: "xmark").frame(width: commandSize, height: commandSize)
+        }.keyboardShortcut(.cancelAction).accessibilityLabel(tr("返回源码", "Back to source"))
+      } else {
+        Button { openSearch(line: true) } label: {
+          Text(tr("行 \(control.line) · 列 \(control.column)", "Ln \(control.line) · Col \(control.column)"))
+            .font(.system(.caption, design: .monospaced)).lineLimit(1)
+            .frame(minHeight: commandSize).contentShape(Rectangle())
+        }.keyboardShortcut("l").help(tr("跳到指定行 ⌘L", "Go to line ⌘L"))
+          .accessibilityIdentifier("strudel.line")
+        Spacer(minLength: 0)
+        Button { openSearch(line: false) } label: {
+          Image(systemName: "magnifyingglass").frame(width: commandSize, height: commandSize)
+        }.keyboardShortcut("f").help(tr("查找 ⌘F", "Find ⌘F"))
+          .accessibilityLabel(tr("查找", "Find")).accessibilityIdentifier("strudel.find")
+      }
+    }.buttonStyle(.plain).foregroundStyle(skin.muted).padding(.horizontal, 9)
       .background(skin.panel)
-    }.background(skin.base)
-      .clipShape(RoundedRectangle(cornerRadius: 10))
-      .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(skin.outline.opacity(0.55)))
+  }
+  private var gutter: some View {
+    Canvas { context, size in
+      for mark in control.marks {
+        let label = Text(String(mark.number)).font(.system(size: 11, design: .monospaced))
+          .foregroundColor(mark.number == control.line ? skin.accent : skin.muted.opacity(0.74))
+        context.draw(label, at: CGPoint(x: size.width - 6, y: mark.y + 1), anchor: .topTrailing)
+      }
+    }.frame(width: 48).clipped().accessibilityHidden(true)
+      .background(skin.panel.opacity(0.5)).allowsHitTesting(false)
+  }
+
+  var body: some View {
+    GeometryReader { geo in
+      VStack(alignment: .leading, spacing: 0) {
+        if position != nil { navigation }
+        HStack(spacing: 0) {
+          if position != nil && geo.size.width >= 365 { gutter }
+          NativeStrudel3(text: $text, skin: skin, control: control, position: position)
+        }.frame(minHeight: position == nil ? 64 : 24)
+          .onChange(of: geo.size) { _, _ in control.viewportChanged() }
+        if position == nil || geo.size.height >= 222 {
+          Divider().overlay(skin.outline.opacity(0.4))
+          hints
+        }
+      }.background(skin.base)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(skin.outline.opacity(0.55)))
+    }
+    .onAppear {
+      control.active = true
+      control.viewportChanged()
+    }
+    .onDisappear { control.active = false }
+  }
+  private var hints: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Label(control.guide.hint, systemImage: "chevron.left.forwardslash.chevron.right")
+        .font(.caption).foregroundStyle(skin.muted).lineLimit(2)
+      if !control.guide.choices.isEmpty {
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack(spacing: 6) {
+            ForEach(control.guide.choices, id: \.label) { option in
+              Button {
+                control.apply(option)
+              } label: {
+                Text(option.label).font(.system(size: 13, weight: .semibold, design: .monospaced))
+                  .padding(.horizontal, 10).frame(minWidth: 38, minHeight: 30)
+                  .background(skin.surface, in: RoundedRectangle(cornerRadius: 7))
+                  .foregroundStyle(skin.accent)
+                  #if os(iOS)
+                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                  #endif
+              }.buttonStyle(.plain).help(option.insert)
+            }
+          }
+        }.fixedSize(horizontal: false, vertical: true)
+      }
+    }.padding(.horizontal, 10).padding(.vertical, 7).frame(
+      maxWidth: .infinity, alignment: .leading
+    )
+    .background(skin.panel)
   }
 }

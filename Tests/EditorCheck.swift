@@ -132,20 +132,58 @@ import SwiftUI
         try png.write(to: URL(fileURLWithPath: label + ".png"))
       }
     }
+    let dir = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    StudioLanguage.shared.english = false
+    let files = StrudelDrafts3(directory: dir)
+    files.load(desk.score, bar: 0)
+    for (w,h) in [(1380,900),(1024,768),(834,1194),(390,700),(667,320)] {
+      let size = CGSize(width: w, height: h)
+      let layout = StrudelLayout3(size: size)
+      StudioLanguage.shared.english = w == 1024 || w == 390
+      try check(layout.projectRail == (w == 1380) && layout.inspector == (w >= 1024)
+        && layout.short == (h == 320), "IDE rails adapt to window and software keyboard")
+      try render(StrudelPanel3(d: desk, code: Binding(get: { files.text }, set: { files.text = $0 }),
+        workspace: files, leave: {}), "EditorIDE-\(w)", size)
+    }
+    for english in [true, false] {
+      StudioLanguage.shared.english = english
+      files.rename(english ? "Piano and drums" : "钢琴与鼓")
+      let melody = """
+        // D major · 4 bars
+        stack(
+          note("<[d4 f#4 a4 f#4] [a3 c#4 e4 c#4] [b3 d4 f#4 d4] [f#3 a3 c#4 a3]>")
+            .s("piano").velocity(0.62),
+
+          note("<d3 a2 b2 f#2>")
+            .s("gm_cello").velocity(0.54),
+
+          note("<[f#5 ~ e5] [e5 d5] [d5 ~ c#5] [c#5 b4]>")
+            .s("pipa").velocity(0.72)
+        )
+        """
+      let test = try Strudel3.read(Data(melody.utf8), cycles: 4)
+      try check(test.parts.count == 3, "Three-part workspace fixture compiles")
+      files.add(melody, name: english ? "Canon · Pipa" : "卡农 · 琵琶", cycles: 4)
+      try render(StrudelPanel3(d: desk, code: Binding(get: { files.text }, set: { files.text = $0 }),
+        workspace: files, leave: {}), english ? "EditorIDE-English" : "EditorIDE-Chinese",
+        CGSize(width: 1440, height: 840))
+      files.remove()
+    }
     let listed = ToolGroup3.allCases.flatMap(\.items)
     try check(listed.count == StudioTool3.allCases.count && Set(listed) == Set(StudioTool3.allCases),
       "Every Studio directory command appears in exactly one group")
     try check(StudioTool3.editors == [.notes, .automation, .mixer, .meter, .audio, .tone, .space, .master],
       "Editor order matches all eight production panels")
     try check(ToolGroup3.advanced.matches("", expanded: false).isEmpty &&
-      ToolGroup3.advanced.matches("", expanded: true) == [.script, .arrange],
+      ToolGroup3.advanced.matches("", expanded: true) == [.strudel, .script, .arrange],
       "Advanced actions are collapsed until requested")
     for english in [false, true] {
       StudioLanguage.shared.english = english
       try check(StudioTool3.editors.allSatisfy { !$0.tip.isEmpty } &&
         listed.allSatisfy { !$0.title.isEmpty && !$0.icon.isEmpty && $0.matches($0.title) },
         "Localized titles, editor tips and search round trip")
-      for (query, tool) in [("StruDEL", StudioTool3.script), ("混响", .space), ("AI", .arrange),
+      for (query, tool) in [("StruDEL", StudioTool3.strudel), ("混响", .space), ("AI", .arrange),
                              ("MIDI", .record), ("voice", .tone), ("声卡", .master), ("导出", .export)] {
         try check(ToolGroup3.allCases.flatMap { $0.matches(query, expanded: false) }.contains(tool),
           "Bilingual discovery including collapsed items " + query)
@@ -313,6 +351,9 @@ import SwiftUI
   }
   static func main() throws {
     let app = NSApplication.shared
+    try NativeCodeCheck.run()
+    try LinkedPatternCheck.run()
+    try StrudelDraftCheck.run()
     try rigLayouts()
     try compareRigs()
     func suggestions(_ marked: String) -> [String] { guide(marked).choices.map(\.label) }
@@ -455,6 +496,28 @@ import SwiftUI
     try check(
       desk.score == base && desk.score.strudelOriginal == nil,
       "single undo restores previous score and source")
+    let fresh = try StrudelTake3.build(Strudel3.example, in: base, revision: desk.revision, bar: 1, cycles: 1)
+    try fresh.install(on: desk, text: Strudel3.example, bar: 1, cycles: 1)
+    let linked = desk.score
+    let edit = Strudel3.example.replacingOccurrences(of: "d4", with: "e4")
+    let update = try StrudelTake3.build(edit, in: linked, revision: desk.revision, bar: 1, cycles: 1, replacing: true)
+    try check(update.isUpdate && update.affected.count == 2 && update.audio.starts(with: Data("RIFF".utf8)),
+      "update previews an isolated pattern without adding tracks")
+    do {
+      try update.install(on: desk, text: Strudel3.example, bar: 1, cycles: 1)
+      throw Failure.invalid
+    } catch is OpusError {}
+    try check(desk.score == linked, "stale source cannot apply")
+    try update.install(on: desk, text: edit, bar: 1, cycles: 1)
+    try check(desk.score != linked && desk.score.parts.map(\.id) == linked.parts.map(\.id),
+      "apply updates in place")
+    desk.history(false)
+    try check(desk.score == linked, "one undo restores the linked pattern, notes and source")
+    do {
+      try update.install(on: desk, text: edit, bar: 1, cycles: 1)
+      throw Failure.invalid
+    } catch is OpusError {}
+    try check(desk.score == linked, "stale project revision cannot apply after undo")
     try panelLayouts()
     _ = app
   }

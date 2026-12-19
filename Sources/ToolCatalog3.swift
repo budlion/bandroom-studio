@@ -19,7 +19,7 @@ enum ToolGroup3: CaseIterable {
     case .edit: return [.notes, .meter, .automation, .audio, .importAudio, .tracks]
     case .sound: return [.mixer, .tone, .blueprint, .compare, .units, .space, .master]
     case .project: return [.projects, .open, .save, .versions, .export, .settings]
-    case .advanced: return [.script, .arrange]
+    case .advanced: return [.strudel, .script, .arrange]
     }
   }
   func matches(_ search: String, expanded: Bool) -> [StudioTool3] {
@@ -31,7 +31,7 @@ enum ToolGroup3: CaseIterable {
 enum StudioTool3: String, CaseIterable {
   case learn, instruments, record, loop, take, notes, meter, automation, audio, importAudio, tracks
   case mixer, tone, blueprint, compare, units, space, master, projects, open, save, versions, export, settings
-  case script, arrange
+  case strudel, script, arrange
 
   // Order is the persisted editor index. A different section order never changes a tab.
   static let editors: [Self] = [.notes, .automation, .mixer, .meter, .audio, .tone, .space, .master]
@@ -61,7 +61,8 @@ enum StudioTool3: String, CaseIterable {
     case .versions: return ("版本库和比较", "Versions and comparison", "clock.arrow.circlepath", "恢复 备份 restore backup")
     case .export: return ("导出", "Export", "square.and.arrow.up", "乐谱 五线谱 简谱 六线谱 WAV JSON MIDI MusicXML notation staff tab stems")
     case .settings: return ("设置", "Settings", "gearshape", "偏好 语言 皮肤 提示 主题 采样率 位深 preferences language themes tips WAV")
-    case .script: return ("脚本编曲", "Script editor", "chevron.left.forwardslash.chevron.right", "Strudel JS JavaScript 代码 pattern")
+    case .strudel: return ("Strudel 工作区", "Strudel workspace", "rectangle.split.3x1", "脚本 编曲 代码 patterns code IDE live")
+    case .script: return ("JavaScript 脚本", "JavaScript editor", "chevron.left.forwardslash.chevron.right", "脚本编曲 JS 代码 script")
     case .arrange: return ("AI 编曲", "AI Arrange", "sparkles", "方案 编曲插件 提案 agent plug-in plugins")
     }
   }

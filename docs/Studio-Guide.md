@@ -14,12 +14,12 @@ This guide covers the development build after [3.0.0](../RELEASE_NOTES.md#versio
 
 ## Find a tool
 
-In Studio, open **All tools** (the four squares on a compact screen). Search in either language. For example, “reverb” finds **Space**, “MIDI” finds recording and file tools, and “Strudel” finds the script editor even with **Advanced** folded. An unavailable tool explains what it needs. Select a guitar or audio track to compare rigs.
+In Studio, open **All tools** (the four squares on a compact screen). Search in either language. For example, “reverb” finds **Space**, “MIDI” finds recording and file tools, and “Strudel” finds the workspace even with **Advanced** folded. An unavailable tool explains what it needs. Select a guitar or audio track to compare rigs.
 
 - **Mac** — Open the **Studio** menu or press **⌘K**. Use **Bandroom → Settings** (**⌘,**) for language, themes, tips, track density, mixer width and the current session’s output and WAV settings. The output controls also appear in **Master**.
 - **iPad and iPhone** — Tap **All tools → Settings** or **Project → Settings**. The directory scrolls and adapts to rotation and Split View. The four squares stay in the top row when the window is short. No external keyboard is required.
 - **Try a tip** — Tap the light bulb beside the track name for one thing to listen for. The suggestion follows the editor. Hide it with **Hide tips** or the × in the directory. To bring it back, turn on **Show tips for the current tool** in Settings.
-- **Advanced** — Open **Project → Advanced** for the script editor and AI Arrange. On Mac this submenu also holds local agent control. Opening the directory does not start an agent.
+- **Advanced** — Open **Project → Advanced** for Strudel, JavaScript and AI Arrange. On Mac this submenu also holds local agent control. Opening the directory does not start an agent.
 
 The 3.0.0 download uses the older header with separate language and theme controls. Its script editor is directly under **Project**. Its **AI Arrange** button is in the toolbar.
 
@@ -147,7 +147,13 @@ On Mac, **Invite a local agent** opens a separate five-minute, one-proposal sess
 
 ### Turn a Strudel pattern into tracks
 
-Open **Project → Advanced → Script editor → Strudel**. Try the included example. Set **Bar** to 1 and **cycles** to 2 in a project with at least eight quarter notes available.
+The [Strudel workspace](Strudel.md) fills the Studio window. Small Mac windows expand on entry and return to their previous size unless you resize or move them. On iPad, tap the four squares and search for Strudel. Use the side buttons to show the track list, local drafts or inspector. On Mac, use **Studio → Advanced → Strudel workspace**. After the first visit, **Strudel** and **Arrange** switch views in the same project (⇧⌘J). Returning stops the preview and leaves your music untouched.
+
+Use the document button by the tabs to create, rename, import or export a draft. Each project can have eight local drafts. The editor remembers the active tab, selection, scroll position, bar and cycles on this device. Find text with ⌘F, step through matches with ⌘G or ⇧⌘G, jump to a line with ⌘L and preview with ⌘Return. On touch screens, use the magnifying glass and line number. Export a draft before moving to another device.
+
+**Update linked** applies a revised pattern to the most recently linked tracks. Keep the same start, cycles, layer count and instruments. If someone edited notes in that region, choose **New tracks** to preserve both takes. Adding a new set moves the link there. One undo restores the previous notes, source and link. To start from a compatible arrangement, choose **Copy from project notes**. This makes a separate draft. Save the complete project for its audio, automation, effects and mix.
+
+Open **Project → Advanced → Strudel workspace**. Try the included example. Set **Bar** to 1 and **cycles** to 2 in a project with at least eight quarter notes available.
 
 ```js
 stack(
@@ -156,10 +162,10 @@ stack(
 )
 ```
 
-1. Press **Preview**, then **Listen** with **New tracks** selected. The piano ends on E the first time and G the second. Each cycle spans four quarter notes in any meter. Omit `setcpm` to follow project tempo.
-2. Select **Original** and press **Listen**. Switch to **Mix** and press **Listen** again. The first comparison renders both complete versions for the same passage and matches listening levels. Projects with Audio Units can still use **New tracks**. Check solo settings if the mix sounds unchanged.
+1. Press **Preview**, then **Listen** with **Pattern** selected. The piano ends on E the first time and G the second. Each cycle spans four quarter notes in any meter. Omit `setcpm` to follow project tempo.
+2. Select **Original** and press **Listen**. Switch to **Mix** and press **Listen** again. The first comparison renders both complete versions for the same passage and matches listening levels. Projects with Audio Units can still use **Pattern**. Check solo settings if the mix sounds unchanged.
 3. To try another sound, type inside the quotes after `.s(` and choose a suggestion. Preview again after changing the draft, project, bar or cycle count. **Add tracks** inserts the previewed parts in one undoable step. The comparison is optional.
-4. **Export → New tracks WAV** always saves the isolated parts. You can also export the draft, the last imported source or the project’s current notes. Keep project JSON for recordings, effects and mix settings.
+4. **Export → Pattern WAV** always saves the isolated parts. You can also export the draft, the last imported source or the project’s current notes. Keep project JSON for recordings, effects and mix settings.
 
 Try `note("{d4 e4 f4, a4 b4}%4").s("gm_oboe")` for two independent lines. Try `note("d4 _ a4!2").s("guqin")` to compare a tied D with two separate attacks.
 

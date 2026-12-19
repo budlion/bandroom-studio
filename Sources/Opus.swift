@@ -183,10 +183,18 @@ struct Part3: Codable, Equatable, Identifiable {
     return copy
   }
 }
+/// Last generated interval. IDs are in pattern order, independent of mixer order.
+struct StrudelBinding3: Codable, Equatable {
+  var bar: Int
+  var cycles: Int
+  var partIDs: [UUID]
+  var startBeat: Double
+}
 struct Opus: Codable, Equatable {
   var version = 3
   // Last imported source. It is inert and remains independent of subsequent note edits.
   var strudelOriginal: Data?
+  var strudelBinding: StrudelBinding3?
   var id = UUID()
   var title = "未命名作品"
   var bars = Array(repeating: Bar3(), count: 8)
@@ -284,6 +292,13 @@ struct Opus: Codable, Equatable {
     if let source = strudelOriginal {
       try require(source.count <= 262144 && String(data: source, encoding: .utf8) != nil,
         "Invalid Strudel source")
+    }
+    // Tracks or bars may subsequently be removed. Resolve those conflicts on update.
+    if let link = strudelBinding {
+      try require(strudelOriginal?.isEmpty == false && (0..<512).contains(link.bar)
+        && (1...64).contains(link.cycles) && (1...96).contains(link.partIDs.count)
+        && Set(link.partIDs).count == link.partIDs.count && (0...65536).contains(link.startBeat),
+        "Invalid Strudel binding")
     }
     try require(version == 3 && !title.isEmpty && title.utf8.count <= 1024, "工程版本或曲名不正确")
     try require(bars.allSatisfy { $0.keySignature?.valid != false }, "Invalid key signature")

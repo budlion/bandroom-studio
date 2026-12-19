@@ -8,7 +8,12 @@ struct StudioMenuTarget3 {
 }
 
 private struct StudioMenuKey3: FocusedValueKey { typealias Value = StudioMenuTarget3 }
+private struct ArrangementKey3: FocusedValueKey { typealias Value = () -> Void }
 extension FocusedValues {
+  var returnToArrangement3: (() -> Void)? {
+    get { self[ArrangementKey3.self] }
+    set { self[ArrangementKey3.self] = newValue }
+  }
   var studioMenu3: StudioMenuTarget3? {
     get { self[StudioMenuKey3.self] }
     set { self[StudioMenuKey3.self] = newValue }
@@ -17,10 +22,15 @@ extension FocusedValues {
 
 struct StudioMenus3: SwiftUI.Commands {
   @FocusedValue(\.studioMenu3) private var target
+  @FocusedValue(\.returnToArrangement3) private var back
   var body: some SwiftUI.Commands {
     CommandMenu(tr("制作台", "Studio")) {
       Button(tr("全部工具", "All tools") + "…") { target?.directory() }
         .keyboardShortcut("k", modifiers: .command).disabled(target == nil)
+      if let back {
+        Button(tr("返回编曲", "Return to arrangement"), action: back)
+          .keyboardShortcut("j", modifiers: [.command, .shift])
+      }
       Group {
         entry(.learn)
         entry(.instruments)
@@ -36,7 +46,11 @@ struct StudioMenus3: SwiftUI.Commands {
         entry(.versions)
         Divider()
         Menu(ToolGroup3.advanced.title) {
-          ForEach(ToolGroup3.advanced.items, id: \.self) { entry($0) }
+          ForEach(ToolGroup3.advanced.items, id: \.self) { tool in
+            if tool == .strudel && back == nil {
+              entry(tool).keyboardShortcut("j", modifiers: [.command, .shift])
+            } else { entry(tool) }
+          }
         }
       }.disabled(target == nil)
     }
@@ -58,12 +72,21 @@ extension StudioView3 {
   }
   func directoryButton(compact: Bool) -> some View {
     let name = s.l("全部工具", "All tools")
-    return Button(action: openDirectory) {
-      face(compact ? "" : name, "square.grid.2x2", false, 33)
-        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-    }.buttonStyle(StudioPress3())
-      .accessibilityLabel(name).accessibilityIdentifier("studio.tools")
-      .help(s.l("搜索全部工具 ⌘K", "Search all tools ⌘K"))
+    return HStack(spacing: 4) {
+      if patternProject == d.score.id || d.score.strudelOriginal != nil {
+        pad(compact ? "" : "Strudel", "chevron.left.forwardslash.chevron.right", false, 33) {
+          perform(.tool(.strudel))
+        }.accessibilityIdentifier("studio.strudel").accessibilityLabel(StudioTool3.strudel.title)
+          .help(s.l("切换到 Strudel 工作区 ⇧⌘J", "Switch to Strudel ⇧⌘J"))
+      }
+      Button(action: openDirectory) {
+        face(compact || patternProject == d.score.id || d.score.strudelOriginal != nil ? "" : name,
+          "square.grid.2x2", false, 33)
+          .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+      }.buttonStyle(StudioPress3())
+        .accessibilityLabel(name).accessibilityIdentifier("studio.tools")
+        .help(s.l("搜索全部工具 ⌘K", "Search all tools ⌘K"))
+    }
   }
   // Dismiss first. Presenting a second sheet inside an iPad dismissal can lose the request.
   func finishDirectory() {
@@ -115,6 +138,10 @@ extension StudioView3 {
       case .open: d.request("project")
       case .save: d.save(version: true)
       case .versions: show(.versions)
+      case .strudel:
+        patterns.load(d.score, bar: d.bar)
+        patternProject = d.score.id
+        show(.strudel)
       case .script: show(.script)
       case .arrange: show(.assistant)
       case .settings:

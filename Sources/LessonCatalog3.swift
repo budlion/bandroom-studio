@@ -198,7 +198,7 @@ enum Lesson3: String, CaseIterable, Identifiable {
     case .tone: return tr("钢琴轨 → 音色与效果", "Piano track → Tone & FX")
     case .pedals: return tr("吉他轨 → 蓝图", "Guitar track → Blueprint")
     case .compare: return tr("吉他轨 → 工程 → 效果器对比", "Guitar track → Project → Compare rigs")
-    case .strudel: return tr("工程 → 进阶工具 → 脚本编曲 → Strudel", "Project → Advanced → Script editor → Strudel")
+    case .strudel: return tr("工程 → 进阶工具 → Strudel 工作区", "Project → Advanced → Strudel workspace")
     case .plugins: return tr("进阶工具 → AI 编曲 → 编曲插件", "Advanced → AI Arrange → Arrangement plug-ins")
     case .record: return tr("录音 → 四小节跟录", "Record → 4-bar take")
     case .master: return tr("母带", "Master")
