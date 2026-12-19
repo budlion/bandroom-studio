@@ -1,6 +1,38 @@
 import XCTest
 
 final class StageLifecycle: XCTestCase {
+  @MainActor func testTouchDirectoryAndRotation() throws {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    let device = XCUIDevice.shared
+    device.orientation = .portrait
+    defer { device.orientation = .portrait }
+    app.launch()
+    func tap(_ name: String) {
+      let button = app.buttons[name].firstMatch
+      XCTAssertTrue(button.waitForExistence(timeout: 12), name)
+      button.tap()
+    }
+    tap("studio.tools")
+    let search = app.textFields["tools.search"].firstMatch
+    XCTAssertTrue(search.waitForExistence(timeout: 8))
+    XCTAssertFalse(app.buttons["tool.script"].exists)
+    XCTAssertFalse(app.buttons["tool.arrange"].exists)
+    search.tap()
+    search.typeText("Strudel")
+    XCTAssertTrue(app.buttons["tool.script"].waitForExistence(timeout: 5))
+    device.orientation = .landscapeLeft
+    XCTAssertTrue(app.buttons["tool.script"].waitForExistence(timeout: 5))
+    tap("tools.done")
+    tap("studio.tools")
+    tap("tools.preferences")
+    XCTAssertTrue(app.switches["settings.tips"].firstMatch.waitForExistence(timeout: 5))
+    tap("settings.done")
+    tap("studio.tools")
+    tap("tool.notes")
+    XCTAssertTrue(app.buttons["studio.tools"].firstMatch.waitForExistence(timeout: 8))
+  }
+
   @MainActor func testRotationAndRecovery() throws {
     continueAfterFailure = false
     let app = XCUIApplication()

@@ -132,6 +132,57 @@ import SwiftUI
         try png.write(to: URL(fileURLWithPath: label + ".png"))
       }
     }
+    let listed = ToolGroup3.allCases.flatMap(\.items)
+    try check(listed.count == StudioTool3.allCases.count && Set(listed) == Set(StudioTool3.allCases),
+      "Every Studio directory command appears in exactly one group")
+    try check(StudioTool3.editors == [.notes, .automation, .mixer, .meter, .audio, .tone, .space, .master],
+      "Editor order matches all eight production panels")
+    try check(ToolGroup3.advanced.matches("", expanded: false).isEmpty &&
+      ToolGroup3.advanced.matches("", expanded: true) == [.script, .arrange],
+      "Advanced actions are collapsed until requested")
+    for english in [false, true] {
+      StudioLanguage.shared.english = english
+      try check(StudioTool3.editors.allSatisfy { !$0.tip.isEmpty } &&
+        listed.allSatisfy { !$0.title.isEmpty && !$0.icon.isEmpty && $0.matches($0.title) },
+        "Localized titles, editor tips and search round trip")
+      for (query, tool) in [("StruDEL", StudioTool3.script), ("混响", .space), ("AI", .arrange),
+                             ("MIDI", .record), ("voice", .tone), ("声卡", .master), ("导出", .export)] {
+        try check(ToolGroup3.allCases.flatMap { $0.matches(query, expanded: false) }.contains(tool),
+          "Bilingual discovery including collapsed items " + query)
+      }
+    }
+    try check(StudioTool3.take.unavailable(instrument: 1, hasTake: false) != nil &&
+      StudioTool3.take.unavailable(instrument: 1, hasTake: true) == nil &&
+      StudioTool3.compare.unavailable(instrument: 0, hasTake: false) != nil &&
+      [1, 4].allSatisfy { StudioTool3.compare.unavailable(instrument: $0, hasTake: false) == nil },
+      "Unavailable tools stay visible with an explanation")
+    let state = Studio(restore: false)
+    state.desk = desk
+    let surface = StudioView3(s: state, d: desk)
+    let index = desk.tab
+    surface.openDirectory()
+    try check(desk.sheet == .tools && surface.menuTarget == nil, "Directory owns command focus")
+    surface.perform(.duplicate)
+    try check(desk.score == score, "A background menu cannot edit behind a modal")
+    desk.sheet = nil
+    for (i, tool) in StudioTool3.editors.enumerated() {
+      surface.perform(.tool(tool))
+      try check(desk.tab == i, "Directory selects panel " + tool.rawValue)
+    }
+    desk.tab = index
+    for (tool, sheet) in [(StudioTool3.arrange, Sheet3.assistant), (.script, .script), (.learn, .learn)] {
+      surface.perform(.tool(tool))
+      try check(desk.sheet == sheet, "Open explicitly requested " + tool.rawValue)
+      desk.sheet = nil
+    }
+    try check(desk.score == score && desk.revision == rev, "Navigation leaves score and revision untouched")
+    for (width, height) in [(365, 660), (640, 750), (720, 520)] {
+      state.enMode = width != 640
+      try render(ToolDirectory3(d: desk, hasTake: false) { _ in },
+        "EditorDirectory-\(width)", CGSize(width: width, height: height))
+    }
+    state.enMode = true
+    try render(StudioPreferences3(s: state), "EditorPreferences", CGSize(width: 464, height: 520))
     for (width, expected) in [(320, ToneLayout3.single), (599, .single), (600, .split),
       (867, .split), (868, .expanded)] {
       let layout = ToneLayout3(width: CGFloat(width))

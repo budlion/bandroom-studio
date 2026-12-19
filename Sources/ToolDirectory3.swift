@@ -1,0 +1,231 @@
+import SwiftUI
+
+enum StudioRequest3 {
+  case project(ProjectAction3), tool(StudioTool3), add(Int), duplicate, rename, up, down, remove, export(String)
+}
+
+enum ProjectAction3: CaseIterable {
+  case blank, rename, copyStage, jiangyue, canon, jade
+  var title: String {
+    switch self {
+    case .blank: return tr("新建空白工程", "New blank project")
+    case .rename: return tr("工程改名", "Rename project")
+    case .copyStage: return tr("从演奏台复制当前作品", "Copy current song from the performance desk")
+    case .jiangyue: return tr("烟雨渡 · 江月", "Jiangyue")
+    case .canon: return tr("摇滚卡农", "Rock Canon")
+    case .jade: return tr("玉阶听泉", "Jade Steps")
+    }
+  }
+}
+
+struct Demos3: View {
+  let choose: (StudioRequest3) -> Void
+  var body: some View {
+    Menu(tr("示范作品", "Demos")) {
+      ForEach([ProjectAction3.jiangyue, .canon, .jade], id: \.self) { action in
+        Button(action.title) { choose(.project(action)) }
+      }
+    }
+  }
+}
+
+struct TrackOptions3: View {
+  let english: Bool
+  let choose: (StudioRequest3) -> Void
+  var body: some View {
+    Button(tr("音频轨", "Audio track")) { choose(.add(4)) }
+    ForEach(Array(Set(cn.indices.map { family($0, english) })).sorted(), id: \.self) { group in
+      Menu(group) {
+        ForEach(cn.indices.filter { family($0, english) == group }, id: \.self) { t in
+          Button((english ? en[t] : cn[t]) + ([7, 8].contains(t) ? tr(" · 实录", " · sampled") : "")) {
+            choose(.add(t))
+          }
+        }
+      }
+    }
+  }
+}
+
+struct TrackChanges3: View {
+  @ObservedObject var d: Desk3
+  let choose: (StudioRequest3) -> Void
+  var body: some View {
+    Button(tr("复制音轨", "Duplicate track")) { choose(.duplicate) }
+    Button(tr("轨道改名", "Rename track")) { choose(.rename) }
+    Button(tr("上移", "Move up")) { choose(.up) }.disabled(d.index == 0)
+    Button(tr("下移", "Move down")) { choose(.down) }.disabled(d.index + 1 >= d.score.parts.count)
+    Button(tr("移除", "Remove"), role: .destructive) { choose(.remove) }
+      .disabled(d.score.parts.count == 1)
+  }
+}
+
+struct ExportOptions3: View {
+  @ObservedObject var d: Desk3
+  let choose: (StudioRequest3) -> Void
+  var body: some View {
+    Button(tr("工程 JSON · 含音频", "Project JSON · includes audio")) { choose(.export("json")) }
+    Button(tr("立体声 WAV", "Stereo WAV") + " · \(d.rate) Hz / \(d.bits) bit") { choose(.export("wav")) }
+    Button(tr("所选轨 WAV", "Selected track WAV")) { choose(.export("stem")) }
+    WAVTailPicker3(d: d)
+    Button(tr("MIDI 文件", "MIDI file")) { choose(.export("mid")) }
+    Button("MusicXML") { choose(.export("musicxml")) }
+    Divider()
+    Button(tr("五线谱 · HTML", "Staff notation · HTML")) { choose(.export("staff")) }
+    Button(tr("简谱 · HTML", "Numbered notation · HTML")) { choose(.export("number")) }
+    Button(tr("吉他六线谱 · HTML", "Guitar tab · HTML")) { choose(.export("tab")) }
+  }
+}
+
+struct ToolDirectory3: View {
+  @ObservedObject var d: Desk3
+  let hasTake: Bool
+  let select: (StudioRequest3) -> Void
+  @Environment(\.studioSkin) private var skin
+  @Environment(\.dynamicTypeSize) private var typeSize
+  @Environment(\.dismiss) private var dismiss
+  @AppStorage("studio.showTips") private var showTips = true
+  @State private var query = ""
+  @State private var advanced = false
+  private var search: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        Label(tr("全部工具", "All tools"), systemImage: "square.grid.2x2").font(.title3.bold())
+        Spacer()
+        Button { select(.tool(.settings)) } label: {
+          Image(systemName: "gearshape").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
+        }.accessibilityLabel(StudioTool3.settings.title).help(StudioTool3.settings.title)
+          .accessibilityIdentifier("tools.preferences")
+        Button(tr("完成", "Done")) { dismiss() }.keyboardShortcut(.cancelAction)
+          .frame(minHeight: 44).accessibilityIdentifier("tools.done")
+      }
+      HStack {
+        Image(systemName: "magnifyingglass").foregroundStyle(skin.muted)
+        TextField(tr("搜索工具或功能", "Search tools or features"), text: $query)
+          .textFieldStyle(.plain).accessibilityIdentifier("tools.search")
+          .autocorrectionDisabled()
+        if !query.isEmpty {
+          Button { query = "" } label: { Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44) }
+            .accessibilityLabel(tr("清空", "Clear"))
+        }
+      }.padding(.horizontal, 12).frame(minHeight: 44).background(skin.base, in: RoundedRectangle(cornerRadius: 12))
+      ScrollView {
+        VStack(alignment: .leading, spacing: 16) {
+          if showTips && search.isEmpty {
+            let active = StudioTool3.editors[d.tab]
+            HStack(alignment: .center, spacing: 10) {
+              Image(systemName: "lightbulb").foregroundStyle(skin.accent)
+              Text(active.title + " · " + active.tip).font(.callout).fixedSize(horizontal: false, vertical: true)
+              Spacer(minLength: 0)
+              Button { showTips = false } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }
+                .accessibilityLabel(tr("关闭小提示，可在设置中恢复", "Hide tips. Enable again in Settings."))
+                .accessibilityIdentifier("tools.hideTips")
+            }
+          }
+          ForEach(ToolGroup3.allCases, id: \.self) { group in
+            let entries = group.matches(search, expanded: advanced)
+            if group == .advanced && search.isEmpty {
+              Button { advanced.toggle() } label: {
+                HStack {
+                  Text(group.title).font(.headline)
+                  Spacer()
+                  Image(systemName: advanced ? "chevron.up" : "chevron.down")
+                }.frame(minHeight: 44).contentShape(Rectangle())
+              }.accessibilityIdentifier("tools.advanced")
+                .accessibilityValue(advanced ? tr("已展开", "Expanded") : tr("已收起", "Collapsed"))
+            } else if !entries.isEmpty {
+              Text(group.title).font(.headline).foregroundStyle(skin.accent)
+            }
+            if !entries.isEmpty {
+              LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 260 : 156), spacing: 8)], spacing: 8) {
+                ForEach(entries, id: \.self) { item in
+                  cell(item).accessibilityIdentifier("tool." + item.rawValue)
+                }
+              }
+            }
+          }
+          if !search.isEmpty && !StudioTool3.allCases.contains(where: { $0.matches(search) }) {
+            Text(tr("没找到工具。试试“录音”或“混响”。", "No matches. Try “record” or “reverb”."))
+              .foregroundStyle(skin.muted).padding(.vertical)
+          }
+        }.padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading)
+      }.scrollDismissesKeyboard(.interactively)
+    }.buttonStyle(.plain).padding(.horizontal, 18).padding(.vertical, 10)
+      .foregroundStyle(skin.text).background(skin.panel)
+
+  }
+  @ViewBuilder private func cell(_ tool: StudioTool3) -> some View {
+    let reason = tool.unavailable(instrument: d.part.instrument, hasTake: hasTake)
+    let submenu = tool == .tracks || tool == .export || tool == .projects
+    let label = HStack(spacing: 9) {
+      Image(systemName: tool.icon).foregroundStyle(skin.accent).frame(width: 22)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(tool.title).font(.callout.weight(.medium))
+        if let reason { Text(reason).font(.caption).foregroundStyle(skin.muted) }
+      }.fixedSize(horizontal: false, vertical: true)
+      Spacer(minLength: 0)
+      if submenu { Image(systemName: "chevron.down").font(.caption) }
+    }.padding(.horizontal, 10).padding(.vertical, 6).frame(minHeight: 48)
+      .background(skin.surface, in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
+    if submenu {
+      Menu {
+        if tool == .projects {
+          ForEach([ProjectAction3.blank, .rename, .copyStage], id: \.self) { action in
+            Button(action.title) { select(.project(action)) }
+          }
+          Demos3(choose: select)
+        } else if tool == .tracks {
+          Menu(tr("新音轨", "New track")) { TrackOptions3(english: StudioLanguage.shared.english, choose: select) }
+          TrackChanges3(d: d, choose: select)
+        } else { ExportOptions3(d: d, choose: select) }
+      } label: { label }
+        #if os(macOS)
+          .menuStyle(.button).buttonStyle(.plain)
+        #endif
+        .menuIndicator(.hidden)
+    } else {
+      if reason != nil {
+        label.accessibilityElement(children: .combine)
+      } else {
+        Button { select(.tool(tool)) } label: { label }
+      }
+    }
+  }
+}
+
+struct StudioPreferences3: View {
+  @ObservedObject var s: Studio
+  @AppStorage(StudioSkin.key) private var skin = StudioSkin.initial
+  @AppStorage("studio.showTips") private var tips = true
+  #if os(macOS)
+    @AppStorage("studio.layout.tightRows") private var compactRows = false
+    @AppStorage("studio.layout.slimMixer") private var slimMixer = true
+  #endif
+  var body: some View {
+    Form {
+      Section(s.l("外观与学习", "Appearance and learning")) {
+        Picker(s.l("语言", "Language"), selection: $s.enMode) {
+          Text("简体中文").tag(false)
+          Text("English").tag(true)
+        }
+        LabeledContent(skin.title(s.enMode)) { SkinChooser(skin: $skin, english: s.enMode) }
+        Toggle(s.l("显示当前工具的小提示", "Show tips for the current tool"), isOn: $tips)
+          .accessibilityIdentifier("settings.tips")
+      }
+      #if os(macOS)
+        Section(s.l("制作台布局", "Studio layout")) {
+          Toggle(s.l("紧凑音轨", "Compact tracks"), isOn: $compactRows)
+          Toggle(s.l("窄混音通道", "Slim mixer strips"), isOn: $slimMixer)
+        }
+      #endif
+      if let desk = s.desk, s.producing {
+        Section(s.l("当前会话 · 音频与导出", "Current session · Audio and export")) {
+          OutputOptions3(d: desk)
+        }
+      }
+    }.formStyle(.grouped).preferredColorScheme(skin.scheme).environment(\.studioSkin, skin).tint(skin.accent)
+    #if os(macOS)
+      .frame(width: 464, height: 520)
+    #endif
+  }
+}

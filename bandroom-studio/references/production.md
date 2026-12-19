@@ -47,7 +47,7 @@ listen 中的 original.wav、A.wav、B.wav 和可合并时的 AB.wav 均为 44.1
 
 ## 选区与提案协议
 
-由用户在 Mac 的「AI 编曲」选择小节与可写声部，并点「允许 5 分钟」。同一登录账户下的其他进程也能访问。仅有两个允许的调用。
+由用户在 Mac 的「工程 → 进阶工具 → AI 编曲」选择小节与可写声部，并点「允许 5 分钟」。同一登录账户下的其他进程也能访问。仅有两个允许的调用。
 
 1. `"$BR" live '{"action":"studioProposalContext"}'` 获取 context，含 base、firstBar、start、end、bars、tracks。每轨提供 trackId、instrument、range、notes。未暴露标题、标签、轨名、音频、路径和插件参数。不要上传原始音符。
 2. 用 `"$BR" live` 发送 JSON 对象 `{"action":"studioPropose","proposal":{"v":1,"base":"原值","edits":[{"op":"erase","trackId":"对应轨 UUID","id":"对应音符 UUID"}]}}`。替换或新增时使用 op 为 note 的操作，另加完整 note 对象，必须包含 id、pitch、start、duration、velocity、style、lag、bend。两个 id 相同。沿用已有 UUID 替换，新增使用新 UUID。输入使用选区提供的绝对拍。新旧音符及延迟均须在范围内。

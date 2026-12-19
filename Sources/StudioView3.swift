@@ -110,15 +110,23 @@ struct StudioView3: View {
   @State private var details = false
   @AppStorage("studio.layout.paired") private var paired = true
   @State var editing = false
-  private var tools: [String] {
-    s.enMode
-      ? ["Notes", "Automation", "Mixer", "Meter & Tempo", "Audio", "Tone & FX", "Space", "Master"]
-      : ["音符", "自动化", "混音台", "拍号与速度", "波形", "音色与效果", "空间", "母带"]
+  @State var pendingTool: StudioRequest3?
+  @AppStorage("studio.showTips") private var showTips = true
+  @State private var tipOpen = false
+  #if os(macOS)
+    @Environment(\.openSettings) var openSettings
+    @State private var windowSize = CGSize(width: 760, height: 690)
+  #endif
+  var canNavigate: Bool {
+    s.producing && !d.modal && d.error.isEmpty && rename == 0 && !pendingDelete
   }
-  private let symbols = [
-    "music.quarternote.3", "point.topleft.down.to.point.bottomright.curvepath", "slider.vertical.3",
-    "metronome", "waveform", "guitars", "building.columns", "dial.medium",
-  ]
+  func selectEditor(_ index: Int) {
+    d.tab = index
+    folded = false
+    editing = true
+  }
+  private var tools: [String] { StudioTool3.editors.map(\.title) }
+  private var symbols: [String] { StudioTool3.editors.map(\.icon) }
   var body: some View {
     GeometryReader { g in
       let layout = StudioLayout3(size: g.size)
@@ -136,6 +144,10 @@ struct StudioView3: View {
     }
     .preferredColorScheme(skin.scheme)
     .tint(skin.accent)
+    #if os(macOS)
+      .onGeometryChange(for: CGSize.self) { $0.size } action: { windowSize = $0 }
+    #endif
+    .focusedSceneValue(\.studioMenu3, menuTarget)
     .disabled(d.sheet == .rig)
     .accessibilityHidden(d.sheet == .rig)
     .overlay {
@@ -145,7 +157,7 @@ struct StudioView3: View {
           .background(skin.base.ignoresSafeArea())
       }
     }
-    .sheet(item: Binding(get: { d.sheet == .rig ? nil : d.sheet }, set: { d.sheet = $0 })) { which in
+    .sheet(item: Binding(get: { d.sheet == .rig ? nil : d.sheet }, set: { d.sheet = $0 }), onDismiss: finishDirectory) { which in
       modal(which).preferredColorScheme(skin.scheme)
     }
     .fileImporter(
@@ -206,7 +218,7 @@ struct StudioView3: View {
   }
   private func standard(_ layout: StudioLayout3) -> some View {
     let width = layout.size.width
-    let small = width < (s.enMode ? 1190 : 1060)
+    let small = width < (s.enMode ? 965 : 895)
     let split = layout.panoramic && paired && !folded
     let editorWidth = layout.editorWidth(tracks: d.score.parts.count,
       strip: slimMixer ? StudioLayout3.strip : Mixer3.stripWidth)
@@ -222,7 +234,7 @@ struct StudioView3: View {
     let statusBelow = width < 1070 || textSize.isAccessibilitySize
     let expanded = maximized && !folded
     return VStack(spacing: 4) {
-      header(small, compact: width < 560, centered: layout.panoramic && !unified,
+      header(small, showBrand: width >= (s.enMode ? 1190 : 1060), compact: width < 560, centered: layout.panoramic && !unified,
         toolbarWidth: unified ? width - 1180 : nil)
       if !unified { toolbar(width: width - 12) }
       if !expanded {
@@ -339,28 +351,17 @@ struct StudioView3: View {
               }
             }
           }
-          if !roomy {
-            Button(s.l("切换到英文", "Switch to Chinese")) { s.enMode.toggle() }
-            Menu(s.l("皮肤", "Themes")) {
-              ForEach(StudioSkin.allCases, id: \.self) { style in
-                Button(style.title(s.enMode)) { skin = style }
-              }
-            }
-          }
         } label: {
           face(s.l("编辑", "Editor"), editing ? symbols[d.tab] : "slider.horizontal.3", editing, 33)
         }.menuStyle(.borderlessButton).fixedSize()
           .accessibilityValue(editing ? tools[d.tab] : s.l("音轨", "Tracks"))
         Spacer(minLength: 0)
+        directoryButton(compact: true)
         project(compact: true)
-        exports(compact: true)
-        if roomy {
-          language
-          SkinChooser(skin: $skin, english: s.enMode, compact: true)
-        }
+        if roomy { exports(compact: true) }
         pad(width >= 812 ? s.l("乐器", "Instruments") : "", "pianokeys", true, 33) {
           s.openInstruments(d.part.instrument)
-        }.accessibilityLabel(s.l("乐器演奏", "Play instruments"))
+        }.accessibilityLabel(s.l("乐器演奏", "Play instruments")).accessibilityIdentifier("studio.instruments")
       }.rack(true, band: true)
       if editing {
         let minimum: CGFloat = d.tab == 2 ? 260 : d.tab == 0 ? 252 : 282
@@ -395,6 +396,25 @@ struct StudioView3: View {
   }
   @ViewBuilder func modal(_ which: Sheet3) -> some View {
     switch which {
+    case .tools:
+      ToolDirectory3(d: d, hasTake: s.lastTake != nil) { request in
+        pendingTool = request
+        d.sheet = nil
+      }
+      #if os(macOS)
+        .frame(width: min(920, max(350, windowSize.width - 50)),
+          height: min(760, max(300, windowSize.height - 48)))
+      #endif
+    case .preferences:
+      NavigationStack {
+        StudioPreferences3(s: s)
+          .navigationTitle(s.l("设置", "Settings"))
+          .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+              Button(s.l("完成", "Done")) { d.sheet = nil }.accessibilityIdentifier("settings.done")
+            }
+          }
+      }
     case .rig: EmptyView()  // The graph occupies the entire resizable workspace.
     case .insert: InsertPanel3(part: d.part, apply: d.apply)
     case .capture:
@@ -470,7 +490,28 @@ struct StudioView3: View {
             "Add your latest performance on new tracks. Keep the existing arrangement."))
           .fixedSize()
       }
-      Image(systemName: "music.note").foregroundStyle(skin.accent)
+      if showTips {
+        let tool = StudioTool3.editors[d.tab]
+        Button { tipOpen.toggle() } label: {
+          Image(systemName: "lightbulb").foregroundStyle(skin.accent)
+            #if os(iOS)
+              .frame(width: 44, height: 44)
+            #else
+              .frame(width: 28, height: 22)
+            #endif
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain).help(tool.tip)
+          .accessibilityLabel(s.l("小提示", "Tip") + " · " + tool.title)
+          .accessibilityIdentifier("studio.tip")
+          .popover(isPresented: $tipOpen) {
+            VStack(alignment: .leading, spacing: 10) {
+              Label(tool.title, systemImage: tool.icon).font(.headline)
+              Text(tool.tip).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+              Button(s.l("不再显示小提示", "Hide tips")) { tipOpen = false; showTips = false }
+            }.font(.body).frame(width: 230, alignment: .leading).padding()
+              .presentationCompactAdaptation(.popover)
+          }
+      }
       Text(tr(d.part.name)).bold().foregroundStyle(skin.accent).minimumScaleFactor(0.6)
       Button {
         details = true

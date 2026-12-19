@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Simplified Chinese](Getting-Started.zh-CN.md) · [Release notes](../RELEASE_NOTES.md) · [Development roadmap](https://github.com/budlion/bandroom-studio/issues/1)
 
-Press **Space** to play or stop a project on the Mac. Use **ZH** or **EN** in the header to change languages. The production desk and the performance desk keep separate projects.
+Press **Space** to play or stop a project on the Mac. Choose **Project → Settings → Language** in Studio. The production desk and the performance desk keep separate projects.
 
 [Play and arrange](#play-and-arrange) · [Record four bars](#record-four-bars-with-the-project) · [Compare rigs](#compare-two-rigs-in-the-mix) · [Strudel](#turn-a-strudel-pattern-into-tracks) · [Audio and MIDI](#connect-an-audio-interface-or-midi-keyboard) · [Themes](#pick-a-theme) · [Terminal](#render-a-project-from-the-terminal) · [Audio engine](#how-the-audio-travels)
 
@@ -11,6 +11,17 @@ Press **Space** to play or stop a project on the Mac. Use **ZH** or **EN** in th
 Both PDF guides use the same page numbers. Start on page 3 to export your first mix, page 10 to route two guitars, page 12 to blend room and hall reverb, or page 17 to preview and apply agent edits. The architecture report covers project data, timing, signal flow, recovery and test coverage.
 
 This guide covers the development build after [3.0.0](../RELEASE_NOTES.md#version-300). The PDF guides and screenshots in the 2026-12-18 repository snapshot show earlier controls. Follow the steps below for the current workspace, recording and previews.
+
+## Find a tool
+
+In Studio, open **All tools** (the four squares on a compact screen). Search in either language. For example, “reverb” finds **Space**, “MIDI” finds recording and file tools, and “Strudel” finds the script editor even with **Advanced** folded. An unavailable tool explains what it needs. Select a guitar or audio track to compare rigs.
+
+- **Mac** — Open the **Studio** menu or press **⌘K**. Use **Bandroom → Settings** (**⌘,**) for language, themes, tips, track density, mixer width and the current session’s output and WAV settings. The output controls also appear in **Master**.
+- **iPad and iPhone** — Tap **All tools → Settings** or **Project → Settings**. The directory scrolls and adapts to rotation and Split View. The four squares stay in the top row when the window is short. No external keyboard is required.
+- **Try a tip** — Tap the light bulb beside the track name for one thing to listen for. The suggestion follows the editor. Hide it with **Hide tips** or the × in the directory. To bring it back, turn on **Show tips for the current tool** in Settings.
+- **Advanced** — Open **Project → Advanced** for the script editor and AI Arrange. On Mac this submenu also holds local agent control. Opening the directory does not start an agent.
+
+The 3.0.0 download uses the older header with separate language and theme controls. Its script editor is directly under **Project**. Its **AI Arrange** button is in the toolbar.
 
 ## Practice without changing a project
 
@@ -27,7 +38,7 @@ Try **Show hint** if you get stuck. After a change, switch between **Original** 
 
 ## Try an arrangement plug-in
 
-Open **AI Arrange**, select bars and instrument tracks with notes, then expand **Arrangement plug-ins**. Try **Preview example · Chamber Pulse**. It accents every fourth onset starting with the first and softens and shortens alternating notes. Listen to the whole candidate and keep it, then undo once. The built-in example needs no installation.
+Open **Project → Advanced → AI Arrange**, select bars and instrument tracks with notes, then expand **Arrangement plug-ins**. Try **Preview example · Chamber Pulse**. It accents every fourth onset starting with the first and softens and shortens alternating notes. Listen to the whole candidate and keep it, then undo once. The built-in example needs no installation.
 
 To add a recipe, choose **Install JSON plug-in**. Use the switch to disable or re-enable it and **Remove** to uninstall it. Remove the old ID before replacing it. A kept take retains its notes. These recipes transform selected notes. For audio effects and instrument plug-ins use Audio Units. See [format and limits](Agent-Capabilities.md#arrangement-plug-ins).
 
@@ -120,7 +131,7 @@ The selected bars must be free of existing rig scenes, including at the start. C
 
 ### Audition a phrase with AI Arrange
 
-1. Open **Project → Demos → Jade Steps**. Choose [AI Arrange](images/Arrange.png), then **Zheng & erhu · 49–52**. Unchecked tracks and notes crossing the selection are locked.
+1. Open **Project → Demos → Jade Steps**. Choose **Project → Advanced →** [AI Arrange](images/Arrange.png), then **Zheng & erhu · 49–52**. Unchecked tracks and notes crossing the selection are locked.
 2. Choose **More space** and press **Prepare alternatives**. A thins the guzheng. B moves the erhu into gaps in the flute line. The combined take has its own render because the parts share effects. Conflicting changes cannot be combined.
 3. Inspect the note changes, loudness and true peak. Listen to the original and the takes. Monitoring only attenuates. WAV exports retain the measured levels. Finish playback or confirm listening to that exact WAV externally before **Keep this take**. One undo restores the source. **Discard all** leaves the project untouched.
 
@@ -136,7 +147,7 @@ On Mac, **Invite a local agent** opens a separate five-minute, one-proposal sess
 
 ### Turn a Strudel pattern into tracks
 
-Open **Project → Script editor · JS / Strudel → Strudel**. Try the included example. Set **Bar** to 1 and **cycles** to 2 in a project with at least eight quarter notes available.
+Open **Project → Advanced → Script editor → Strudel**. Try the included example. Set **Bar** to 1 and **cycles** to 2 in a project with at least eight quarter notes available.
 
 ```js
 stack(
@@ -167,7 +178,7 @@ On Mac, run `"$BR" studio --devices` for a read-only inventory of channel names,
 
 Candy Purple is the default for new installations. Your saved choice takes priority. On Mac, the title bar and the running Dock icon follow the palette. Finder uses the bundled purple icon. On iPhone or iPad, enable **Match Home Screen icon** in **Themes** to change the icon with the theme. Turning it off restores purple. Short transitions distinguish changes in selection and workspace. Turn on the system **Reduce Motion** setting for immediate changes. See the [interaction review and test plan](Interaction-Motion.md).
 
-Use **Themes** or the palette button on either desk. Your theme and language stay on this device. Sharing a project leaves the recipient's preferences alone.
+In Studio use **Settings → Themes**. On the performance desk use the palette button. Your theme and language stay on this device. Sharing a project leaves the recipient's preferences alone.
 
 | [Candy Purple](images/CandyPurple.png) | [Candy Pink](images/CandyPink.png) |
 | --- | --- |

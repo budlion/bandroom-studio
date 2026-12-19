@@ -4,7 +4,7 @@
 
 ## Play a pattern
 
-Open **Studio → Project → Script editor · JS / Strudel → Strudel**. Type `no`, tap the **note** suggestion and edit the quoted notes. The keyboard, pointer and suggestion strip all use the same selection. This example plays a melody over drums.
+Open **Studio → Project → Advanced → Script editor → Strudel**. Type `no`, tap the **note** suggestion and edit the quoted notes. The keyboard, pointer and suggestion strip all use the same selection. This example plays a melody over drums.
 
 ```js
 stack(
@@ -82,7 +82,7 @@ The [live runtime assessment](Strudel-Live-Decision.md) explains why file import
 
 ## 简体中文
 
-进入 **制作台 → 工程 → 脚本编曲 · JS / Strudel → Strudel**。输入 `no` 选择 `note` 补全，或粘贴上面的钢琴和鼓示例。选择两个周期，从至少还剩八个四分拍的小节开始。点「预览」校验乐句并渲染新增声部，最长 90 秒。选好模式后点「试听」。切换模式会停止播放，再点「试听」从同一段开头听起。
+进入 **制作台 → 工程 → 进阶工具 → 脚本编曲 → Strudel**。输入 `no` 选择 `note` 补全，或粘贴上面的钢琴和鼓示例。选择两个周期，从至少还剩八个四分拍的小节开始。点「预览」校验乐句并渲染新增声部，最长 90 秒。选好模式后点「试听」。切换模式会停止播放，再点「试听」从同一段开头听起。
 
 | 试听模式 | 听到的内容 |
 | --- | --- |

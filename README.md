@@ -13,7 +13,7 @@ Bandroom Studio is a music workstation for Mac, iPad and iPhone. Play a part on 
 
 ## Learn on a four-bar score
 
-In a build from this branch, open **Learn** or press **⇧⌘L**. Count the first four beats, solo the guitar, then fill the gap in the piano part. Use **Original** to hear what changed. [Sixteen short lessons](docs/Studio-Guide.md#practice-without-changing-a-project) take you from that first bar to recording, effects and arrangement plug-ins. Your own project stays open underneath. The 3.0.0 download predates these lessons.
+In a build from this branch, **All tools** (⌘K) finds editors by name. Tap the light bulb for a short listening tip. To start a lesson, open **Learn** or press **⇧⌘L**. Count the first four beats, solo the guitar, then fill the gap in the piano part. Use **Original** to hear what changed. [Sixteen short lessons](docs/Studio-Guide.md#practice-without-changing-a-project) take you from that first bar to recording, effects and arrangement plug-ins. Your own project stays open underneath. The 3.0.0 download predates these lessons.
 
 ## One canon, two arrangements
 
@@ -32,11 +32,11 @@ The second guitar answers the first an octave higher. The [arrangement script](E
 **Piano** &nbsp; / &nbsp; Play instruments → Double | **Guitar** &nbsp; / &nbsp; Blueprint
 Use the two rows for a bass line and melody. The octave buttons cover all 88 keys. | Split the signal, turn down one path and hear how much of the dry guitar to keep.
 
-In **Jade Steps**, open [AI Arrange](docs/Studio-Guide.md#audition-a-phrase-with-ai-arrange) and select bars 49–52. Compare the original with a sparser guzheng part, an erhu reply or both. Nothing changes in the score until you keep a take.
+In **Jade Steps**, open **Project → Advanced →** [AI Arrange](docs/Studio-Guide.md#audition-a-phrase-with-ai-arrange) and select bars 49–52. Compare the original with a sparser guzheng part, an erhu reply or both. Nothing changes in the score until you keep a take.
 
 [Audio interfaces and MIDI](docs/Studio-Guide.md#connect-an-audio-interface-or-midi-keyboard) · [Themes](docs/Studio-Guide.md#pick-a-theme) · [Scripting](docs/Studio-Guide.md#write-your-own-part) · [Agent skill](bandroom-studio/SKILL.md)
 
-**Strudel** · Open **Project → Script editor → Strudel** and try the piano and drums example. Change the last note, listen to two cycles, then add the new tracks in one edit. [Supported patterns](docs/Strudel.md) · [3.0.0 release notes](RELEASE_NOTES.md#version-300)
+**Strudel** · Open **Project → Advanced → Script editor → Strudel** and try the piano and drums example. Change the last note, listen to two cycles, then add the new tracks in one edit. [Supported patterns](docs/Strudel.md) · [3.0.0 release notes](RELEASE_NOTES.md#version-300)
 
 **Record a part** · Stop on the performance desk, switch to Studio and choose [Insert take](docs/Take-Transfer.md). Keep the arrangement, add a track for each instrument and undo the whole take in one step.
 

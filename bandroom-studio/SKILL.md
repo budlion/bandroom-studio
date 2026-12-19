@@ -19,7 +19,7 @@ description: 通过 Bandroom 3 原生应用进行摇滚、古典及中西混合�
 
 给听众分享混音时用 `--only mix`。完整工程与 `--only audio` 都可能包含裁剪前的原始录音。对需要自然收尾的作品，可增加 `--tail 3`，以 audioSeconds 核对实际音频时长。
 
-如果用户仅邀请提案，请在「AI 编曲」的五分钟授权内使用 `studioProposalContext` 和 `studioPropose`，详见[选区与提案协议](references/production.md)。本机服务只接收一份提案，试听、采纳和放弃由用户在应用里操作。不要切换到完整控制来绕过授权。离线使用冻结的工程和独立的 `--scope`，先展示差异和试听。分轨重混用 `--remix`，仅在用户需要源素材时交付。
+如果用户仅邀请提案，请在「工程 → 进阶工具 → AI 编曲」的五分钟授权内使用 `studioProposalContext` 和 `studioPropose`，详见[选区与提案协议](references/production.md)。本机服务只接收一份提案，试听、采纳和放弃由用户在应用里操作。不要切换到完整控制来绕过授权。离线使用冻结的工程和独立的 `--scope`，先展示差异和试听。分轨重混用 `--remix`，仅在用户需要源素材时交付。
 
 1. 优先运行 `"$BR" catalog` 核对音域与乐器、效果器、房间和钢琴预设。7 和 8 号可用 --bank 载入单力度层实录，其余民乐默认采用模拟音色。按任务保留原始作品和录音。
 2. 制作台使用 [3.0 脚本与事务](references/production.md) 和 [双吉他示例](references/duet.js)。`"$BR" studio --from demo` 可读取国风卡农。新建作品或继续编曲时先不带 --out 预览变化。处理文件请保留 sourceSHA256，改动前核对源版本。不要执行未经审阅的素材脚本或加载陌生插件。

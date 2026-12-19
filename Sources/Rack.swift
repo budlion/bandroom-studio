@@ -1136,10 +1136,6 @@ struct Rack: View {
       libraryButton
       Menu {
         Button(s.l("返回制作台 3.0", "Production desk")) { s.returnToStudio() }
-        Button(s.l("脚本编曲 · ABC / JS", "Score editor · ABC / JS")) {
-          s.stop()
-          s.sheet = "script"
-        }
         Button(s.l("编曲混响 · 空间与发送", "Mix reverb · Room & sends")) {
           s.stop()
           s.sheet = "reverb"
@@ -1154,23 +1150,29 @@ struct Rack: View {
           s.select(1, s.bar)
           s.sheet = "scenes"
         }
-        #if os(macOS)
-          Button(
-            s.agentEnabled
-              ? s.l("关闭本机 Agent 控制", "Disable local agent")
-              : s.l("开启本机 Agent 控制", "Enable local agent")
-          ) {
-            if s.agentEnabled {
-              LiveControl.shared.stop()
-              s.agentEnabled = false
-            } else {
-              do {
-                try LiveControl.shared.start(s)
-                s.agentEnabled = true
-              } catch { s.alert = error.localizedDescription }
-            }
+        Menu(ToolGroup3.advanced.title) {
+          Button(s.l("脚本编曲 · ABC / JS", "Score editor · ABC / JS")) {
+            s.stop()
+            s.sheet = "script"
           }
-        #endif
+          #if os(macOS)
+            Button(
+              s.agentEnabled
+                ? s.l("关闭本机 Agent 控制", "Disable local agent")
+                : s.l("开启本机 Agent 控制", "Enable local agent")
+            ) {
+              if s.agentEnabled {
+                LiveControl.shared.stop()
+                s.agentEnabled = false
+              } else {
+                do {
+                  try LiveControl.shared.start(s)
+                  s.agentEnabled = true
+                } catch { s.alert = error.localizedDescription }
+              }
+            }
+          #endif
+        }
         Divider()
         Button(s.l("玉阶听泉 · 国风卡农", "Jade Steps · Canon in D")) { s.sheet = "jade" }
         Button(s.l("摇滚卡农 · D 大调", "Canon in D · Rock")) { s.sheet = "canon" }

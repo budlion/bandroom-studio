@@ -113,3 +113,15 @@ Run `Tests/ios-smoke.sh /path/to/empty-results` on a Mac with XcodeGen and an in
 | LEARN-03 | Open Strudel, Record and Compare rigs within separate lessons. Close or accept each child panel. Return to the same exercise. Switch language, change skin, use large text, rotate the phone and test VoiceOver. |
 | EXT-01 | Install the example twice. Reject the second copy. Disable it and reopen. Re-enable, generate a candidate, interrupt listening, listen fully, keep, remove the recipe and undo once. No recipe is needed to reopen accepted notes. |
 | MIX-01 | Test a four-bar take with count-in, an early stop, MIDI sustain and disconnection. Compare two rigs on a guitar, then on audio. Verify the surrounding scenes. Test the three Strudel modes, change source and check stale previews. |
+
+## Studio navigation and tips
+
+Run `bash Tests/editor.sh` on a logged-in Mac. The merge gate saves the directory and preference images under diagnostics. Use `bash Tests/ios-smoke.sh "$work/ipad" --ipad` with an installed iOS runtime to run the touch suite on a disposable iPad. Each run needs a fresh results directory. `--build-only` only compiles the app and tests.
+
+| Case | Action and expected result |
+| --- | --- |
+| NAV-01 | In Studio, press ⌘K, then use the four squares. Both open All tools. While a sheet or the pedal graph is open, the Studio commands must be unavailable. Return to the performance desk and verify its piano shortcuts. |
+| NAV-02 | Open All tools in both languages. Search for Strudel, MIDI or reverb. Clear the query and check that Advanced stays collapsed. Open a disabled comparison by first selecting a guitar track. |
+| NAV-03 | Fold the editor, select Mixer from the directory, then reopen the directory and select Learn. Each selection must reveal the right editor or sheet, without changing the score, undo history or cursor. |
+| NAV-04 | Inspect Notes, Mixer and Space tips, turn tips off, relaunch and restore them in Settings. Compare the WAV rate in Settings with Master. Cancel without changing an output. |
+| NAV-05 | On iPad, rotate while searching. Repeat with a narrow Split View and an external keyboard. Check dismissal and Settings with touch alone. At large text sizes check scrolling, VoiceOver labels and clearance above the keyboard. |

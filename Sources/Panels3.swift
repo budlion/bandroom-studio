@@ -208,7 +208,6 @@ struct TempoPanel3: View {
 
 struct MasterPanel3: View {
   @Environment(\.studioSkin) private var skin
-  @State private var devices = [AudioPort3]()
   @ObservedObject var d: Desk3
   var body: some View {
     ScrollView([.horizontal, .vertical]) {
@@ -232,39 +231,7 @@ struct MasterPanel3: View {
         }.frame(width: 310)
         VStack(alignment: .leading, spacing: 13) {
           Text(displayStatus(d.meters)).lcd()
-          #if os(macOS)
-            HStack {
-              Picker(
-                tr("音频输出", "Audio output"),
-                selection: Binding(
-                  get: { d.device },
-                  set: { id in
-                    d.stop()
-                    d.device = id
-                  })
-              ) {
-                Text(tr("系统默认", "System default")).tag("")
-                if !d.device.isEmpty && !devices.contains(where: { $0.id == d.device }) {
-                  Text(tr("设备未连接", "Device offline")).tag(d.device)
-                }
-                ForEach(devices) { p in Text(p.description).tag(p.id) }
-              }
-              Button {
-                refresh()
-              } label: {
-                Image(systemName: "arrow.clockwise")
-              }
-            }.onAppear { refresh() }
-          #endif
-          Picker(tr("WAV 采样率", "WAV rate"), selection: $d.rate) {
-            ForEach([44100, 48000, 96000], id: \.self) { v in Text("\(String(v)) Hz") }
-          }
-          Picker(tr("位深", "Bit depth"), selection: $d.bits) {
-            Text("16 bit").tag(16)
-            Text("24 bit").tag(24)
-            Text("32 float").tag(32)
-          }
-          WAVTailPicker3(d: d)
+          OutputOptions3(d: d)
           HStack {
             pad(tr("测量", "Measure"), "chart.bar.xaxis") { d.bounce("meter") }
             pad(tr("导出混音", "Export mix"), "arrow.up.doc", true) { d.bounce("wav") }
@@ -274,12 +241,6 @@ struct MasterPanel3: View {
           ).font(.caption).foregroundStyle(skin.isLight ? skin.muted : Color.secondary)
         }.frame(width: 282)
       }.padding(16)
-    }
-  }
-  private func refresh() {
-    DispatchQueue.global(qos: .utility).async {
-      let list = AudioPort3.list(outputs: true)
-      DispatchQueue.main.async { devices = list }
     }
   }
   private func field(
@@ -628,6 +589,52 @@ struct TonePanel3: View {
       Text(name).lineLimit(1).minimumScaleFactor(0.8)
       Spacer(minLength: 4)
       Text(value).monospacedDigit().foregroundStyle(skin.accent)
+    }
+  }
+}
+
+struct OutputOptions3: View {
+  @ObservedObject var d: Desk3
+  @State private var devices = [AudioPort3]()
+  var body: some View {
+    #if os(macOS)
+      HStack {
+        Picker(
+          tr("音频输出", "Audio output"),
+          selection: Binding(
+            get: { d.device },
+            set: { id in
+              d.stop()
+              d.device = id
+            })
+        ) {
+          Text(tr("系统默认", "System default")).tag("")
+          if !d.device.isEmpty && !devices.contains(where: { $0.id == d.device }) {
+            Text(tr("设备未连接", "Device offline")).tag(d.device)
+          }
+          ForEach(devices) { p in Text(p.description).tag(p.id) }
+        }
+        Button {
+          refresh()
+        } label: {
+          Image(systemName: "arrow.clockwise")
+        }.accessibilityLabel(tr("刷新设备", "Refresh devices"))
+      }.onAppear { refresh() }
+    #endif
+    Picker(tr("WAV 采样率", "WAV rate"), selection: $d.rate) {
+      ForEach([44100, 48000, 96000], id: \.self) { v in Text("\(String(v)) Hz") }
+    }
+    Picker(tr("位深", "Bit depth"), selection: $d.bits) {
+      Text("16 bit").tag(16)
+      Text("24 bit").tag(24)
+      Text("32 float").tag(32)
+    }
+    WAVTailPicker3(d: d)
+  }
+  private func refresh() {
+    DispatchQueue.global(qos: .utility).async {
+      let list = AudioPort3.list(outputs: true)
+      DispatchQueue.main.async { devices = list }
     }
   }
 }

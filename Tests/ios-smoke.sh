@@ -3,6 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=$1
+case "${2:-}" in
+  --ipad) export BANDROOM_UI_DEVICE=iPad ;;
+  ""|--build-only) export BANDROOM_UI_DEVICE=iPhone ;;
+  *) echo "Usage: $0 RESULTS [--ipad|--build-only]" >&2; exit 2 ;;
+esac
 mkdir -p "$out"
 out=$(cd "$out" && pwd -P)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/bandroom-ui.XXXXXXXX")
@@ -42,10 +47,11 @@ if [[ ${2:-} == --build-only ]]; then
   exit
 fi
 selection=$(xcrun simctl list devices available --json | python3 -c '
-import json,sys
+import json,sys,os
+family=os.environ["BANDROOM_UI_DEVICE"]
 pairs=[(r, d) for r,ds in json.load(sys.stdin)["devices"].items() for d in ds
-       if ".iOS-" in r and d["name"].startswith("iPhone") and d.get("deviceTypeIdentifier")]
-if not pairs: sys.exit("No iOS runtime with a compatible iPhone")
+       if ".iOS-" in r and d["name"].startswith(family) and d.get("deviceTypeIdentifier")]
+if not pairs: sys.exit("No iOS runtime with a compatible " + family)
 r,d=max(pairs,key=lambda pair:(tuple(map(int,pair[0].split(".iOS-")[-1].split("-"))),pair[1]["name"]))
 print(d["deviceTypeIdentifier"],r)')
 read -r model runtime <<< "$selection"
