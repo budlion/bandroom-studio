@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, "..");
 const target = process.argv[2];
 const output = process.env.SCREENSHOTS;
 const prefix = "/bandroom-studio/";
-const types = { html:"text/html", css:"text/css", js:"text/javascript", webp:"image/webp", svg:"image/svg+xml", mp3:"audio/mpeg" };
+const types = { json:"application/json", html:"text/html", css:"text/css", js:"text/javascript", webp:"image/webp", svg:"image/svg+xml", mp3:"audio/mpeg" };
 
 // Exercise project-relative paths and audio byte ranges as on GitHub Pages.
 const server = http.createServer((req, res) => {
@@ -67,9 +67,27 @@ async function run() {
     });
     await page.goto(base, { waitUntil:"load" });
     await page.waitForSelector("#keys button");
+    const example = await page.locator('#part5 a[download]').getAttribute("href");
+    const score = await page.request.get(new URL(example,base).href);
+    assert.ok(score.ok());
+    const project = await score.json();
+    assert.equal(project.bars.length, 8);
+    assert.equal(project.parts.length, 3);
+    assert.deepEqual(project.strudelBinding.partIDs, project.parts.map(part => part.id));
+    const source = Buffer.from(project.strudelOriginal, "base64").toString("utf8");
+    assert.match(source, /f#5/);
+    assert.ok(source.includes('.s("pipa")'));
     assert.equal(await page.locator("#song").evaluate(el => el.paused), true);
     for (const lang of ["zh", "en"]) {
       if (lang === "en") await click("#lang");
+      const download = page.locator("#download");
+      const details = await download.innerText();
+      assert.match(details, /arm64/);
+      assert.match(details, lang === "en" ? /Apple silicon only/ : /仅支持 Apple 芯片/);
+      assert.match(details, lang === "en" ? /seven days/ : /七天/);
+      assert.doesNotMatch(details, /Intel|universal|Rosetta/i);
+      assert.match(await download.locator(".files a").first().getAttribute("href"), /actions.*branch%3Amain/);
+      assert.ok(await page.locator(".guide").evaluateAll(links => links.every(l => l.href.includes("/main/docs/"))));
       for (const [width,height] of [[1440,950],[1280,800],[1024,768],[931,820],[834,1194],[768,1024],[390,844],[320,640]]) {
         await page.setViewportSize({width,height});
         await page.evaluate(() => window.scrollTo(0,0));
@@ -78,6 +96,9 @@ async function run() {
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
         await layout();
         await shot(lang + "-" + width);
+        if (output && [390,1280].includes(width)) {
+          await download.screenshot({path:path.join(output, "builds-" + lang + "-" + width + ".png")});
+        }
       }
     }
     await page.setViewportSize({width:1440,height:950});

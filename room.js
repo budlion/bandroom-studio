@@ -422,7 +422,7 @@ function translate() {
   for (const [element, zh, en] of bilingual) element.textContent = t(zh, en);
   for (const [image, zh, en] of translatedArt) image.alt = t(zh, en);
   for (const link of all(".guide")) {
-    link.href = "https://github.com/budlion/bandroom-studio/blob/v3.0.0/docs/" +
+    link.href = "https://github.com/budlion/bandroom-studio/blob/main/docs/" +
       t("Getting-Started.zh-CN.md", "Studio-Guide.md");
   }
   menuState(false);
