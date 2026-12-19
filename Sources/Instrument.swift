@@ -613,7 +613,7 @@ struct Instrument: View {
                 }
                 .allowsHitTesting(false)
               }
-            }.overlay(PlaySurface(s: s, zones: zones))
+            }.overlay { PlaySurface(s: s, zones: zones) }
         }
       }.scrollIndicators(.hidden, axes: .horizontal).scrollDisabled(width <= w)
         .overlay(alignment: .top) {
@@ -697,10 +697,10 @@ struct Instrument: View {
         .foregroundStyle(on ? skin.base : skin.text)
         .frame(width: z.rect.width, height: z.rect.height)
         .background(on ? accent : skin.surface, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(accent.opacity(0.8), lineWidth: 1.5))
+        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(accent.opacity(0.8), lineWidth: 1.5) }
         .position(x: z.rect.midX, y: z.rect.midY)
       }
-    }.frame(width: width, height: height).overlay(PlaySurface(s: s, zones: zones))
+    }.frame(width: width, height: height).overlay { PlaySurface(s: s, zones: zones) }
   }
 
   @ViewBuilder private func drum(_ w: CGFloat, _ h: CGFloat) -> some View {
@@ -737,7 +737,7 @@ struct Instrument: View {
             lineWidth: 3)
         }
       }
-    }.overlay(PlaySurface(s: s, zones: zones)).frame(width: w, height: h)
+    }.overlay { PlaySurface(s: s, zones: zones) }.frame(width: w, height: h)
       .background {
         if skin.isCandy {
           HStack {
@@ -840,7 +840,7 @@ struct Instrument: View {
           }
         }
       }
-    }.overlay(PlaySurface(s: s, zones: zones))
+    }.overlay { PlaySurface(s: s, zones: zones) }
   }
   var voice: some View {
     VStack(spacing: 18) {

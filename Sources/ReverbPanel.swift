@@ -388,7 +388,7 @@ private struct WalnutLining: View {
         context.stroke(p, with: .color(.black.opacity(0.12 + sin(i * 0.63) * 0.06)), lineWidth: 1)
       }
     }.background(gradient([0x4b2b19, 0x271a12, 0x372317, 0x24170e]))
-      .overlay(RoundedRectangle(cornerRadius: 10).inset(by: 6).stroke(rgb(0xb28f55).opacity(0.58)))
+      .overlay { RoundedRectangle(cornerRadius: 10).inset(by: 6).stroke(rgb(0xb28f55).opacity(0.58)) }
       .allowsHitTesting(false)
   }
 }

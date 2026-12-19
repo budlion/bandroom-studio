@@ -91,9 +91,10 @@ struct Automation3: View {
         skin == .classic ? rgb(0x25211f) : skin.surface,
         in: RoundedRectangle(cornerRadius: skin.isCandy ? 15 : 9)
       )
-      .overlay(
+      .overlay {
         RoundedRectangle(cornerRadius: skin.isCandy ? 15 : 9)
-          .strokeBorder(skin.accent.opacity(0.18)))
+          .strokeBorder(skin.accent.opacity(0.18))
+      }
     }
     .frame(height: 275)
     .onChange(of: part.id) { _, _ in
@@ -136,7 +137,7 @@ struct Automation3: View {
       } label: {
         face(tr(Part3.channelNames[lane]), "chevron.down", true, 30)
       }
-      .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+      .menuStyle(StudioMenuStyle3()).menuIndicator(.hidden).fixedSize()
       Text(readout).font(.system(size: compact ? 11 : 13, weight: .semibold, design: .monospaced))
         .lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(skin.accent)
       Spacer(minLength: 0)
@@ -155,7 +156,7 @@ struct Automation3: View {
       } label: {
         face(zoomName, "scope", zoom != 0, 30)
       }
-      .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+      .menuStyle(StudioMenuStyle3()).menuIndicator(.hidden).fixedSize()
     }
   }
   @ViewBuilder private func footer(_ compact: Bool) -> some View {
@@ -173,7 +174,7 @@ struct Automation3: View {
         } label: {
           face(shapeNames[shapes.firstIndex(of: style) ?? 0], "chevron.down", false, 30)
         }
-        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .menuStyle(StudioMenuStyle3()).menuIndicator(.hidden).fixedSize()
       } else {
         ForEach(shapes.indices, id: \.self) { i in
           pad(shapeNames[i], "", style == shapes[i], 30) { setShape(shapes[i]) }
@@ -193,7 +194,7 @@ struct Automation3: View {
       } label: {
         face(tr("预设", "Presets"), "chevron.down", false, 30)
       }
-      .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+      .menuStyle(StudioMenuStyle3()).menuIndicator(.hidden).fixedSize()
       pad(compact ? "" : tr("移除", "Remove"), "trash", false, 30) {
         commit(points.filter { $0.beat != selected })
         selected = nil

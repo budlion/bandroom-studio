@@ -196,9 +196,10 @@ struct LaneBook3: View {
     }.foregroundStyle(style.text)
       .background(style == .classic ? rgb(0x131614) : style.base)
       .clipShape(RoundedRectangle(cornerRadius: radius))
-      .overlay(
+      .overlay {
         RoundedRectangle(cornerRadius: radius).strokeBorder(
-          style == .classic ? accent.opacity(0.28) : style.outline, lineWidth: candy ? 1.6 : 1))
+          style == .classic ? accent.opacity(0.28) : style.outline, lineWidth: candy ? 1.6 : 1)
+      }
   }
   private func navigation(_ clock: BeatClock3) -> some View {
     let count = clock.bars.count

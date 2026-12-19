@@ -121,10 +121,10 @@ private struct Volume3: View {
               colors: grip,
               startPoint: .top, endPoint: .bottom)
           )
-          .overlay(
+          .overlay {
             Rectangle().fill(skin == .classic ? Color.white : skin.base)
               .frame(height: 1.5)
-          ).shadow(
+          }.shadow(
             color: .black.opacity(skin.isLight ? 0.18 : 0.8), radius: 2, y: 2
           )
           .frame(width: 27, height: 18).offset(y: (0.5 - level) * 100)
@@ -318,7 +318,7 @@ private struct Strip3: View {
         }.padding(.horizontal, 6).frame(height: 22).background(
           skin.isLight ? skin.grid.opacity(0.06) : .black.opacity(0.4),
           in: RoundedRectangle(cornerRadius: 4))
-      }.menuStyle(.borderlessButton).menuIndicator(.hidden).help(
+      }.menuStyle(StudioMenuStyle3()).menuIndicator(.hidden).help(
         tr("选择触发闪避的来源轨道", "Select a sidechain source"))
       HStack(spacing: 4) {
         Text(String(format: "%.0f%%", (duck ?? part.ducking) * 100)).monospacedDigit().frame(
@@ -355,10 +355,11 @@ private struct Strip3: View {
       .overlay(alignment: .top) {
         Capsule().fill(shade).frame(width: 52, height: skin.isCandy ? 4 : 2)
       }
-      .overlay(
+      .overlay {
         corners.strokeBorder(
           current ? skin.accent : (skin.isLight ? skin.outline : Color.white.opacity(0.09)),
-          lineWidth: current ? 1.4 : 1).motion3(current))
+          lineWidth: current ? 1.4 : 1).motion3(current)
+      }
   }
 }
 

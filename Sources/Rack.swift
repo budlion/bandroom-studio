@@ -206,11 +206,12 @@ struct SkinChooser: View {
                   }
                   .padding(.horizontal, 12).frame(height: 66)
                   .background(option.panel, in: RoundedRectangle(cornerRadius: 13))
-                  .overlay(
+                  .overlay {
                     RoundedRectangle(cornerRadius: 13).strokeBorder(
                       option.outline.opacity(skin == option ? 1 : 0.35),
                       lineWidth: skin == option ? 2 : 1
-                    ))
+                    )
+                  }
                 }
                 .foregroundStyle(option.text)
                 .id(option)
@@ -248,13 +249,13 @@ struct ThemeMark: View {
       case .rose, .sky, .mint:
         ZStack {
           Circle().fill(skin.panel)
-            .overlay(Circle().strokeBorder(skin.outline.opacity(0.65)))
+            .overlay { Circle().strokeBorder(skin.outline.opacity(0.65)) }
           if skin == .rose {
             ForEach(0..<5) { n in
               Capsule().fill(gradient([0xff97ba, 0xd84880])).frame(width: 12, height: 17)
                 .offset(y: -8).rotationEffect(.degrees(Double(n * 72)))
             }
-            Circle().fill(rgb(0xffdf82)).frame(width: 9, height: 9).overlay(Circle().stroke(.white))
+            Circle().fill(rgb(0xffdf82)).frame(width: 9, height: 9).overlay { Circle().stroke(.white) }
           } else {
             Image(systemName: skin == .sky ? "cloud.sun.fill" : "leaf.fill")
               .font(.system(size: 21, weight: .semibold)).symbolRenderingMode(.palette)
@@ -292,6 +293,14 @@ func face(_ text: String = "", _ icon: String = "", _ on: Bool = false, _ h: CGF
   PanelButtonFace(text: text, icon: icon, on: on, h: h).motion3(on)
 }
 
+/// Scope the button appearance to menu labels, including when applied to the
+/// whole stage. Ordinary stage buttons keep their own press and focus styles.
+struct StudioMenuStyle3: MenuStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    Menu(configuration).menuStyle(.button).buttonStyle(.borderless)
+  }
+}
+
 private struct PanelButtonFace: View {
   @Environment(\.studioSkin) var skin
   let text, icon: String
@@ -320,10 +329,10 @@ private struct PanelButtonFace: View {
         on ? gradient([0xffedba, 0xe9b767, 0xb47c37]) : gradient([0x544e49, 0x36302d, 0x231e1c]),
         in: RoundedRectangle(cornerRadius: 5)
       )
-      .overlay(
+      .overlay {
         RoundedRectangle(cornerRadius: 5).strokeBorder(
           gradient([0xffedbd, 0x342b20]).opacity(on ? 0.55 : 0.27))
-      ).overlay(RoundedRectangle(cornerRadius: 5).stroke(.black.opacity(0.95), lineWidth: 1))
+      }.overlay { RoundedRectangle(cornerRadius: 5).stroke(.black.opacity(0.95), lineWidth: 1) }
       .shadow(
         color: .black, radius: 1, y: 1)
     } else {
@@ -344,10 +353,10 @@ private struct PanelButtonFace: View {
           color: skin.isLight ? skin.outline.opacity(0.26) : skin.base.opacity(0.55),
           radius: 0.6, y: isCandy ? 1.5 : 1)
       }
-      .overlay(
+      .overlay {
         shape.strokeBorder(
           (on ? Color.white : skin.outline).opacity(isCandy ? 0.7 : 0.42), lineWidth: 1.1)
-      )
+      }
     }
   }
 }
@@ -406,7 +415,7 @@ private struct Cabinet: View, Equatable {
         }
       }
     }.background(gradient(colors)).clipShape(RoundedRectangle(cornerRadius: 7))
-      .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(.black.opacity(0.75), lineWidth: 1.2))
+      .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(.black.opacity(0.75), lineWidth: 1.2) }
       .shadow(color: .black.opacity(0.8), radius: 2, y: 2).allowsHitTesting(false)
   }
 }
@@ -470,9 +479,9 @@ private struct SkinCabinet: View {
             }.clipShape(shape)
           }
         }
-        .overlay(
+        .overlay {
           shape.strokeBorder(skin.outline.opacity(band ? 0.8 : 0.42), lineWidth: candy ? 1.5 : 1)
-        )
+        }
         .shadow(color: skin.isLight ? skin.outline.opacity(0.18) : skin.base, radius: 1, y: 2)
         .allowsHitTesting(false)
     }
@@ -489,17 +498,17 @@ private struct Readout: ViewModifier {
         .background(
           gradient([0xb99661, 0xf2d6a3, 0xe5c184, 0xbf9258]), in: RoundedRectangle(cornerRadius: 5)
         )
-        .overlay(
+        .overlay {
           RoundedRectangle(cornerRadius: 4).inset(by: 2).stroke(
             rgb(0x6a461d).opacity(0.7), lineWidth: 0.8)
-        )
-        .overlay(RoundedRectangle(cornerRadius: 5).stroke(.black, lineWidth: 1.4))
+        }
+        .overlay { RoundedRectangle(cornerRadius: 5).stroke(.black, lineWidth: 1.4) }
     } else {
       let shape = RoundedRectangle(cornerRadius: skin.isCandy ? 13 : 7)
       content.font(.system(size: size, weight: .bold, design: skin.heading)).monospacedDigit()
         .padding(.horizontal, 10).frame(height: 33)
         .foregroundStyle(skin.accent).background(skin.base, in: shape)
-        .overlay(shape.strokeBorder(skin.outline.opacity(0.65)))
+        .overlay { shape.strokeBorder(skin.outline.opacity(0.65)) }
     }
   }
 }
@@ -507,7 +516,7 @@ private struct Readout: ViewModifier {
 extension View {
   func rack(_ classical: Bool, band: Bool = false, compactStage: Bool = false) -> some View {
     padding(.horizontal, compactStage ? 6 : 11).padding(.vertical, compactStage ? 2 : 9)
-      .background(SkinCabinet(classical: classical, band: band))
+      .background { SkinCabinet(classical: classical, band: band) }
   }
   func lcd(_ size: CGFloat = 14) -> some View {
     modifier(Readout(size: size))
@@ -563,9 +572,9 @@ struct Fader: View {
             : skin == .classic
               ? gradient([0x402c15, 0xd0b183, 0x473825, 0x100d08, 0x83643b])
               : gradient(skin.isCandy ? [0xffc2d7, 0xff8fb9] : [0xb2e7cf, 0x68b4a7])
-        ).frame(width: 16, height: 23).overlay(
+        ).frame(width: 16, height: 23).overlay {
           Rectangle().fill(skin == .classic ? gold : skin.base).frame(height: 1)
-        ).shadow(
+        }.shadow(
           color: .black, radius: 2
         ).offset(x: w * value)
       }.frame(height: 28).contentShape(Rectangle()).gesture(
@@ -934,7 +943,7 @@ struct Rack: View {
     }
   }
   var body: some View {
-    workspace.background(
+    workspace.background {
       skin.base.motion3(skin, .palette).overlay {
         if skin == .classic {
           HStack {
@@ -944,11 +953,11 @@ struct Rack: View {
           }
         }
       }
-    ).settle3(s.full, .navigation, travel: 0).preferredColorScheme(skin.scheme)
+    }.settle3(s.full, .navigation, travel: 0).preferredColorScheme(skin.scheme)
       .font(.system(size: 13, weight: .medium, design: heading)).foregroundStyle(
         skin == .classic ? rgb(0xffefd5) : skin.text
       )
-      .buttonStyle(.plain).menuStyle(.borderlessButton)
+      .buttonStyle(.plain).menuStyle(StudioMenuStyle3())
       .focusable().focusEffectDisabled().focused($focused)
       .onKeyPress(phases: [.down, .up], action: handleKey)
       .onChange(of: focused) { _, on in
@@ -979,7 +988,7 @@ struct Rack: View {
       .overlay {
         if s.sheet == "blueprint" {
           Blueprint(s: s).frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(skin.base.ignoresSafeArea())
+            .background { skin.base.ignoresSafeArea() }
         }
       }
       .sheet(isPresented: Binding(get: { !s.sheet.isEmpty && s.sheet != "blueprint" }, set: { if !$0 { s.sheet = "" } })) {
@@ -1023,7 +1032,7 @@ struct Rack: View {
       .environment(\.studioSkin, skin)
       .environment(\.colorScheme, skin.scheme)
       #if os(macOS)
-        .background(WindowPalette3(skin: skin).allowsHitTesting(false))
+        .background { WindowPalette3(skin: skin).allowsHitTesting(false) }
       #endif
   }
   func trackMenu(_ rows: Int) -> some View {
@@ -1065,7 +1074,7 @@ struct Rack: View {
           .padding(.horizontal, 10).frame(height: 34).fixedSize()
           .foregroundStyle(rgb(0xffedc9))
           .background(gradient([0x994528, 0x661f17]), in: RoundedRectangle(cornerRadius: 5))
-          .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(rgb(0xe0be76)))
+          .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(rgb(0xe0be76)) }
       }
     }
   }
@@ -1078,7 +1087,7 @@ struct Rack: View {
       skin == .classic ? .black.opacity(0.64) : skin.base,
       in: RoundedRectangle(cornerRadius: skin.radius)
     )
-    .overlay(RoundedRectangle(cornerRadius: skin.radius).strokeBorder(skin.outline.opacity(0.7)))
+    .overlay { RoundedRectangle(cornerRadius: skin.radius).strokeBorder(skin.outline.opacity(0.7)) }
     .fixedSize()
   }
   func genreButton(rock: Bool) -> some View {
@@ -1137,8 +1146,9 @@ struct Rack: View {
             skin == .classic ? .black.opacity(0.5) : skin.base,
             in: RoundedRectangle(cornerRadius: skin.radius)
           )
-          .overlay(
-            RoundedRectangle(cornerRadius: skin.radius).strokeBorder(skin.outline.opacity(0.38)))
+          .overlay {
+            RoundedRectangle(cornerRadius: skin.radius).strokeBorder(skin.outline.opacity(0.38))
+          }
       }
       language
       SkinChooser(skin: $skin, english: s.enMode, compact: true)
@@ -1257,9 +1267,10 @@ struct Rack: View {
       Button {
         if s.running { s.stop() } else if s.track == 4 { s.voiceRecord() } else { s.start(true) }
       } label: {
-        face("", "", s.rec, size).overlay(
+        face("", "", s.rec, size).overlay {
           Image(systemName: s.rec ? "stop.fill" : "record.circle").font(.system(size: 22)).foregroundStyle(
-            .red))
+            .red)
+        }
       }.accessibilityLabel(s.rec ? s.l("停止录音", "Stop recording") : s.l("录音", "Record"))
         .accessibilityIdentifier(s.rec ? "stage.stop-recording" : "stage.record")
       if !short {
@@ -1397,10 +1408,11 @@ private struct VintageMeter: View {
           .motion3(level)
       }
     }.clipShape(RoundedRectangle(cornerRadius: skin.radius))
-    .overlay(
+    .overlay {
       RoundedRectangle(cornerRadius: skin.radius).strokeBorder(.black.opacity(0.85), lineWidth: 2.5)
-    )
-    .overlay(
-      RoundedRectangle(cornerRadius: skin.radius).stroke(skin.outline.opacity(0.75), lineWidth: 1))
+    }
+    .overlay {
+      RoundedRectangle(cornerRadius: skin.radius).stroke(skin.outline.opacity(0.75), lineWidth: 1)
+    }
   }
 }

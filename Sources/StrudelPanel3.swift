@@ -528,7 +528,7 @@ extension StrudelPanel3 {
       }
     }
     #if os(macOS)
-    .background(StrudelWindow3())
+    .background { StrudelWindow3() }
     #endif
     .focusedSceneValue(\.draftEdits3, draftCommands)
     .focusedSceneValue(\.returnToArrangement3,
@@ -671,7 +671,7 @@ extension StrudelPanel3 {
         #if os(iOS)
         .frame(width: 44, height: 44)
         #endif
-    }.menuStyle(.borderlessButton).fixedSize()
+    }.menuStyle(StudioMenuStyle3()).fixedSize()
       .accessibilityLabel(tr("草稿操作", "Draft actions"))
       .help(tr("新建、导入或导出草稿", "New, import or export draft"))
       .accessibilityIdentifier("strudel.files")

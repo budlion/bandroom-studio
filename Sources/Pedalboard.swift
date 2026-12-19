@@ -259,9 +259,10 @@ struct Pedalboard: View {
         }.frame(width: 105, height: 131).foregroundStyle(
           skin.isLight ? skin.muted : Color.secondary
         )
-        .overlay(
+        .overlay {
           RoundedRectangle(cornerRadius: 8).stroke(
-            skin.outline.opacity(0.65), style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
+            skin.outline.opacity(0.65), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+        }
       } else {
         face(s.l("添加", "Add") + "  \(rig.pedals.count)/12", "plus", false, 28)
       }
@@ -315,7 +316,7 @@ struct Pedalboard: View {
             Circle().fill(on ? rgb(0xa7ff92) : rgb(0x141612)).frame(width: 8, height: 8)
               .shadow(color: on ? .green : .clear, radius: 3)
             Circle().fill(gradient([0xe1ded9, 0x605d59, 0xe1ded9])).frame(width: 20, height: 20)
-              .overlay(Circle().fill(gradient([0x858584, 0xe5e0da])).padding(4))
+              .overlay { Circle().fill(gradient([0x858584, 0xe5e0da])).padding(4) }
               .shadow(color: .black, radius: 1, y: 1)
             Text(pedal.on ? "ON" : "OFF").font(.system(size: 10, weight: .heavy)).frame(width: 24)
           }.frame(width: 85, height: 30).contentShape(Rectangle())
@@ -333,7 +334,7 @@ struct Pedalboard: View {
     }
     .buttonStyle(.plain).foregroundStyle(.white)
     .frame(width: 190, height: 136).padding(.bottom, 2)
-    .background(paint.overlay(gradient([0x969696, 0x383838, 0x080808]).opacity(0.42)))
+    .background { paint.overlay { gradient([0x969696, 0x383838, 0x080808]).opacity(0.42) } }
     .overlay {
       Canvas { ctx, size in
         for y in stride(from: 0.0, to: size.height, by: 3) {
@@ -343,7 +344,7 @@ struct Pedalboard: View {
         }
       }.allowsHitTesting(false)
     }.clipShape(RoundedRectangle(cornerRadius: 8))
-    .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.25)))
+    .overlay { RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.25)) }
     .saturation(on ? 1 : 0.28).opacity(on ? 1 : 0.78)
     .shadow(color: .black, radius: 1.5, y: 2)
   }

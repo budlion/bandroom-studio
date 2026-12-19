@@ -385,13 +385,13 @@ struct Blueprint: View {
           }
         }
       }.frame(width: g.size.width, height: g.size.height)
-        .coordinateSpace(name: space)
+        .coordinateSpace(.named(space))
         .contentShape(Rectangle())
         .clipShape(RoundedRectangle(cornerRadius: 9))
-        .overlay(
+        .overlay {
           RoundedRectangle(cornerRadius: 9).stroke(skin.grid.opacity(0.18)).allowsHitTesting(
             false)
-        )
+        }
         .onChange(of: g.size, initial: true) { _, sz in resize(sz) }
         .onChange(of: ids) { _, _ in refreshLayout() }
         .simultaneousGesture(
@@ -473,7 +473,7 @@ struct Blueprint: View {
       }.foregroundStyle(tint).padding(.horizontal, 2)
         .frame(width: max(1, box.width * zoom), height: max(1, box.height * zoom))
         .background(skin.panel, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(tint, lineWidth: 1.4))
+        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(tint, lineWidth: 1.4) }
         .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
     }.buttonStyle(StudioPress3()).position(screen(id)).zIndex(1)
       .accessibilityLabel(l("放大编辑", "Zoom to edit") + " " + labels.node(id))
@@ -843,7 +843,7 @@ struct Blueprint: View {
     let hit = rig.edges.contains { pin.send ? $0.from == pin.id : $0.to == pin.id }
     let backing = skin.isLight ? Color.white : ink
     return Circle().fill(hit || picked == pin ? color : backing)
-      .overlay(Circle().stroke(color, lineWidth: 2))
+      .overlay { Circle().stroke(color, lineWidth: 2) }
       .frame(width: 13, height: 13).padding(4).background(backing, in: Circle())
       .shadow(color: color.opacity(0.4), radius: 4)
       .frame(width: BlueprintViewport3.jackSize, height: BlueprintViewport3.jackSize)
@@ -939,7 +939,7 @@ struct Blueprint: View {
         finish([0x2d3842, 0x181f26], [skin.surface, skin.panel]),
         in: RoundedRectangle(cornerRadius: 11)
       )
-      .overlay(RoundedRectangle(cornerRadius: 11).stroke(color.opacity(0.8)))
+      .overlay { RoundedRectangle(cornerRadius: 11).stroke(color.opacity(0.8)) }
       .shadow(color: .black.opacity(skin.isLight ? 0.15 : 1), radius: 5, y: 4).contentShape(
         Rectangle()
       ).gesture(drag(id))
@@ -1029,7 +1029,7 @@ struct Blueprint: View {
     }.frame(width: size.width, height: size.height)
       .background(finish([0x46494d, 0x202327, 0x181a1e], [skin.surface, skin.panel]))
       .clipShape(frame)
-      .overlay(frame.stroke(moving == id || selected ? skin.accent : paint, lineWidth: selected ? 2 : 1.3))
+      .overlay { frame.stroke(moving == id || selected ? skin.accent : paint, lineWidth: selected ? 2 : 1.3) }
       .shadow(color: .black.opacity(skin.isLight ? 0.12 : 0.7), radius: 5, y: 3)
       .opacity(p.on && !rig.bypass ? 1 : 0.66)
   }

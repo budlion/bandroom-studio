@@ -183,11 +183,11 @@ struct StudioView3: View {
           patterns.flush()
           d.sheet = nil
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background(skin.base.ignoresSafeArea())
+          .background { skin.base.ignoresSafeArea() }
       } else if d.sheet == .rig {
         RigSheet3(d: d) { d.sheet = nil }
           .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background(skin.base.ignoresSafeArea())
+          .background { skin.base.ignoresSafeArea() }
       }
     }
     .focusedSceneValue(\.studioMenu3, menuTarget)
@@ -254,7 +254,7 @@ struct StudioView3: View {
     .environment(\.studioSkin, skin)
     .environment(\.colorScheme, skin.scheme)
     #if os(macOS)
-      .background(WindowPalette3(skin: skin).allowsHitTesting(false))
+      .background { WindowPalette3(skin: skin).allowsHitTesting(false) }
     #endif
     .fontDesign(skin.isCandy || skin.isLight ? .rounded : nil)
   }
@@ -345,7 +345,7 @@ struct StudioView3: View {
           #endif
         } label: {
           face("", "rectangle.split.1x2", false, 32)
-        }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        }.menuStyle(StudioMenuStyle3()).menuIndicator(.hidden).fixedSize()
           .accessibilityLabel(s.l("布局", "Layout")).help(s.l("布局", "Layout"))
       }
       pad("", folded ? "chevron.up" : "chevron.down", false, 32) { folded.toggle() }
@@ -393,7 +393,7 @@ struct StudioView3: View {
           }
         } label: {
           face(s.l("编辑", "Editor"), editing ? symbols[d.tab] : "slider.horizontal.3", editing, 33)
-        }.menuStyle(.borderlessButton).fixedSize()
+        }.menuStyle(StudioMenuStyle3()).fixedSize()
           .accessibilityValue(editing ? tools[d.tab] : s.l("音轨", "Tracks"))
         Spacer(minLength: 0)
         directoryButton(compact: true)
@@ -488,7 +488,7 @@ struct StudioView3: View {
           }
         } label: {
           face(width < 300 ? s.l("更多", "More") : (additional ? tools[selected] : s.l("其他工具", "More tools")), "chevron.down", !folded && additional, 32)
-        }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        }.menuStyle(StudioMenuStyle3()).menuIndicator(.hidden).fixedSize()
       } else if skin.isCandy && width >= 1100 {
         CandyBuddy(kind: 1).frame(width: 35, height: 35).padding(.leading, 6)
         Image(systemName: "music.note").foregroundStyle(skin.track(2))

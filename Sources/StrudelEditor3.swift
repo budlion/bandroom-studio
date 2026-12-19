@@ -764,7 +764,7 @@ struct StrudelEditor3: View {
         }
       }.background(skin.base)
         .clipShape(RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(skin.outline.opacity(0.55)))
+        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(skin.outline.opacity(0.55)) }
     }
     .onAppear {
       control.active = true

@@ -164,7 +164,7 @@ struct InstrumentLibrary: View {
           Image(systemName: "chevron.down").font(.caption2)
         }.foregroundStyle(gold).frame(maxWidth: .infinity, minHeight: 29).background(
           .black.opacity(0.32), in: RoundedRectangle(cornerRadius: 5))
-      }.menuStyle(.borderlessButton)
+      }.menuStyle(StudioMenuStyle3())
     }.font(.subheadline)
   }
 
