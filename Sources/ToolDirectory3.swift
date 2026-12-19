@@ -73,22 +73,78 @@ struct ExportOptions3: View {
 }
 
 #if os(macOS)
-  /// Keep the native thumb and wheel accessible even when the system hides overlay bars.
-  private struct DirectoryScrollBar3: NSViewRepresentable {
+  /// SwiftUI measures the grid before a legacy NSScrollView reserves its gutter.
+  /// Place a real scroller beside the scrollable area so it cannot clip the last
+  /// column. The NSClipView stays in charge of wheel and trackpad gestures.
+  private final class DirectoryScrollLink3 {
+    weak var scroll: NSScrollView?
+  }
+
+  private struct DirectoryMarker3: NSViewRepresentable {
+    let link: DirectoryScrollLink3
     final class Marker: NSView {
+      weak var link: DirectoryScrollLink3?
       override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        DispatchQueue.main.async { [weak self] in
-          guard let scroll = self?.enclosingScrollView else { return }
-          scroll.scrollerStyle = .legacy
-          scroll.hasVerticalScroller = true
-          scroll.autohidesScrollers = true
-          scroll.setAccessibilityIdentifier("tools.scroll")
-        }
+        link?.scroll = enclosingScrollView
+        enclosingScrollView?.setAccessibilityIdentifier("tools.scroll")
       }
     }
-    func makeNSView(context: Context) -> Marker { Marker() }
+    func makeNSView(context: Context) -> Marker {
+      let marker = Marker()
+      marker.link = link
+      return marker
+    }
     func updateNSView(_ view: Marker, context: Context) {}
+  }
+
+  private struct DirectoryScrollBar3: NSViewRepresentable {
+    let link: DirectoryScrollLink3
+    let content: CGRect
+    let height: CGFloat
+    let tint: Color
+
+    final class Bar: NSScroller {
+      weak var link: DirectoryScrollLink3?
+      var paint = NSColor.controlAccentColor
+      override class var isCompatibleWithOverlayScrollers: Bool { false }
+      override func draw(_ dirtyRect: NSRect) {
+        paint.withAlphaComponent(0.13).setFill()
+        NSBezierPath(roundedRect: bounds.insetBy(dx: 3, dy: 0), xRadius: 5, yRadius: 5).fill()
+        paint.withAlphaComponent(0.86).setFill()
+        NSBezierPath(roundedRect: rect(for: .knob).insetBy(dx: 3, dy: 1), xRadius: 5, yRadius: 5).fill()
+      }
+      @objc func moveThumb() {
+        guard let scroll = link?.scroll, let doc = scroll.documentView else { return }
+        let clip = scroll.contentView
+        let maxY = max(0, doc.frame.height - clip.bounds.height)
+        let delta = clip.bounds.height * 0.9
+        let y: CGFloat
+        switch hitPart {
+        case .decrementPage: y = clip.bounds.minY - delta
+        case .incrementPage: y = clip.bounds.minY + delta
+        default: y = CGFloat(doubleValue) * maxY
+        }
+        clip.scroll(to: CGPoint(x: 0, y: min(maxY, max(0, y))))
+        scroll.reflectScrolledClipView(clip)
+      }
+    }
+    func makeNSView(context: Context) -> Bar {
+      let bar = Bar(frame: NSRect(x: 0, y: 0, width: 16, height: 120))
+      bar.scrollerStyle = .legacy
+      bar.target = bar
+      bar.action = #selector(Bar.moveThumb)
+      bar.setAccessibilityIdentifier("tools.scrollbar")
+      return bar
+    }
+    func updateNSView(_ bar: Bar, context: Context) {
+      bar.link = link
+      bar.setAccessibilityLabel(tr("工具列表", "Tool list"))
+      bar.paint = NSColor(tint)
+      bar.knobProportion = min(1, height / max(1, content.height))
+      bar.doubleValue = Double(min(1, max(0, -content.minY / max(1, content.height - height))))
+      bar.needsDisplay = true
+    }
   }
 #endif
 
@@ -101,6 +157,10 @@ struct ToolDirectory3: View {
   @AppStorage("studio.showTips") private var showTips = true
   @State private var query = ""
   @State var advanced = false
+  #if os(macOS)
+    @State private var scrollLink = DirectoryScrollLink3()
+    @State private var contentFrame = CGRect.zero
+  #endif
   private var search: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -170,11 +230,30 @@ struct ToolDirectory3: View {
           }.padding(.vertical, 4).padding(.trailing, 6)
             .frame(maxWidth: .infinity, alignment: .leading).id("tools.top")
             #if os(macOS)
-            .background(DirectoryScrollBar3())
+            .background(DirectoryMarker3(link: scrollLink))
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("tools.viewport")) } action: {
+              contentFrame = $0
+            }
             #endif
         }.scrollDismissesKeyboard(.interactively)
+          #if os(macOS)
+          .coordinateSpace(name: "tools.viewport")
+          .scrollIndicators(.hidden)
+          .padding(.trailing, 16)
+          .overlay {
+            GeometryReader { viewport in
+              if contentFrame.height > viewport.size.height + 0.5 {
+                DirectoryScrollBar3(link: scrollLink, content: contentFrame, height: viewport.size.height,
+                  tint: skin.accent)
+                  .frame(width: 16, height: viewport.size.height)
+                  .frame(maxWidth: .infinity, alignment: .trailing)
+              }
+            }
+          }
+          #else
           .scrollIndicators(.visible, axes: .vertical)
           .scrollIndicatorsFlash(onAppear: true)
+          #endif
           .onChange(of: search) { _, _ in proxy.scrollTo("tools.top", anchor: .top) }
           .onChange(of: advanced) { _, _ in proxy.scrollTo("tools.top", anchor: .top) }
       }
