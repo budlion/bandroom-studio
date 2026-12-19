@@ -319,7 +319,8 @@ import SwiftUI
       _ = try BarLoop3(first: 3, count: 1).slice(wave, clock: song.clock)
     }
     d.install(song)
-    d.loop = loop
+    d.setLoop(loop)
+    try check(d.loop == loop, "Playback loop is active before export")
     try check(
       try Render3.render(d.score).wav(rate: 44100, bits: 16) == wave, "loop leaves export unchanged"
     )

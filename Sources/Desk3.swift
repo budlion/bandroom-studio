@@ -20,10 +20,7 @@ final class Desk3: ObservableObject {
     get { session.at }
     set { session.at = newValue }
   }
-  var loop: BarLoop3? {
-    get { session.loop }
-    set { session.loop = newValue }
-  }
+  var loop: BarLoop3? { session.loop }
   @Published var tab = 0
   @Published var sheet: Sheet3?
   @Published var hint = "选择音轨与位置，双击轨名可重命名"
@@ -53,9 +50,10 @@ final class Desk3: ObservableObject {
   var canRedo: Bool { session.redoAction != nil }
   var undoTitle: String { tr("撤销", "Undo") + (session.undoAction.map { " " + $0.name } ?? "") }
   var redoTitle: String { tr("重做", "Redo") + (session.redoAction.map { " " + $0.name } ?? "") }
-  // Compatibility views for existing score and lesson checks.
-  var undo: [Opus] { session.undo }
-  var redo: [Opus] { session.redo }
+  #if BANDROOM_TESTING
+    var undo: [Opus] { session.undo }
+    var redo: [Opus] { session.redo }
+  #endif
 
   func beginEdit(_ action: StudioAction3? = nil) { session.begin(action) }
   func endEdit() { session.end() }
