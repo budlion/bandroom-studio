@@ -1181,7 +1181,7 @@ struct Rack: View {
     HStack(spacing: 5) {
       libraryButton
       Menu {
-        Button(s.l("返回制作台 3.0", "Production desk")) { s.returnToStudio() }
+        Button(s.l("返回制作台", "Production desk")) { s.returnToStudio() }
         Button(s.l("编曲混响 · 空间与发送", "Mix reverb · Room & sends")) {
           s.stop()
           s.sheet = "reverb"

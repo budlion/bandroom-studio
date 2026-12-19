@@ -4,6 +4,8 @@
 
 ### Studio 3.2 development preview
 
+- The Studio header reads the installed app version. 制作台顶部的版本号跟随安装包更新。
+
 - Mac builds now require Apple silicon and macOS 14+. Run the Skill and CLI in an arm64 terminal. Existing Studio projects remain readable. Playback, monitoring and recording share one audio adapter. The current SDK uses the new audio calls on version 27 and later.
 - Mac 版仅提供原生 arm64 包，最低支持 macOS 14。命令行与 Skill 使用原生终端，旧工程格式不变。界面更新了滚动、文字样式和确认对话框，播放、监听和录制统一按系统版本调用音频接口。
 

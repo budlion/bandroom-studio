@@ -10,6 +10,9 @@ import SwiftUI
     let desk = Desk3(exercise: Opus())
     host.desk = desk
     let surface = StudioView3(s: host, d: desk)
+    try check(surface.studioLabel(version: "9.4.2") == surface.studioLabel(version: nil) + "   9.4.2"
+      && surface.studioLabel(version: "") == surface.studioLabel(version: nil),
+      "Studio uses the bundle version and omits an absent version")
     let menus = StudioTool3.allCases.filter { $0.destination == .submenu }
     try check(Set(menus) == [.tracks, .export, .projects], "Submenus have no implicit operation")
     try check(StudioTool3.editors.enumerated().allSatisfy { $1.destination == .editor($0) },

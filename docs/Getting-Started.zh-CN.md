@@ -8,7 +8,7 @@
 
 **3.2 开发版** · Apple 芯片 Mac · macOS 14+ · iOS / iPadOS 17+ · SwiftUI、AVFoundation、CoreMIDI、Accelerate、JavaScriptCore
 
-演奏台和制作台都支持中英文。在制作台选「工程 → 设置 → 语言」。本项目独立开发，与参考手册的原发行方没有隶属关系。
+宽窗口下，BANDROOM 下方的数字显示当前安装版本。演奏台和制作台都支持中英文。在制作台选「工程 → 设置 → 语言」。本项目独立开发，与参考手册的原发行方没有隶属关系。
 
 ## 文档
 
