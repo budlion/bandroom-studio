@@ -100,8 +100,7 @@ struct InsertPanel3: View {
         }.pickerStyle(.segmented)
       }
       HStack {
-        TextField(tr("搜索插件或厂商", "Search plug-in or vendor"), text: $query).textFieldStyle(
-          .roundedBorder)
+        TextField(tr("搜索插件或厂商", "Search plug-in or vendor"), text: $query).studioTextField()
         pad(tr("重新扫描", "Rescan"), "arrow.clockwise", false, 30) { scan() }
       }
       Picker(slot, selection: Binding(get: { selected }, set: { choose($0) })) {
@@ -155,7 +154,7 @@ struct InsertPanel3: View {
       }
       Divider()
       if knobs.count > 8 {
-        TextField(tr("查找参数", "Find a parameter"), text: $search).textFieldStyle(.roundedBorder)
+        TextField(tr("查找参数", "Find a parameter"), text: $search).studioTextField()
       }
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 10) {

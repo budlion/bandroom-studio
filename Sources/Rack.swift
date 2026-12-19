@@ -512,6 +512,30 @@ extension View {
   func lcd(_ size: CGFloat = 14) -> some View {
     modifier(Readout(size: size))
   }
+  @ViewBuilder
+  func studioTextField() -> some View {
+    #if compiler(>=6.4)
+      if #available(macOS 27, iOS 27, *) {
+        textFieldStyle(.bordered).textInputBorderShape(.roundedRectangle)
+      } else {
+        earlierTextField()
+      }
+    #else
+      earlierTextField()
+    #endif
+  }
+
+  private func earlierTextField() -> some View {
+    #if os(macOS)
+      textFieldStyle(.automatic)
+    #else
+      let shape = RoundedRectangle(cornerRadius: 6)
+      return textFieldStyle(.plain).padding(.horizontal, 7).padding(.vertical, 5)
+        .background(.background, in: shape)
+        .overlay { shape.strokeBorder(.secondary.opacity(0.45)) }
+    #endif
+  }
+
   func strip() -> some View {
     ScrollView(.horizontal) { self.padding(2) }.scrollIndicators(.hidden, axes: .horizontal)
   }

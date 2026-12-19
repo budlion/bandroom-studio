@@ -375,7 +375,7 @@ struct StrudelLineMark3: Equatable {
     #if os(macOS)
       view.setSelectedRange(hit)
     #else
-      view.selectedRange = hit
+      guard select(hit, in: view) else { return false }
     #endif
     view.scrollRangeToVisible(hit)
     viewportChanged()
@@ -403,11 +403,26 @@ struct StrudelLineMark3: Equatable {
       view?.text ?? ""
     #endif
   }
+  #if os(iOS)
+    private func select(_ range: NSRange, in view: UITextView) -> Bool {
+      guard range.location != NSNotFound,
+        let start = view.position(from: view.beginningOfDocument, offset: range.location),
+        let end = view.position(from: start, offset: range.length),
+        let selection = view.textRange(from: start, to: end)
+      else { return false }
+      view.selectedTextRange = selection
+      return true
+    }
+  #endif
+
   private var selection: NSRange {
     #if os(macOS)
       view?.selectedRange() ?? NSRange()
     #else
-      view?.selectedRange ?? NSRange()
+      guard let view, let range = view.selectedTextRange else { return NSRange() }
+      return NSRange(
+        location: view.offset(from: view.beginningOfDocument, to: range.start),
+        length: view.offset(from: range.start, to: range.end))
     #endif
   }
 
@@ -434,7 +449,7 @@ struct StrudelLineMark3: Equatable {
         view.setSelectedRange(range)
       #else
         view.text = value
-        view.selectedRange = range
+        _ = select(range, in: view)
       #endif
     }
     highlight()
@@ -500,7 +515,7 @@ struct StrudelLineMark3: Equatable {
       view.insertText(option.insert, replacementRange: current.range)
     #else
       view.becomeFirstResponder()
-      view.selectedRange = current.range
+      guard select(current.range, in: view) else { return }
       view.insertText(option.insert)
     #endif
   }

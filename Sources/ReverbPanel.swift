@@ -311,7 +311,7 @@ struct ReverbPanel: View {
         ).toggleStyle(.switch).tint(skin.isLight ? skin.accent : rgb(0x42755d))
       }
       HStack(spacing: 7) {
-        TextField(s.l("场景名称", "Scene name"), text: $name).textFieldStyle(.roundedBorder)
+        TextField(s.l("场景名称", "Scene name"), text: $name).studioTextField()
           .onChange(of: name) { _, text in if text.count > 40 { name = String(text.prefix(40)) } }
         if let occupied = scene {
           pad(s.l("替换", "Replace"), "arrow.triangle.2.circlepath", true, 30) {

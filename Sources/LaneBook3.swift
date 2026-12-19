@@ -206,7 +206,7 @@ struct LaneBook3: View {
     return VStack(alignment: .leading, spacing: 12) {
       Text(tr("跳至小节", "Go to bar")).font(.headline)
       HStack {
-        TextField("1–\(count)", text: $destination).textFieldStyle(.roundedBorder)
+        TextField("1–\(count)", text: $destination).studioTextField()
           #if os(iOS)
             .keyboardType(.numberPad)
           #endif

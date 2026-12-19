@@ -103,7 +103,7 @@ struct TempoPanel3: View {
         TextField(
           tr("段落标记", "Section marker"),
           text: Binding(get: { tr(draft.label) }, set: { draft.label = $0 })
-        ).focusedValue(\.nativeText3, true).textFieldStyle(.roundedBorder).frame(idealWidth: 200, maxWidth: 200)
+        ).focusedValue(\.nativeText3, true).studioTextField().frame(idealWidth: 200, maxWidth: 200)
       }
     }
   }
@@ -153,7 +153,7 @@ struct TempoPanel3: View {
     HStack {
       Text(name).font(.subheadline)
       Slider(value: value, in: 20...320, step: 0.5)
-      TextField("BPM", value: value, format: .number).focusedValue(\.nativeText3, true).textFieldStyle(.roundedBorder).frame(
+      TextField("BPM", value: value, format: .number).focusedValue(\.nativeText3, true).studioTextField().frame(
         width: 68)
       Stepper("", value: value, in: 20...320).labelsHidden()
     }

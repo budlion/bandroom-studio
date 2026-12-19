@@ -196,7 +196,7 @@ struct IdeaDesk3: View {
         TextField(
           tr("可选指令，例如让古筝留白", "Optional request, e.g. give the zheng more space"), text: $prompt
         )
-        .textFieldStyle(.roundedBorder).onChange(of: prompt) { _, _ in session.status = "" }
+        .studioTextField().onChange(of: prompt) { _, _ in session.status = "" }
         if PhrasePlanner3.available {
           Toggle(
             tr("用设备端模型识别指令，仅处理输入的文字", "Use the on-device model for the request text only"),

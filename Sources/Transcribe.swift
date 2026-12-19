@@ -78,8 +78,7 @@ struct Transcribe: View {
         if s.input != nil {
           HStack {
             Text(s.l("源起点（秒）", "Offset (s)"))
-            TextField("0", value: $s.offset, format: .number).frame(width: 70).textFieldStyle(
-              .roundedBorder)
+            TextField("0", value: $s.offset, format: .number).frame(width: 70).studioTextField()
             pad(s.l("分析", "Analyze"), "waveform", true) { analyze() }
           }
           HStack {

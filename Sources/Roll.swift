@@ -184,7 +184,7 @@ struct Panel: View {
             "title": s.l("作品名", "Title"), "section": s.l("段落命名", "Section"),
             "chord": s.l("和弦标记", "Chord"), "bpm": "BPM  50 – 210",
           ][s.sheet] ?? "")
-        TextField("", text: $s.draft).textFieldStyle(.roundedBorder).font(.title3)
+        TextField("", text: $s.draft).studioTextField().font(.title3)
         done {
           s.stop()
           s.snapshot()

@@ -280,7 +280,7 @@ struct ScenePanel: View {
       }
       Text(s.l("小节 · 拍 · 十六分格    金点表示已有快照", "Bar · Beat · Sixteenth     Gold dots mark cues"))
         .foregroundStyle(skin.isLight ? skin.muted : Color.secondary).font(.caption)
-      TextField(s.l("快照名称", "Cue name"), text: $name).textFieldStyle(.roundedBorder)
+      TextField(s.l("快照名称", "Cue name"), text: $name).studioTextField()
         .onChange(of: name) { _, v in if v.count > 32 { name = String(v.prefix(32)) } }
       HStack(spacing: 7) {
         pad(

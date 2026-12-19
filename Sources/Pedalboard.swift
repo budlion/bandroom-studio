@@ -1,4 +1,34 @@
 import SwiftUI
+import UniformTypeIdentifiers
+
+private extension View {
+  @ViewBuilder
+  func pedalDrop(enabled: Bool, move: @escaping (String) -> Void) -> some View {
+    #if compiler(>=6.2)
+      if #available(macOS 26, iOS 26, *) {
+        dropDestination(for: String.self, isEnabled: enabled) { ids, _ in
+          if let id = ids.first { move(id) }
+        }
+      } else {
+        earlierPedalDrop(enabled: enabled, move: move)
+      }
+    #else
+      earlierPedalDrop(enabled: enabled, move: move)
+    #endif
+  }
+
+  private func earlierPedalDrop(enabled: Bool, move: @escaping (String) -> Void) -> some View {
+    onDrop(of: [.plainText], isTargeted: nil) { providers in
+      guard enabled, let provider = providers.first, provider.canLoadObject(ofClass: NSString.self)
+      else { return false }
+      _ = provider.loadTransferable(type: String.self) { result in
+        guard case let .success(id) = result else { return }
+        DispatchQueue.main.async { move(id) }
+      }
+      return true
+    }
+  }
+}
 
 /// Keep presets local. Projects carry a full copy of their chain, independent of this library.
 struct Pedalboard: View {
@@ -73,17 +103,16 @@ struct Pedalboard: View {
           HStack(spacing: 9) {
             ForEach(rig.pedals) { pedal in
               module(pedal).id(pedal.id).draggable(pedal.id.uuidString)
-                .dropDestination(for: String.self) { ids, _ in
-                  guard rig.links == nil, let id = ids.first,
+                .pedalDrop(enabled: rig.links == nil) { id in
+                  guard rig.links == nil,
                     let from = rig.pedals.firstIndex(where: { $0.id.uuidString == id }),
                     let to = rig.pedals.firstIndex(where: { $0.id == pedal.id }), from != to
-                  else { return false }
+                  else { return }
                   s.snapshot(.rig)
                   var r = rig
                   let moving = r.pedals.remove(at: from)
                   r.pedals.insert(moving, at: to)
                   s.song.rig = r
-                  return true
                 }
             }
             if rig.pedals.count < 12 {
@@ -119,7 +148,7 @@ struct Pedalboard: View {
   private var namePanel: some View {
     VStack(alignment: .leading, spacing: 15) {
       Text(s.l("保存吉他预设", "Save guitar preset")).font(.headline)
-      TextField(s.l("预设名称", "Preset name"), text: $entry).textFieldStyle(.roundedBorder)
+      TextField(s.l("预设名称", "Preset name"), text: $entry).studioTextField()
         .onChange(of: entry) { _, text in entry = String(text.prefix(28)) }
       HStack {
         Button(s.l("取消", "Cancel")) { naming = false }.keyboardShortcut(.cancelAction)
