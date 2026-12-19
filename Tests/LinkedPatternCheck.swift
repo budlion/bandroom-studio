@@ -40,6 +40,35 @@ import Foundation
       try Strudel3.replacing(text, cycles: 1, in: score, bar: 1)
     }
     let result = try update(saved)
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let shelf = StrudelDrafts3(directory: root)
+    shelf.load(saved, bar: 0)
+    try check(shelf.prefersUpdate(in: saved), "first visit uses the committed pattern's own tracks")
+    let rebound = try Strudel3.read(source, into: saved, bar: 1)
+    shelf.load(rebound, bar: 0)
+    try check(saved.id == rebound.id && saved.strudelOriginal == rebound.strudelOriginal
+      && !shelf.prefersUpdate(in: rebound) && Data(shelf.text.utf8) == source,
+      "checking out an identical pattern on different tracks keeps the draft but drops automatic update")
+    shelf.text = String(decoding: edit, as: UTF8.self)
+    try check(!shelf.prefersUpdate(in: result) && shelf.prefersUpdate(in: saved),
+      "compare the committed baseline, not the unfinished text, even when the track IDs match")
+    let trial = Desk3(exercise: rebound)
+    let preview = try StrudelTake3.build(shelf.text, in: rebound, revision: trial.revision,
+      bar: shelf.bar, cycles: shelf.cycles, replacing: true)
+    try check(preview.isUpdate && trial.score == rebound && !shelf.prefersUpdate(in: rebound),
+      "explicit preview remains available without adopting a different link")
+    try preview.install(on: trial, text: shelf.text, bar: shelf.bar, cycles: shelf.cycles)
+    shelf.rememberCommit(trial.score)
+    shelf.flush()
+    let reopened = StrudelDrafts3(directory: root)
+    reopened.load(trial.score, bar: 0)
+    try check(reopened.prefersUpdate(in: trial.score) && !reopened.prefersUpdate(in: saved)
+      && trial.score.parts.prefix(saved.parts.count) == saved.parts[...],
+      "explicit commit adopts only the new link and persists across relaunch")
+    trial.history(false)
+    try check(!reopened.prefersUpdate(in: trial.score) && Data(reopened.text.utf8) == edit,
+      "undoing a commit leaves its draft intact and does not retarget it")
     let expected = saved.parts[2]
     let piano = result.parts[2]
     var mix = piano

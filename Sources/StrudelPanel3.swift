@@ -133,8 +133,6 @@ struct StrudelPanel3: View {
     self._code = code
     self.leave = leave
     self.drafts = workspace ?? StrudelDrafts3()
-    _update = State(initialValue: workspace != nil && d.score.strudelBinding != nil
-      && d.score.strudelOriginal?.elementsEqual(code.wrappedValue.utf8) == true)
   }
   @State private var take: StrudelTake3?
   @State private var mode = StrudelTake3.Mode.newTracks
@@ -318,13 +316,17 @@ struct StrudelPanel3: View {
     }
     .onChange(of: code) { _, _ in invalidate() }
     .onChange(of: update) { _, _ in invalidate() }
-    .onChange(of: drafts.selected) { _, _ in
+    .onChange(of: drafts.selected, initial: true) { _, _ in
+      guard ide else { return }
       invalidate()
-      update = d.score.strudelBinding != nil && d.score.strudelOriginal?.elementsEqual(code.utf8) == true
+      update = drafts.prefersUpdate(in: d.score)
     }
     .onChange(of: cycles) { _, _ in invalidate() }
     .onChange(of: bar) { _, _ in invalidate() }
-    .onChange(of: d.revision) { _, _ in invalidate() }
+    .onChange(of: d.revision) { _, _ in
+      invalidate()
+      if ide { update = drafts.prefersUpdate(in: d.score) }
+    }
     .onReceive(d.stopAudition) { _ in stop(); cancelRender() }
     .onChange(of: phase) { _, state in
       if state != .active {
@@ -637,7 +639,8 @@ extension StrudelPanel3 {
     stop()
     do {
       try take.install(on: d, text: code, bar: bar, cycles: cycles)
-      if let leave { leave() } else { dismiss() }
+      drafts.rememberCommit(d.score)
+      returnToArrangement()
     } catch { status = error.localizedDescription }
   }
 

@@ -111,7 +111,39 @@ import Foundation
     unavailable.flush()
     try check(unavailable.needsExport && unavailable.text == partial,
       "An unwritable location keeps the in-memory draft available for export")
+    try draftOrigins(in: root.appending(path: "origins"), score: imported, check: check)
     try commandHistory(in: root.appending(path: "commands"), check: check)
+  }
+
+  private static func draftOrigins(in root: URL, score: Opus, check: (Bool, String) throws -> Void) throws {
+    let shelf = StrudelDrafts3(directory: root)
+    shelf.load(score, bar: 0)
+    let source = shelf.text
+    shelf.add(source, name: "Identical file", bar: 0, cycles: 2)
+    try check(!shelf.prefersUpdate(in: score), "Identical pasted text does not establish track ownership")
+    shelf.original(score)
+    let id = shelf.selected
+    shelf.remove()
+    shelf.undo()
+    try check(shelf.selected == id && shelf.prefersUpdate(in: score),
+      "Copying committed source and undoing its deletion retain the original link")
+    shelf.cycles = 1
+    try check(!shelf.prefersUpdate(in: score), "A different interval cannot default to updating linked tracks")
+    shelf.undo()
+    let index = root.appending(path: score.id.uuidString).appending(path: "index.plist")
+    let data = try Data(contentsOf: index)
+    guard var legacy = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+      var rows = legacy["items"] as? [[String: Any]], rows.last?["origin"] != nil else {
+      throw OpusError("Missing origin in local draft index")
+    }
+    for i in rows.indices { rows[i].removeValue(forKey: "origin") }
+    legacy["items"] = rows
+    try PropertyListSerialization.data(fromPropertyList: legacy, format: .binary, options: 0).write(to: index)
+    let old = StrudelDrafts3(directory: root)
+    old.load(score, bar: 0)
+    try check(old.selected == id && old.text == source && old.cycles == 2 && old.canDelete
+      && !old.needsExport && !old.prefersUpdate(in: score),
+      "An index without origins still opens and requires explicit selection of linked tracks")
   }
 
   private static func commandHistory(in root: URL, check: (Bool, String) throws -> Void) throws {

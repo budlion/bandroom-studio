@@ -3,12 +3,25 @@ import SwiftUI
 /// Device-local working copies. Neither the project, its undo stack nor an agent
 /// receives an uncommitted draft. Code is stored separately from cursor metadata.
 @MainActor final class StrudelDrafts3: ObservableObject {
+  /// Baseline of a committed copy, independent of subsequent typing. Checking out
+  /// an older version can keep both the project UUID and source but change tracks.
+  fileprivate struct Origin: Codable, Equatable {
+    let binding: StrudelBinding3
+    let sourceHash: String
+
+    init?(_ score: Opus) {
+      guard let binding = score.strudelBinding, let bytes = score.strudelOriginal else { return nil }
+      self.binding = binding
+      sourceHash = Files3.hash(bytes)
+    }
+  }
   struct Item: Identifiable, Codable {
     var id = UUID()
     var name: String
     fileprivate var bar: Int
     fileprivate var cycles: Int
     fileprivate var sourceID: UUID?
+    fileprivate var origin: Origin?
     fileprivate var position = StrudelPosition3()
   }
   private struct Index: Codable {
@@ -107,6 +120,25 @@ import SwiftUI
   var name: String { current.map { items[$0].name } ?? "" }
   var canDelete: Bool { !storageBlocked && items.count > 1 }
   var canAdd: Bool { !storageBlocked && items.count < Self.capacity }
+
+  /// Legacy drafts, file imports and generated notes have no proven link. They
+  /// can still be explicitly previewed against the project's current binding.
+  func prefersUpdate(in score: Opus) -> Bool {
+    guard projectID == score.id, !storageBlocked, let i = current, let origin = items[i].origin,
+      origin.binding.bar == bar, origin.binding.cycles == cycles,
+      score.bars.indices.contains(bar), score.clock.start(of: bar) == origin.binding.startBeat,
+      origin == Origin(score) else { return false }
+    return Set(origin.binding.partIDs).isSubset(of: score.parts.map(\.id))
+  }
+
+  /// Call only after the exact preview has been installed successfully.
+  func rememberCommit(_ score: Opus) {
+    guard projectID == score.id, !storageBlocked, let i = current, let origin = Origin(score),
+      origin.binding.bar == bar, origin.binding.cycles == cycles,
+      score.strudelOriginal?.elementsEqual(text.utf8) == true else { return }
+    items[i].origin = origin
+    schedule()
+  }
 
   init(directory: URL = URL.applicationSupportDirectory.appending(path: "Bandroom-Strudel-Drafts-v1")) {
     self.directory = directory
@@ -310,7 +342,7 @@ import SwiftUI
     let first = Item(
       name: source == nil ? tr("示例 · 钢琴与鼓", "Example · Piano and drums") : tr("导入原文副本", "Imported source copy"),
       bar: project.strudelBinding?.bar ?? cursor,
-      cycles: project.strudelBinding?.cycles ?? Self.marker(seed) ?? 1)
+      cycles: project.strudelBinding?.cycles ?? Self.marker(seed) ?? 1, origin: Origin(project))
     items = [first]
     restore(first, seed)
     // Merely visiting the workspace does not copy a score to disk.
@@ -354,6 +386,10 @@ import SwiftUI
 
   /// File import, examples and note export always create a separate local document.
   func add(_ contents: String, name: String, bar: Int? = nil, cycles: Int? = nil) {
+    insert(contents, name: name, bar: bar, cycles: cycles, origin: nil)
+  }
+
+  private func insert(_ contents: String, name: String, bar: Int?, cycles: Int?, origin: Origin?) {
     guard projectID != nil, !storageBlocked else { return }
     guard contents.utf8.count <= Strudel3.limit else { error = Self.sizeMessage; return }
     guard canAdd else {
@@ -368,7 +404,8 @@ import SwiftUI
       unique = String(root.prefix(45)) + " \(n)"
       n += 1
     }
-    let item = Item(name: unique, bar: bar ?? self.bar, cycles: cycles ?? Self.marker(contents) ?? 1)
+    let item = Item(name: unique, bar: bar ?? self.bar, cycles: cycles ?? Self.marker(contents) ?? 1,
+      origin: origin)
     if let inverse = apply(.insert(item, contents, items.count)) { record(inverse) }
   }
 
@@ -397,8 +434,8 @@ import SwiftUI
       let data = try Strudel3.export(project, original: original)
       guard let source = String(data: data, encoding: .utf8) else { throw OpusError("UTF-8 required") }
       if original {
-        add(source, name: tr("导入原文副本", "Imported source copy"), bar: project.strudelBinding?.bar,
-          cycles: project.strudelBinding?.cycles)
+        insert(source, name: tr("导入原文副本", "Imported source copy"), bar: project.strudelBinding?.bar,
+          cycles: project.strudelBinding?.cycles, origin: Origin(project))
       } else {
         add(source, name: tr("工程音符副本", "Project notes copy"), bar: 0)
       }
