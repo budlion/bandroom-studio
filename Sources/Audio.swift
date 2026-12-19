@@ -43,8 +43,12 @@ enum AudioEngineAPI3 {
     }
   #endif
 
-  @available(macOS, deprecated: 27.0)
-  @available(iOS, deprecated: 27.0)
+  // An SDK predating connectNode still requires these methods on every OS.
+  // Mirror the framework's availability only where its replacement exists.
+  #if compiler(>=6.4)
+    @available(macOS, deprecated: 27.0)
+    @available(iOS, deprecated: 27.0)
+  #endif
   private enum Earlier {
     static func connect(
       _ engine: AVAudioEngine, _ source: AVAudioNode, _ destination: AVAudioNode, _ format: AVAudioFormat

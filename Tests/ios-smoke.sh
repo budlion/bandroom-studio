@@ -58,5 +58,5 @@ print(d["deviceTypeIdentifier"],r)')
 read -r model runtime <<< "$selection"
 device=$(xcrun simctl create Bandroom-QA "$model" "$runtime")
 xcrun simctl bootstatus "$device" -b
-"${build[@]}" -destination "platform=iOS Simulator,id=$device" \
+"${build[@]}" -destination "platform=iOS Simulator,arch=arm64,id=$device" \
   -resultBundlePath "$out/Lifecycle.xcresult" test

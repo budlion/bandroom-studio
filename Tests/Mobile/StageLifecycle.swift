@@ -56,9 +56,11 @@ final class StageLifecycle: XCTestCase {
     app.launch()
     func action(_ identifier: String) -> XCUIElement {
       let control = app.buttons[identifier].firstMatch
-      XCTAssertTrue(control.waitForExistence(timeout: 12), identifier)
-      let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: control)
-      XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed, identifier)
+      // A separate existence query can spend the entire recording waiting
+      // for XCTest to see a stationary playhead on a busy Simulator.
+      let ready = XCTNSPredicateExpectation(
+        predicate: NSPredicate(format: "exists == true AND hittable == true"), object: control)
+      XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 35), .completed, identifier)
       return control
     }
     func snapshot(_ name: String) {

@@ -6,13 +6,13 @@ Run the checks on an Apple silicon Mac with a logged-in desktop, full Xcode sele
 
 ## Native build and API checks
 
-Run `bash Tests/native-mac.sh` in an arm64 terminal. Run it again with the extracted Mac app path. It must reject a missing or false native requirement and any additional architecture. The verification builds treat Swift warnings as errors on macOS 14 and iOS 17 deployment targets. The standalone suites specify arm64 and macOS 14 explicitly. Only tests can inspect the full undo and redo stacks.
+Run `bash Tests/native-mac.sh` in an arm64 terminal. Run it again with the extracted Mac app path. It must reject a missing or false native requirement and any additional architecture. The verification builds treat Swift warnings as errors on macOS 14 and iOS 17 deployment targets. The standalone suites specify arm64 and macOS 14 explicitly. On Xcode 26 the audio bridge remains current for that SDK. On Xcode 27, test the new runtime path too. During the iPhone lifecycle test, check existence and hit testing together before and after rotating the recording controls. Only tests can inspect the full undo and redo stacks.
 
 The merge gate also runs `bash Tests/current-api.sh --with-ios`. It type-checks all shipping sources against both installed SDK versions, treating warnings as failures and enabling soft deprecation diagnostics when supported. Type-check the artwork generator with `xcrun swiftc -typecheck -warnings-as-errors scripts/art.swift` without writing images. The CLI suite pipes scripts through stdin, checks output paths with spaces, Unicode, literal percent sequences and a hash, and refuses a file collision even with a trailing slash. Test scrolling on short windows, confirmation and cancellation in note editing, scene and reverb panels, and monitoring, playback and recording on a connected interface.
 
 ## History regression
 
-Run `bash Tests/editor.sh` for score and stage history, settings, grouped gestures, validation, save/reopen, draft file errors and draft selection. In a logged-in Mac session run `bash Tests/workspace-switch.sh` for the Edit menu, ⌘Z, ⇧⌘Z and restored track IDs. Run both Live suites to cover performance undo/redo and revision-checked production edits. Manually check touch controls, undo inside a graph, switching performance styles, text composition and closing a sheet before editing the parent project.
+Run `bash Tests/editor.sh` for score and stage history, settings, grouped gestures, validation, save/reopen, draft file errors and draft selection. The workspace harness starts a disposable app bundle through Launch Services so menu commands receive normal key-window focus. In a logged-in Mac session run `bash Tests/workspace-switch.sh` for the Edit menu, ⌘Z, ⇧⌘Z and restored track IDs. Run both Live suites to cover performance undo/redo and revision-checked production edits. Manually check touch controls, undo inside a graph, switching performance styles, text composition and closing a sheet before editing the parent project.
 
 ## Before merging
 
