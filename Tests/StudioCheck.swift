@@ -492,7 +492,7 @@ import SwiftUI
         view.cacheDisplay(in: view.bounds, to: image)
         guard let png = image.representation(using: .png, properties: [:]) else { throw Failure.invalid }
         try check(view.bounds.size == size && png.count > 8192, name + " renders at requested size")
-        try png.write(to: URL(fileURLWithPath: name + ".png"))
+        try png.write(to: URL(filePath: name + ".png"))
       }
     }
     let sizes: [(String, CGSize)] = [
@@ -572,8 +572,8 @@ import SwiftUI
       try checkWideLayouts(check)
       return
     }
-    let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-    let folder = root.appendingPathComponent("test-" + UUID().uuidString)
+    let root = URL(filePath: FileManager.default.currentDirectoryPath)
+    let folder = root.appending(path: "test-" + UUID().uuidString)
     let store = Vault3(folder)
     defer { try? FileManager.default.removeItem(at: folder) }
     let s = Studio(restore: false)
@@ -592,7 +592,7 @@ import SwiftUI
       return
     }
     try checkCompactLayout(check)
-    let boundary = folder.appendingPathComponent("limits")
+    let boundary = folder.appending(path: "limits")
     let savedScore = Opus()
     let bytes = try savedScore.data3()
     let limited = Vault3(boundary, byteLimit: bytes.count)
@@ -630,7 +630,7 @@ import SwiftUI
     try check(
       clock.length == 9.5,
       "10001 beat/second round trips with accelerando, rallentando and 3 meters")
-    let old = try Song.read(Data(contentsOf: root.appendingPathComponent("Yanyu.json")))
+    let old = try Song.read(Data(contentsOf: root.appending(path: "Yanyu.json")))
     let converted = try Opus.from(old).checked()
     try check(converted.noteCount == 1249 && !converted.rooms.isEmpty, "legacy hall cues and notes")
     let cloned = try project.scripted(
@@ -656,7 +656,7 @@ import SwiftUI
     try store.store(cloned)
     let recoveredBackup = try Opus.read(Files3.read(store.backup))
     try check(recoveredBackup == project, "corruption never rotates over a valid backup")
-    let queueStore = Vault3(folder.appendingPathComponent("desk-switch"))
+    let queueStore = Vault3(folder.appending(path: "desk-switch"))
     let switching = Desk3(vault: queueStore)
     let gate = DispatchSemaphore(value: 0)
     queueStore.io.async { _ = gate.wait(timeout: .now() + 3) }
@@ -728,9 +728,9 @@ import SwiftUI
         && Set(others.compactMap(\.alternateIconName)).count == others.count,
         "Every other skin has a distinct dock and mobile icon")
       for theme in others {
-        let catalog = root.appendingPathComponent("Icons.xcassets")
+        let catalog = root.appending(path: "Icons.xcassets")
         for path in [theme.dockImageName! + ".imageset", theme.alternateIconName! + ".appiconset"] {
-          let file = catalog.appendingPathComponent(path).appendingPathComponent("Icon.png")
+          let file = catalog.appending(path: path).appending(path: "Icon.png")
           try check(NSImage(contentsOf: file) != nil, "Readable icon " + path)
         }
       }
@@ -784,7 +784,7 @@ import SwiftUI
           do {
             let name = label + "-" + (images.count == palettes.count ? "restored" : skin.rawValue) + ".png"
             try bitmap.representation(using: .png, properties: [:])?.write(
-              to: root.appendingPathComponent(name))
+              to: root.appending(path: name))
           }
           var samples: [Int] = []
           // Narrow keyboards have large intentionally monochrome key faces.
@@ -872,7 +872,7 @@ import SwiftUI
         let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
         view.cacheDisplay(in: view.bounds, to: bitmap)
         try bitmap.representation(using: .png, properties: [:])!.write(
-          to: root.appendingPathComponent(file + ".png"))
+          to: root.appending(path: file + ".png"))
       }
       d.seek(93)
       for (i, name) in [
@@ -881,7 +881,7 @@ import SwiftUI
         if i == 4 {
           var copy = d.score
           try copy.loadAudio(
-            Data(contentsOf: root.appendingPathComponent("Zheng57.wav")), "古筝", kind: "clip",
+            Data(contentsOf: root.appending(path: "Zheng57.wav")), "古筝", kind: "clip",
             index: 0, at: 93)
           d.install(copy)
         }

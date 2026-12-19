@@ -96,24 +96,24 @@ private func check(_ v: Bool, _ msg: String) throws {
       score.halls[i].predelay = 0
     }
     let fm = FileManager.default
-    let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    let root = fm.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     try fm.createDirectory(at: root, withIntermediateDirectories: false)
     defer { try? fm.removeItem(at: root) }
-    let dir = root.appendingPathComponent("remix", isDirectory: true)
+    let dir = root.appending(path: "remix", directoryHint: .isDirectory)
     try check((try? Render3.remix(score, to: dir, tail: -1)) == nil, "invalid remix fails")
-    let leftovers = try fm.contentsOfDirectory(atPath: root.path)
+    let leftovers = try fm.contentsOfDirectory(atPath: root.path(percentEncoded: false))
     try check(leftovers.isEmpty, "failed remix leaves no files")
     let master = try Render3.remix(score, to: dir, tail: 0.25)
     let reference = try Render3.render(score, tail: 0.25)
     try check(master.left == reference.left && master.right == reference.right, "unchanged master")
     try check((try? Render3.remix(score, to: dir)) == nil, "refuse overwriting a remix")
-    let files = try fm.contentsOfDirectory(atPath: dir.path)
+    let files = try fm.contentsOfDirectory(atPath: dir.path(percentEncoded: false))
     let names = ["dry-01.wav", "dry-02.wav", "return-A.wav", "return-B.wav"]
     try check(
       Set(files) == Set(names + ["premaster.wav", "manifest.json"]),
       "only the audible parts, shared returns and reference are printed")
     let frames = end + 11025
-    let json = try Data(contentsOf: dir.appendingPathComponent("manifest.json"))
+    let json = try Data(contentsOf: dir.appending(path: "manifest.json"))
     let manifest = try JSONSerialization.jsonObject(with: json) as? [String: Any]
     let rows = manifest?["dry"] as? [[String: Any]]
     try check(
@@ -122,7 +122,7 @@ private func check(_ v: Bool, _ msg: String) throws {
         && rows?.compactMap { $0["file"] as? String } == Array(names.prefix(2)),
       "manifest maps active UUIDs to their original indices")
     func samples(_ name: String) throws -> [Float] {
-      let file = try Data(contentsOf: dir.appendingPathComponent(name))
+      let file = try Data(contentsOf: dir.appending(path: name))
       try check(
         file.count == 58 + frames * 8 && file[20] == 3 && file[22] == 2 && file[34] == 32,
         "aligned float stereo remix file")
@@ -339,8 +339,8 @@ private func check(_ v: Bool, _ msg: String) throws {
       for bits in [16, 24, 32] {
         let data = try signal.wav(rate: rate, bits: bits)
         try check(data.count == (bits == 32 ? 58 : 44) + rate * bits / 4, "WAV file size")
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(
-          UUID().uuidString + ".wav")
+        let url = FileManager.default.temporaryDirectory.appending(
+          path: UUID().uuidString + ".wav")
         try data.write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
         let file = try AVAudioFile(forReading: url)

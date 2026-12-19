@@ -8,8 +8,8 @@ import SwiftUI
   }
 
   static func main() throws {
-    let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-      .appendingPathComponent("recovery-" + UUID().uuidString)
+    let root = URL(filePath: FileManager.default.currentDirectoryPath)
+      .appending(path: "recovery-" + UUID().uuidString)
     let domain = "studio.test." + UUID().uuidString
     let prefs = UserDefaults(suiteName: domain)!
     defer {
@@ -33,7 +33,7 @@ import SwiftUI
       && stage.undoStack.isEmpty, "Audition leaves no empty track or undo step")
     stage.save()
     let oldSave = try Data(contentsOf: stage.session)
-    let draft = root.appendingPathComponent(Genre.rock.rawValue + ".draft.bandroom")
+    let draft = root.appending(path: Genre.rock.rawValue + ".draft.bandroom")
     stage.openInstruments(7)
     stage.snapshot()
     stage.rec = true
@@ -66,7 +66,7 @@ import SwiftUI
     restored.stop()
     restored.song.title = "Manual"
     restored.save()
-    try check(!restored.dirty && !FileManager.default.fileExists(atPath: draft.path)
+    try check(!restored.dirty && !FileManager.default.fileExists(atPath: draft.path(percentEncoded: false))
       && reopen().song.title == "Manual", "Save supersedes draft")
     try Data("damaged".utf8).write(to: draft)
     let fallback = reopen()
@@ -215,7 +215,7 @@ import SwiftUI
         host.cacheDisplay(in: host.bounds, to: image)
         let file = "InsertTake-" + (language ? "en" : "zh") + ".png"
         guard let png = image.representation(using: .png, properties: [:]) else { throw Failure.invalid }
-        try png.write(to: URL(fileURLWithPath: file))
+        try png.write(to: URL(filePath: file))
         try check(desk.revision == revision && desk.at == cursor && stage.lastTake?.id == pending,
           "Opening \(file) leaves both desks unchanged")
       }

@@ -2,7 +2,7 @@ import Foundation
 
 extension IdeasCheck {
   static func pluginChecks() throws {
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     let library = PluginLibrary3(directory: root)
     defer { try? FileManager.default.removeItem(at: root) }
     let recipe = """
@@ -19,7 +19,7 @@ extension IdeasCheck {
     try check(!disabled.enabled && entry.id == disabled.id, "plug-in disable persists")
     try rejects("cannot overwrite disabled entry") { try library.install(bytes) }
     try library.toggle(disabled)
-    try Data("{}".utf8).write(to: root.appendingPathComponent("broken.json"))
+    try Data("{}".utf8).write(to: root.appending(path: "broken.json"))
     let list = try library.discover()
     try check(list.entries.count == 1 && list.entries[0].enabled && list.rejected == ["broken.json"],
       "enabled plug-in rediscovery isolates malformed entries")

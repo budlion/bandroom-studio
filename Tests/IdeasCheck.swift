@@ -108,7 +108,7 @@ import SwiftUI
     guard let data = bitmap.representation(using: .png, properties: [:]) else {
       throw Failure.invalid
     }
-    try data.write(to: URL(fileURLWithPath: name + ".png"))
+    try data.write(to: URL(filePath: name + ".png"))
     try check(data.count > 5000, "render " + name)
   }
 
@@ -216,8 +216,8 @@ import SwiftUI
     s.enMode = true
     let d = Desk3(vault: nil)
     s.desk = d
-    let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-      .appendingPathComponent("ideas-" + UUID().uuidString)
+    let folder = URL(filePath: FileManager.default.currentDirectoryPath)
+      .appending(path: "ideas-" + UUID().uuidString)
     let store = Vault3(folder)
     defer { try? FileManager.default.removeItem(at: folder) }
     var j = try Opus.from(.jade()).checked()

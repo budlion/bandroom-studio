@@ -20,12 +20,12 @@ func render(
   let alpha: CGImageAlphaInfo = opaque ? .noneSkipLast : .premultipliedLast
   c = CGContext(
     data: nil, width: width * scale, height: height * scale, bitsPerComponent: 8, bytesPerRow: 0,
-    space: space, bitmapInfo: alpha.rawValue)!
+    space: space, bitmapInfo: CGBitmapInfo(rawValue: alpha.rawValue))!
   c.translateBy(x: 0, y: D(height * scale))
   c.scaleBy(x: D(scale), y: -D(scale))
   c.setLineJoin(.round)
   drawing()
-  let url = URL(fileURLWithPath: path)
+  let url = URL(filePath: path)
   try FileManager.default.createDirectory(
     at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
   let output = CGImageDestinationCreateWithURL(
@@ -168,7 +168,7 @@ try render("Art/Badge.png", 256, 256) {
 var catalog: [String: Any] = ["info": ["author": "xcode", "version": 1]]
 for name in ["Icons.xcassets/Contents.json", folder + "Contents.json"] {
   try JSONSerialization.data(withJSONObject: catalog, options: [.prettyPrinted, .sortedKeys]).write(
-    to: URL(fileURLWithPath: name))
+    to: URL(filePath: name))
   catalog["images"] = entries
 }
 for (theme, colors) in backgrounds {
@@ -182,7 +182,7 @@ for (theme, colors) in backgrounds {
       : ["idiom": "mac", "scale": "1x", "filename": "Icon.png"]
     catalog["images"] = [entry]
     try JSONSerialization.data(withJSONObject: catalog, options: [.prettyPrinted, .sortedKeys]).write(
-      to: URL(fileURLWithPath: directory + "Contents.json"))
+      to: URL(filePath: directory + "Contents.json"))
   }
 }
 if CommandLine.arguments.contains("--icons-only") { exit(0) }

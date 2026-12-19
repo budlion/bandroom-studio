@@ -12,16 +12,16 @@ import Foundation
     let drafts = StrudelDrafts3(directory: root)
     drafts.text = "// lesson"
     drafts.flush()
-    try check(!FileManager.default.fileExists(atPath: root.path), "A lesson without a project never stores a local draft")
+    try check(!FileManager.default.fileExists(atPath: root.path(percentEncoded: false)), "A lesson without a project never stores a local draft")
     func bodies() throws -> Set<String> {
       let directory = root.appending(path: fresh.id.uuidString)
-      return Set(try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { $0.hasSuffix(".strudel") })
+      return Set(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false)).filter { $0.hasSuffix(".strudel") })
     }
     drafts.load(fresh, bar: 3)
     try check(drafts.items.count == 1 && !drafts.canDelete && drafts.text == Strudel3.example &&
       drafts.bar == 3 && !drafts.name.isEmpty, "Explicit example starts at the cursor")
     drafts.remove()
-    try check(!drafts.items.isEmpty && !FileManager.default.fileExists(atPath: root.path),
+    try check(!drafts.items.isEmpty && !FileManager.default.fileExists(atPath: root.path(percentEncoded: false)),
       "Last document survives deletion and viewing alone stores no copy")
     let first = drafts.selected
     let partial = "// 半句 · 🎸\nnote(\"a4"
@@ -71,7 +71,7 @@ import Foundation
       "Oversized addition cannot overwrite the selected draft")
     restored.text = oversized
     try check(restored.text == partial, "Oversized paste keeps last valid text")
-    restored.open(URL(fileURLWithPath: "missing-" + UUID().uuidString))
+    restored.open(URL(filePath: "missing-" + UUID().uuidString))
     try check(!restored.error.isEmpty && restored.text == partial, "Read failure preserves the editor")
     for i in 3...8 { restored.add("note(\"d4\")", name: "Idea \(i)") }
     let last = restored.selected

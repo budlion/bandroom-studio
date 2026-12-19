@@ -15,7 +15,7 @@ import Foundation
     return status==KERN_SUCCESS ? Double(info.resident_size)/1048576 : -1
   }
   static func main() throws {
-    let path=URL(fileURLWithPath:CommandLine.arguments[1])
+    let path=URL(filePath: CommandLine.arguments[1])
     let bytes=try Data(contentsOf:path)
     var first=""
     for i in 1...16{

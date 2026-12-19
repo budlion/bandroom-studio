@@ -9,7 +9,7 @@ import AppKit
     studio.enMode = true
     guard let window = NSApp.windows.first(where: { $0.title == "Bandroom" }) else { exit(2) }
     NSApp.setActivationPolicy(.regular)
-    NSApp.activate(ignoringOtherApps: true)
+    NSApp.activate()
     window.makeKeyAndOrderFront(nil)
     window.makeMain()
     Task { @MainActor in

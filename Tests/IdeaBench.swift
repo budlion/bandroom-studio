@@ -78,7 +78,7 @@ import Foundation
       for (suffix, bytes) in [("raw", clip.wav), ("matched", matched)] {
         let file = name + "-" + suffix + ".wav"
         let metrics = try measure(bytes)
-        try bytes.write(to: directory.appendingPathComponent(file), options: .atomic)
+        try bytes.write(to: directory.appending(path: file), options: .atomic)
         files.append([
           "filename": file, "variant": name, "level": suffix,
           "gain": suffix == "raw" ? 1.0 : Double(clip.gain), "frames": (bytes.count - 44) / 6,
@@ -115,7 +115,7 @@ import Foundation
     guard CommandLine.arguments.count == 3, let iterations = Int(CommandLine.arguments[2]),
       (1...100).contains(iterations)
     else { throw Failure.invalid }
-    let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+    let directory = URL(filePath: CommandLine.arguments[1], directoryHint: .isDirectory)
     let load = now()
     let (score, scope) = try fixture()
     let loadMS = milliseconds(load)
@@ -171,7 +171,7 @@ import Foundation
       "method": "First audition in this process, then nearest-rank warm percentiles. Each trial plans two rules and their merge, then renders four context clips. Disk export and remeasurement are excluded. Cancellation is requested 100 ms into a separate audition. RSS covers the entire benchmark process.",
     ]
     let bytes = try JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys])
-    try bytes.write(to: directory.appendingPathComponent("benchmark.json"), options: .atomic)
+    try bytes.write(to: directory.appending(path: "benchmark.json"), options: .atomic)
     print("Matched spread \(highest - lowest) LU, cancellation \(cancelMS) ms, peak RSS \(usage.ru_maxrss) B")
     guard highest - lowest <= 0.5 else { throw OpusError("Matched spread exceeds 0.5 LU") }
   }

@@ -129,7 +129,7 @@ import SwiftUI
           throw Failure.invalid
         }
         try check(host.bounds.size == size && png.count > 4096, label + " renders at requested size")
-        try png.write(to: URL(fileURLWithPath: label + ".png"))
+        try png.write(to: URL(filePath: label + ".png"))
       }
     }
     let dir = URL.temporaryDirectory.appending(path: UUID().uuidString)
@@ -300,7 +300,7 @@ import SwiftUI
     let desk = Desk3(vault: nil)
     let rev = desk.revision
     let song = desk.score
-    let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    let root = URL(filePath: FileManager.default.currentDirectoryPath)
     var text = Strudel3.example
     let binding = Binding(get: { text }, set: { text = $0 })
     for (width, height, lang, skin) in [
@@ -343,7 +343,7 @@ import SwiftUI
       host.cacheDisplay(in: host.bounds, to: image)
       let id = "EditorPanel-\(Int(width))-\(lang ? "en":"zh")"
       try image.representation(using: .png, properties: [:])?.write(
-        to: root.appendingPathComponent(id + ".png"))
+        to: root.appending(path: id + ".png"))
       let frame = editor.convert(editor.visibleRect, to: host)
       let size = CGSize(width: width - 32, height: height - 32)
       let rail = StrudelPanel3.sidebar(size)
@@ -460,7 +460,7 @@ import SwiftUI
         throw Failure.invalid
       }
       host.cacheDisplay(in: host.bounds, to: bitmap)
-      try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: name))
+      try bitmap.representation(using: .png, properties: [:])?.write(to: URL(filePath: name))
     }
     try capture("Editor.png")
     host.rootView = root(.sky)

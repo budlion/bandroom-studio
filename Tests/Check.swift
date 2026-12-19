@@ -89,7 +89,7 @@ import SwiftUI
       guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { throw Failure.invalid }
       view.cacheDisplay(in: view.bounds, to: bitmap)
       guard let png = bitmap.representation(using: .png, properties: [:]) else { throw Failure.invalid }
-      try png.write(to: URL(fileURLWithPath: "Play-\(track)-\(width)-\(option).png"))
+      try png.write(to: URL(filePath: "Play-\(track)-\(width)-\(option).png"))
     }
   }
 
@@ -126,7 +126,7 @@ import SwiftUI
     try seq.load(from: mid, options: [])
     print("MIDI", seq.tracks.count, "WAV", wav.count)
     for (ext, d) in [("wav", wav), ("mid", mid), ("json", json)] {
-      try d.write(to: URL(fileURLWithPath: "Starlight." + ext))
+      try d.write(to: URL(filePath: "Starlight." + ext))
     }
     var song = Song()
     song.toggle(21)
@@ -362,7 +362,7 @@ import SwiftUI
       print("Transport and note capture passed")
       try studio.install(.demo())
       studio.silent = false
-      let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+      let root = URL(filePath: FileManager.default.currentDirectoryPath)
       func capture<V: View>(_ v: V, _ size: NSSize, _ file: String) throws {
         let view = NSHostingView(
           rootView: v.frame(width: size.width, height: size.height).preferredColorScheme(.dark))
@@ -375,7 +375,7 @@ import SwiftUI
         let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
         view.cacheDisplay(in: view.bounds, to: bitmap)
         try bitmap.representation(using: .png, properties: [:])!.write(
-          to: root.appendingPathComponent(file + ".png"))
+          to: root.appending(path: file + ".png"))
       }
       try studio.install(jade)
       try capture(ReverbPanel(s: studio), NSSize(width: 825, height: 930), "Reverb")
@@ -417,7 +417,7 @@ import SwiftUI
         let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
         view.cacheDisplay(in: view.bounds, to: bitmap)
         try bitmap.representation(using: .png, properties: [:])!.write(
-          to: URL(fileURLWithPath: "preview\(i).png"))
+          to: URL(filePath: "preview\(i).png"))
       }
     }
   }
