@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Only the focused, unblocked production desk can handle Studio commands.
-/// A sheet, open file picker or alert must never receive a background edit.
+/// The directory and menu share a destination. File pickers and editing dialogs block both.
 struct StudioMenuTarget3 {
   let directory: () -> Void
   let open: (StudioTool3) -> Void
@@ -62,13 +62,18 @@ struct StudioMenus3: SwiftUI.Commands {
 
 extension StudioView3 {
   var menuTarget: StudioMenuTarget3? {
-    guard canNavigate else { return nil }
-    return StudioMenuTarget3(directory: openDirectory, open: { perform(.tool($0)) })
+    guard canNavigate || directoryActive else { return nil }
+    return StudioMenuTarget3(directory: openDirectory, open: { chooseTool(.tool($0)) })
+  }
+  private var directoryActive: Bool {
+    navigationReady && d.sheet == .tools
   }
   func openDirectory() {
-    guard canNavigate else { return }
-    pendingTool = nil
-    d.sheet = .tools
+    if directoryActive { d.sheet = nil } else if canNavigate { d.sheet = .tools }
+  }
+  func chooseTool(_ request: StudioRequest3) {
+    if directoryActive { d.sheet = nil }
+    perform(request)
   }
   func directoryButton(compact: Bool) -> some View {
     let name = s.l("全部工具", "All tools")
@@ -87,12 +92,6 @@ extension StudioView3 {
         .accessibilityLabel(name).accessibilityIdentifier("studio.tools")
         .help(s.l("搜索全部工具 ⌘K", "Search all tools ⌘K"))
     }
-  }
-  // Dismiss first. Presenting a second sheet inside an iPad dismissal can lose the request.
-  func finishDirectory() {
-    guard let request = pendingTool else { return }
-    pendingTool = nil
-    perform(request)
   }
   func perform(_ request: StudioRequest3) {
     guard canNavigate else { return }

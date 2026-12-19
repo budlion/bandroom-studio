@@ -112,16 +112,15 @@ struct StudioView3: View {
   @State var editing = false
   @StateObject var patterns = StrudelDrafts3()
   @State var patternProject: UUID?
-  private var coversDesk: Bool { d.sheet == .rig || d.sheet == .strudel }
-  @State var pendingTool: StudioRequest3?
+  private var coversDesk: Bool { d.sheet == .rig || d.sheet == .strudel || d.sheet == .tools }
   @AppStorage("studio.showTips") private var showTips = true
   @State private var tipOpen = false
   #if os(macOS)
     @Environment(\.openSettings) var openSettings
-    @State private var windowSize = CGSize(width: 760, height: 690)
   #endif
-  var canNavigate: Bool {
-    s.producing && !d.modal && d.error.isEmpty && rename == 0 && !pendingDelete
+  var canNavigate: Bool { navigationReady && d.sheet == nil }
+  var navigationReady: Bool {
+    s.producing && !d.importing && !d.saving && d.error.isEmpty && rename == 0 && !pendingDelete
   }
   func selectEditor(_ index: Int) {
     d.tab = index
@@ -147,14 +146,19 @@ struct StudioView3: View {
     }
     .preferredColorScheme(skin.scheme)
     .tint(skin.accent)
-    #if os(macOS)
-      .onGeometryChange(for: CGSize.self) { $0.size } action: { windowSize = $0 }
-    #endif
-    .focusedSceneValue(\.studioMenu3, menuTarget)
     .disabled(coversDesk)
     .accessibilityHidden(coversDesk)
     .overlay {
-      if d.sheet == .strudel {
+      if d.sheet == .tools {
+        ZStack {
+          Color.black.opacity(0.43).ignoresSafeArea().onTapGesture { d.sheet = nil }
+          ToolDirectory3(d: d, hasTake: s.lastTake != nil, select: chooseTool)
+            .frame(maxWidth: 1040, maxHeight: 840)
+            .clipShape(RoundedRectangle(cornerRadius: 17))
+            .overlay { RoundedRectangle(cornerRadius: 17).stroke(skin.muted.opacity(0.3)).allowsHitTesting(false) }
+            .padding(8).accessibilityAddTraits(.isModal)
+        }
+      } else if d.sheet == .strudel {
         StrudelPanel3(d: d, code: $patterns.text, workspace: patterns) {
           patterns.flush()
           d.sheet = nil
@@ -166,7 +170,8 @@ struct StudioView3: View {
           .background(skin.base.ignoresSafeArea())
       }
     }
-    .sheet(item: Binding(get: { coversDesk ? nil : d.sheet }, set: { d.sheet = $0 }), onDismiss: finishDirectory) { which in
+    .focusedSceneValue(\.studioMenu3, menuTarget)
+    .sheet(item: Binding(get: { coversDesk ? nil : d.sheet }, set: { d.sheet = $0 })) { which in
       modal(which).preferredColorScheme(skin.scheme)
     }
     .fileImporter(
@@ -405,15 +410,6 @@ struct StudioView3: View {
   }
   @ViewBuilder func modal(_ which: Sheet3) -> some View {
     switch which {
-    case .tools:
-      ToolDirectory3(d: d, hasTake: s.lastTake != nil) { request in
-        pendingTool = request
-        d.sheet = nil
-      }
-      #if os(macOS)
-        .frame(width: min(920, max(350, windowSize.width - 50)),
-          height: min(760, max(300, windowSize.height - 48)))
-      #endif
     case .preferences:
       NavigationStack {
         StudioPreferences3(s: s)
@@ -424,7 +420,7 @@ struct StudioView3: View {
             }
           }
       }
-    case .rig, .strudel: EmptyView()  // The graph occupies the entire resizable workspace.
+    case .tools, .rig, .strudel: EmptyView()  // In-window workspaces.
     case .insert: InsertPanel3(part: d.part, apply: d.apply)
     case .capture:
       CapturePanel3(desk: d)

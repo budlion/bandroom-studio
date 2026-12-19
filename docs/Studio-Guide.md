@@ -14,12 +14,12 @@ This guide covers the development build after [3.0.0](../RELEASE_NOTES.md#versio
 
 ## Find a tool
 
-In Studio, open **All tools** (the four squares on a compact screen). Search in either language. For example, “reverb” finds **Space**, “MIDI” finds recording and file tools, and “Strudel” finds the workspace even with **Advanced** folded. An unavailable tool explains what it needs. Select a guitar or audio track to compare rigs.
+In Studio, open **All tools** (the four squares on a compact screen). Search in either language. For example, “reverb” finds **Space**, “MIDI” finds recording and file tools, and “Strudel” finds the workspace from either page. An unavailable tool explains what it needs. Select a guitar or audio track to compare rigs.
 
 - **Mac** — Open the **Studio** menu or press **⌘K**. Use **Bandroom → Settings** (**⌘,**) for language, themes, tips, track density, mixer width and the current session’s output and WAV settings. The output controls also appear in **Master**.
 - **iPad and iPhone** — Tap **All tools → Settings** or **Project → Settings**. The directory scrolls and adapts to rotation and Split View. The four squares stay in the top row when the window is short. No external keyboard is required.
 - **Try a tip** — Tap the light bulb beside the track name for one thing to listen for. The suggestion follows the editor. Hide it with **Hide tips** or the × in the directory. To bring it back, turn on **Show tips for the current tool** in Settings.
-- **Advanced** — Open **Project → Advanced** for Strudel, JavaScript and AI Arrange. On Mac this submenu also holds local agent control. Opening the directory does not start an agent.
+- **Advanced** — Use **Advanced** at the top of All tools for Strudel, JavaScript and AI Arrange. Select **Essentials** to return. A long Mac list has a draggable scrollbar. The Studio menu remains active while the directory is open. The same three tools are under **Project → Advanced**. On Mac this submenu also holds local agent control. Opening the directory does not start an agent.
 
 The 3.0.0 download uses the older header with separate language and theme controls. Its script editor is directly under **Project**. Its **AI Arrange** button is in the toolbar.
 

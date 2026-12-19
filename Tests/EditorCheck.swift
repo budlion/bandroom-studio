@@ -199,9 +199,14 @@ import SwiftUI
     let surface = StudioView3(s: state, d: desk)
     let index = desk.tab
     surface.openDirectory()
-    try check(desk.sheet == .tools && surface.menuTarget == nil, "Directory owns command focus")
+    try check(desk.sheet == .tools && surface.menuTarget != nil, "Directory remains reachable from native commands")
     surface.perform(.duplicate)
     try check(desk.score == score, "A background menu cannot edit behind a modal")
+    surface.menuTarget?.open(.mixer)
+    try check(desk.sheet == nil && desk.tab == 2, "Native command closes directory and enters mixer")
+    surface.openDirectory()
+    surface.menuTarget?.open(.script)
+    try check(desk.sheet == .script && surface.menuTarget == nil, "Advanced commands open only one editor")
     desk.sheet = nil
     for (i, tool) in StudioTool3.editors.enumerated() {
       surface.perform(.tool(tool))
@@ -219,6 +224,13 @@ import SwiftUI
       try render(ToolDirectory3(d: desk, hasTake: false) { _ in },
         "EditorDirectory-\(width)", CGSize(width: width, height: height))
     }
+    state.enMode = false
+    for advanced in [false, true] {
+      try render(ToolDirectory3(d: desk, hasTake: false, select: { _ in }, advanced: advanced),
+        advanced ? "EditorDirectory-Advanced" : "EditorDirectory-920", CGSize(width: 920, height: 760))
+    }
+    try check(ToolGroup3.allCases.flatMap { $0.matches("进阶", expanded: false) } == [.strudel,.script,.arrange],
+      "Advanced is reachable from the pinned header and bilingual search")
     state.enMode = true
     try render(StudioPreferences3(s: state), "EditorPreferences", CGSize(width: 464, height: 520))
     for (width, expected) in [(320, ToneLayout3.single), (599, .single), (600, .split),

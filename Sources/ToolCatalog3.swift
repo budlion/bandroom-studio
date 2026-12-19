@@ -23,7 +23,8 @@ enum ToolGroup3: CaseIterable {
     }
   }
   func matches(_ search: String, expanded: Bool) -> [StudioTool3] {
-    if search.isEmpty { return self == .advanced && !expanded ? [] : items }
+    if search.isEmpty { return (self == .advanced) == expanded ? items : [] }
+    if self == .advanced && ["进阶", "进阶工具", "高级", "advanced"].contains(search.lowercased()) { return items }
     return items.filter { $0.matches(search) }
   }
 }

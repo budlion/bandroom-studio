@@ -124,7 +124,7 @@ Run `bash Tests/editor.sh` on a logged-in Mac. The merge gate saves the director
 | Case | Action and expected result |
 | --- | --- |
 | NAV-01 | In Studio, press ⌘K, then use the four squares. Both open All tools. While a sheet or the pedal graph is open, the Studio commands must be unavailable. Return to the performance desk and verify its piano shortcuts. |
-| NAV-02 | Open All tools in both languages. Search for Strudel, MIDI or reverb. Clear the query and check that Advanced stays collapsed. Open a disabled comparison by first selecting a guitar track. |
+| NAV-02 | Open All tools in both languages. Search for Strudel, MIDI or reverb. Clear the query. Scroll to the last row and use the sticky Advanced button to open three destinations. Select Essentials to return. Repeat while triggering the Mac Mixer command during search. Open a disabled comparison by first selecting a guitar track. |
 | NAV-03 | Fold the editor, select Mixer from the directory, then reopen the directory and select Learn. Each selection must reveal the right editor or sheet, without changing the score, undo history or cursor. |
 | NAV-04 | Inspect Notes, Mixer and Space tips, turn tips off, relaunch and restore them in Settings. Compare the WAV rate in Settings with Master. Cancel without changing an output. |
 | NAV-05 | On iPad, rotate while searching. Repeat with a narrow Split View and an external keyboard. Check dismissal and Settings with touch alone. At large text sizes check scrolling, VoiceOver labels and clearance above the keyboard. |

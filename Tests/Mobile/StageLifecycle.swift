@@ -19,6 +19,11 @@ final class StageLifecycle: XCTestCase {
     XCTAssertFalse(app.buttons["tool.script"].exists)
     XCTAssertFalse(app.buttons["tool.strudel"].exists)
     XCTAssertFalse(app.buttons["tool.arrange"].exists)
+    tap("tools.advanced")
+    for name in ["tool.script", "tool.strudel", "tool.arrange"] {
+      XCTAssertTrue(app.buttons[name].firstMatch.waitForExistence(timeout: 5))
+    }
+    tap("tools.advanced")
     search.tap()
     search.typeText("Strudel")
     XCTAssertTrue(app.buttons["tool.strudel"].waitForExistence(timeout: 5))

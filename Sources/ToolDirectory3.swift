@@ -76,27 +76,60 @@ struct ExportOptions3: View {
   }
 }
 
+#if os(macOS)
+  /// Keep the native thumb and wheel accessible even when the system hides overlay bars.
+  private struct DirectoryScrollBar3: NSViewRepresentable {
+    final class Marker: NSView {
+      override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        DispatchQueue.main.async { [weak self] in
+          guard let scroll = self?.enclosingScrollView else { return }
+          scroll.scrollerStyle = .legacy
+          scroll.hasVerticalScroller = true
+          scroll.autohidesScrollers = true
+          scroll.setAccessibilityIdentifier("tools.scroll")
+        }
+      }
+    }
+    func makeNSView(context: Context) -> Marker { Marker() }
+    func updateNSView(_ view: Marker, context: Context) {}
+  }
+#endif
+
 struct ToolDirectory3: View {
   @ObservedObject var d: Desk3
   let hasTake: Bool
   let select: (StudioRequest3) -> Void
   @Environment(\.studioSkin) private var skin
   @Environment(\.dynamicTypeSize) private var typeSize
-  @Environment(\.dismiss) private var dismiss
   @AppStorage("studio.showTips") private var showTips = true
   @State private var query = ""
-  @State private var advanced = false
+  @State var advanced = false
   private var search: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       HStack {
-        Label(tr("全部工具", "All tools"), systemImage: "square.grid.2x2").font(.title3.bold())
-        Spacer()
+        ViewThatFits(in: .horizontal) {
+          Label(tr("全部工具", "All tools"), systemImage: "square.grid.2x2").font(.title3.bold()).fixedSize()
+          Image(systemName: "square.grid.2x2").accessibilityLabel(tr("全部工具", "All tools"))
+        }
+        Spacer(minLength: 2)
+        Button {
+          query = ""
+          advanced.toggle()
+        } label: {
+          Label(advanced ? tr("常用工具", "Essentials") : ToolGroup3.advanced.title,
+            systemImage: advanced ? "chevron.left" : "slider.horizontal.3")
+            .font(.callout.bold()).lineLimit(1).minimumScaleFactor(0.78)
+            .padding(.horizontal, 12).frame(minHeight: 36)
+            .background(skin.surface, in: Capsule()).frame(minHeight: 44).contentShape(Rectangle())
+        }.foregroundStyle(skin.accent).layoutPriority(1).accessibilityIdentifier("tools.advanced")
+          .accessibilityValue(advanced ? tr("已展开", "Expanded") : tr("已收起", "Collapsed"))
         Button { select(.tool(.settings)) } label: {
           Image(systemName: "gearshape").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
         }.accessibilityLabel(StudioTool3.settings.title).help(StudioTool3.settings.title)
           .accessibilityIdentifier("tools.preferences")
-        Button(tr("完成", "Done")) { dismiss() }.keyboardShortcut(.cancelAction)
+        Button(tr("完成", "Done")) { d.sheet = nil }.keyboardShortcut(.cancelAction)
           .frame(minHeight: 44).accessibilityIdentifier("tools.done")
       }
       HStack {
@@ -109,47 +142,46 @@ struct ToolDirectory3: View {
             .accessibilityLabel(tr("清空", "Clear"))
         }
       }.padding(.horizontal, 12).frame(minHeight: 44).background(skin.base, in: RoundedRectangle(cornerRadius: 12))
-      ScrollView {
-        VStack(alignment: .leading, spacing: 16) {
-          if showTips && search.isEmpty {
-            let active = StudioTool3.editors[d.tab]
-            HStack(alignment: .center, spacing: 10) {
-              Image(systemName: "lightbulb").foregroundStyle(skin.accent)
-              Text(active.title + " · " + active.tip).font(.callout).fixedSize(horizontal: false, vertical: true)
-              Spacer(minLength: 0)
-              Button { showTips = false } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }
-                .accessibilityLabel(tr("关闭小提示，可在设置中恢复", "Hide tips. Enable again in Settings."))
-                .accessibilityIdentifier("tools.hideTips")
+      ScrollViewReader { proxy in
+        ScrollView(.vertical, showsIndicators: true) {
+          VStack(alignment: .leading, spacing: 12) {
+            if showTips && search.isEmpty && !advanced {
+              let active = StudioTool3.editors[d.tab]
+              HStack(alignment: .center, spacing: 10) {
+                Image(systemName: "lightbulb").foregroundStyle(skin.accent)
+                Text(active.title + " · " + active.tip).font(.callout).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button { showTips = false } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }
+                  .accessibilityLabel(tr("关闭小提示，可在设置中恢复", "Hide tips. Enable again in Settings."))
+                  .accessibilityIdentifier("tools.hideTips")
+              }
             }
-          }
-          ForEach(ToolGroup3.allCases, id: \.self) { group in
-            let entries = group.matches(search, expanded: advanced)
-            if group == .advanced && search.isEmpty {
-              Button { advanced.toggle() } label: {
-                HStack {
-                  Text(group.title).font(.headline)
-                  Spacer()
-                  Image(systemName: advanced ? "chevron.up" : "chevron.down")
-                }.frame(minHeight: 44).contentShape(Rectangle())
-              }.accessibilityIdentifier("tools.advanced")
-                .accessibilityValue(advanced ? tr("已展开", "Expanded") : tr("已收起", "Collapsed"))
-            } else if !entries.isEmpty {
-              Text(group.title).font(.headline).foregroundStyle(skin.accent)
-            }
-            if !entries.isEmpty {
-              LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 260 : 156), spacing: 8)], spacing: 8) {
-                ForEach(entries, id: \.self) { item in
-                  cell(item).accessibilityIdentifier("tool." + item.rawValue)
+            ForEach(ToolGroup3.allCases, id: \.self) { group in
+              let entries = group.matches(search, expanded: advanced)
+              if !entries.isEmpty {
+                Text(group.title).font(.headline).foregroundStyle(skin.accent)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 260 : 156), spacing: 8)], spacing: 8) {
+                  ForEach(entries, id: \.self) { item in
+                    cell(item).accessibilityIdentifier("tool." + item.rawValue)
+                  }
                 }
               }
             }
-          }
-          if !search.isEmpty && !StudioTool3.allCases.contains(where: { $0.matches(search) }) {
-            Text(tr("没找到工具。试试“录音”或“混响”。", "No matches. Try “record” or “reverb”."))
-              .foregroundStyle(skin.muted).padding(.vertical)
-          }
-        }.padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading)
-      }.scrollDismissesKeyboard(.interactively)
+            if !search.isEmpty && ToolGroup3.allCases.allSatisfy({ $0.matches(search, expanded: advanced).isEmpty }) {
+              Text(tr("没找到工具。试试“录音”或“混响”。", "No matches. Try “record” or “reverb”."))
+                .foregroundStyle(skin.muted).padding(.vertical)
+            }
+          }.padding(.vertical, 4).padding(.trailing, 6)
+            .frame(maxWidth: .infinity, alignment: .leading).id("tools.top")
+            #if os(macOS)
+            .background(DirectoryScrollBar3())
+            #endif
+        }.scrollDismissesKeyboard(.interactively)
+          .scrollIndicators(.visible, axes: .vertical)
+          .scrollIndicatorsFlash(onAppear: true)
+          .onChange(of: search) { _, _ in proxy.scrollTo("tools.top", anchor: .top) }
+          .onChange(of: advanced) { _, _ in proxy.scrollTo("tools.top", anchor: .top) }
+      }
     }.buttonStyle(.plain).padding(.horizontal, 18).padding(.vertical, 10)
       .foregroundStyle(skin.text).background(skin.panel)
 

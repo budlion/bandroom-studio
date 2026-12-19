@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The Advanced button stays at the top of All tools. On Mac, use a visible scrollbar when the list overflows and switch tools from the menu bar without closing the directory first.
+
 - **Strudel workspace** fills the Studio window. Switch between code and the arrangement with ⇧⌘J. Use up to eight local drafts per project, search, go to line and preview before writing. Update linked tracks in one undoable edit, or keep both versions on separate tracks. A manual note change blocks an in-place update.
 - **Strudel 工作区**可铺满窗口，与编曲视图双向切换。每个工程可保留八份本机草稿，支持查找、跳行和试听。更新关联轨前检查手动编辑，写入后可一步撤销。
 

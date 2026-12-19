@@ -22,7 +22,57 @@ import AppKit
         let mixer = editors.items.firstIndex(where: { $0.title == "Mixer" })
       else { exit(4) }
       refresh(editors)
+      guard let directory = tools.items.firstIndex(where: { $0.keyEquivalent == "k" }) else { exit(8) }
+      let startSize = window.frame
+      window.setContentSize(CGSize(width: 936, height: 560))
+      tools.performActionForItem(at: directory)
+      await settle(610)
+      require(desk.sheet == .tools && window.sheets.isEmpty, "Directory stays in the active window")
+      guard let scroll = directoryScroll(view), let content = scroll.documentView else {
+        print("Missing scroll view"); exit(9)
+      }
+      require(scroll.hasVerticalScroller && scroll.scrollerStyle == .legacy && scroll.verticalScroller?.isHidden == false,
+        "Overflowing tools have a visible native scrollbar")
+      let start = scroll.contentView.bounds.minY
+      scroll.contentView.scroll(to: CGPoint(x: 0, y: content.frame.height - scroll.contentView.bounds.height))
+      scroll.reflectScrolledClipView(scroll.contentView)
+      await settle(250)
+      require(scroll.contentView.bounds.minY != start, "Tool list reaches its last row")
+      if let search = searchField(view) { window.makeFirstResponder(search) }
+      refresh(tools)
+      refresh(editors)
+      require(editors.items[mixer].isEnabled, "Mixer enabled during tool search")
       editors.performActionForItem(at: mixer)
+      await settle(400)
+      require(desk.sheet == nil && desk.tab == 2, "Menu routes from the open directory")
+      for (index,item) in editors.items.enumerated() {
+        refresh(editors)
+        guard item.isEnabled else {exit(10)}
+        editors.performActionForItem(at:index)
+        await settle(150)
+        require(desk.tab == index, "Menu activates editor " + item.title)
+      }
+      refresh(tools)
+      tools.performActionForItem(at:directory)
+      await settle(320)
+      refresh(tools)
+      guard let advanced = tools.items.first(where: { $0.title == "Advanced" })?.submenu else { exit(11) }
+      refresh(advanced)
+      let ids: [Sheet3] = [.strudel, .script, .assistant]
+      require(advanced.items.count == ids.count, "Three advanced menu items")
+      for (index,sheet) in ids.enumerated() {
+        refresh(tools)
+        refresh(advanced)
+        advanced.performActionForItem(at:index)
+        await settle(570)
+        require(desk.sheet == sheet, "Open advanced destination " + sheet.rawValue)
+        desk.sheet = nil
+        await settle(550)
+      }
+      window.setFrame(startSize, display: true)
+      refresh(tools)
+      refresh(editors)
+      editors.performActionForItem(at:mixer)
       await settle(350)
       let score = desk.score, revision = desk.revision, focus = desk.focus
       require(desk.tab == 2, "Menu selected Mixer")
@@ -70,6 +120,16 @@ import AppKit
   private static func refresh(_ menu: NSMenu) {
     menu.delegate?.menuNeedsUpdate?(menu)
     menu.update()
+  }
+  private static func directoryScroll(_ root: NSView) -> NSScrollView? {
+    if let v = root as? NSScrollView, v.accessibilityIdentifier() == "tools.scroll" { return v }
+    for child in root.subviews { if let v = directoryScroll(child) { return v } }
+    return nil
+  }
+  private static func searchField(_ root: NSView) -> NSTextField? {
+    if let field = root as? NSTextField, field.isEditable { return field }
+    for child in root.subviews { if let field = searchField(child) { return field } }
+    return nil
   }
   private static func editor(_ root: NSView) -> NSTextView? {
     if let text = root as? NSTextView, text.isEditable, text.string.contains("stack(") { return text }
