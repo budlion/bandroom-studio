@@ -1,5 +1,69 @@
 import AVFoundation
 
+/// The newer throwing APIs require both a current SDK and a 27+ runtime.
+/// Keep the minimum OS path here so playback, recording and monitoring agree.
+enum AudioEngineAPI3 {
+  static func connect(
+    _ engine: AVAudioEngine, _ source: AVAudioNode, to destination: AVAudioNode, format: AVAudioFormat
+  ) throws {
+    #if compiler(>=6.4)
+      if #available(macOS 27, iOS 27, *) {
+        try engine.connectNode(source, to: destination, format: format)
+      } else {
+        Earlier.connect(engine, source, destination, format)
+      }
+    #else
+      Earlier.connect(engine, source, destination, format)
+    #endif
+  }
+
+  static func play(_ node: AVAudioPlayerNode, at time: AVAudioTime) throws {
+    #if compiler(>=6.4)
+      if #available(macOS 27, iOS 27, *) {
+        try node.playAudio(at: time)
+      } else {
+        Earlier.play(node, time)
+      }
+    #else
+      Earlier.play(node, time)
+    #endif
+  }
+
+  #if os(macOS)
+    static func withUnit<T>(_ node: AVAudioIONode, _ body: (AUAudioUnit) throws -> T) rethrows -> T {
+      #if compiler(>=6.4)
+        if #available(macOS 27, *) {
+          return try node.withAUAudioUnit { try body($0) }
+        } else {
+          return try Earlier.withUnit(node, body)
+        }
+      #else
+        return try Earlier.withUnit(node, body)
+      #endif
+    }
+  #endif
+
+  @available(macOS, deprecated: 27.0)
+  @available(iOS, deprecated: 27.0)
+  private enum Earlier {
+    static func connect(
+      _ engine: AVAudioEngine, _ source: AVAudioNode, _ destination: AVAudioNode, _ format: AVAudioFormat
+    ) {
+      engine.connect(source, to: destination, format: format)
+    }
+
+    static func play(_ node: AVAudioPlayerNode, _ time: AVAudioTime) {
+      node.play(at: time)
+    }
+
+    #if os(macOS)
+      static func withUnit<T>(_ node: AVAudioIONode, _ body: (AUAudioUnit) throws -> T) rethrows -> T {
+        try body(node.auAudioUnit)
+      }
+    #endif
+  }
+}
+
 let rate = 44100
 func sampleFrame(_ seconds: Double) -> Int { Int((seconds * 44100).rounded()) }
 func decode(_ data: Data, hz: Double = 44100) throws -> [Float] {
@@ -388,15 +452,7 @@ final class Audio {
     }
     engine.attach(node)
     do {
-      #if compiler(>=6.4)
-        if #available(macOS 27, iOS 27, *) {
-          try engine.connectNode(node, to: engine.mainMixerNode, format: format)
-        } else {
-          engine.connect(node, to: engine.mainMixerNode, format: format)
-        }
-      #else
-        engine.connect(node, to: engine.mainMixerNode, format: format)
-      #endif
+      try AudioEngineAPI3.connect(engine, node, to: engine.mainMixerNode, format: format)
     } catch {
       engine.detach(node)
       throw error
