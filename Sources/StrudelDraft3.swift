@@ -38,12 +38,11 @@ import SwiftUI
     case bar(UUID, Int)
     case cycles(UUID, Int)
   }
-  @Published private var past = [Edit]()
-  @Published private var future = [Edit]()
-  var canUndo: Bool { !storageBlocked && !past.isEmpty }
-  var canRedo: Bool { !storageBlocked && !future.isEmpty }
-  var undoLabel: String { actionLabel(past.last, redo: false) }
-  var redoLabel: String { actionLabel(future.last, redo: true) }
+  @Published private var history = CommandLedger3<Edit>()
+  var canUndo: Bool { !storageBlocked && !history.past.isEmpty }
+  var canRedo: Bool { !storageBlocked && !history.future.isEmpty }
+  var undoLabel: String { actionLabel(history.past.last, redo: false) }
+  var redoLabel: String { actionLabel(history.future.last, redo: true) }
 
   private func actionLabel(_ edit: Edit?, redo: Bool) -> String {
     let target: String
@@ -78,7 +77,7 @@ import SwiftUI
         error = Self.sizeMessage
         return
       }
-      if !future.isEmpty { future.removeAll() }
+      if !history.future.isEmpty { history.discardFuture() }
       codeChanged = true
       schedule()
     }
@@ -199,19 +198,13 @@ import SwiftUI
 
   private func record(_ inverse: Edit) {
     guard projectID != nil, !storageBlocked else { return }
-    past.append(inverse)
-    if past.count > 40 { past.removeFirst() }
-    future.removeAll()
+    history.record(inverse)
   }
-  func undo() {
-    guard let edit = past.last, let inverse = apply(edit) else { return }
-    past.removeLast()
-    future.append(inverse)
-  }
-  func redo() {
-    guard let edit = future.last, let inverse = apply(edit) else { return }
-    future.removeLast()
-    past.append(inverse)
+  func undo() { step(false) }
+  func redo() { step(true) }
+  private func step(_ forward: Bool) {
+    guard let edit = history.next(forward: forward), let inverse = apply(edit) else { return }
+    history.advance(forward: forward, inverse: inverse)
   }
 
   /// Derive the inverse from the live document. Undoing a creation after typing
@@ -309,8 +302,7 @@ import SwiftUI
       }
       return
     }
-    past.removeAll()
-    future.removeAll()
+    history = CommandLedger3()
     projectID = project.id
     storageBlocked = false
     dirty = false
