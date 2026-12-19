@@ -30,6 +30,28 @@ def cases(source):
 
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
+    # CLI paths contain literal characters, including a percent-encoded-looking
+    # run. Spaces and Unicode must survive the JSON, URL and filesystem boundary.
+    folder = "整理 100% #1 %2F"
+    command = [binary, '--cli', 'studio', '--from', 'blank', '--js', '-',
+               '--only', 'project', '--out', folder + '/']
+    result = subprocess.run(command, input=b'studio.note(0,60,0,1);', cwd=root,
+                            capture_output=True, timeout=30)
+    assert result.returncode == 0 and json.loads(result.stdout)['notes'] == 1, result.stderr
+    project = root / folder / 'project.json'
+    data = project.read_bytes()
+    assert cli('studio', '--from', project)['notes'] == 1
+    cli('studio', '--from', 'demo', '--only', 'project', '--out', folder + '/', reject=True)
+    assert project.read_bytes() == data
+    occupied = root / 'already #100%'
+    occupied.write_bytes(b'keep')
+    cli('studio', '--from', 'demo', '--only', 'project', '--out', str(occupied) + '/', reject=True)
+    assert occupied.read_bytes() == b'keep'
+    bad = subprocess.run(command[:-1] + ['bad-stdin'], input=b'throw new Error("bad");',
+                         cwd=root, capture_output=True, timeout=30)
+    assert bad.returncode == 1 and not bad.stdout and bad.stderr and not (root / 'bad-stdin').exists()
+    print('PASS stdin, Unicode, space, percent, hash, trailing slash and file collision')
+
     result = cli('capabilities')
     tasks, policy = result['tasks'], result['policy']
     assert result['schema'] == 1

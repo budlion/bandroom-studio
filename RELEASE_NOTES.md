@@ -7,6 +7,7 @@
 - Mac builds now require Apple silicon and macOS 14+. Run the Skill and CLI in an arm64 terminal. Existing Studio projects remain readable. Playback, monitoring and recording share one audio adapter. The current SDK uses the new audio calls on version 27 and later.
 - Mac 版仅提供原生 arm64 包，最低支持 macOS 14。命令行与 Skill 使用原生终端，旧工程格式不变。界面更新了滚动、文字样式和确认对话框，播放、监听和录制统一按系统版本调用音频接口。
 
+- Updated native file export, drag and drop, text selection and command-line paths. The SDK check now includes early deprecation notices on supported compilers.
 - In the performance desk, choose a Studio editor from the Mac menu. Recording and open dialogs protect the current task. Finishing a blueprint commits only the final change.
 - Switching projects waits for a checkpoint. Strudel drafts with uncertain links default to new tracks. Live requests use a fresh control revision after undo, redo and loop changes. [Design and compatibility](docs/Architecture-3.2.md)
 - 现在可从演奏台通过菜单切回指定编辑器。蓝图只提交最终变化。切换工程前等待存档，Strudel 来源变化后默认写入新轨。
