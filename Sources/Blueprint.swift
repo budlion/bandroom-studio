@@ -163,18 +163,27 @@ struct Blueprint: View {
   @State private var picked: Jack?
   @State private var lineEnd: CGPoint?
   @State private var edge: Cable?
-  @State private var adjustingCable = false
   @State private var notice = ""
   @State private var viewport = CGSize.zero
   @State private var manualView = false
   @State private var focusedNode: String?
   @State private var selectedNode: String?
   @SceneStorage("blueprint.manualView3") private var bookmark: Data?
-  @State private var redo = [GuitarRig]()
-  @State private var history = [GuitarRig]()
+  @State private var session: RigSession3
+  @State private var failure = ""
+  @State private var auditioned = false
+  private let desk: Desk3?
+  private let close: () -> Void
+
+  init(s: Studio, desk: Desk3? = nil, close: (() -> Void)? = nil) {
+    self.s = s
+    self.desk = desk
+    self.close = close ?? { s.sheet = "" }
+    _session = State(initialValue: desk.map { RigSession3(desk: $0) } ?? RigSession3(stage: s))
+  }
   private var zoom: CGFloat { camera.zoom }
   private var pan: CGPoint { camera.pan }
-  private var rig: GuitarRig { s.song.rig }
+  private var rig: GuitarRig { session.rig }
   private var labels: BlueprintLabels3 { BlueprintLabels3(rig: rig, english: s.enMode) }
   private var ids: [String] { ["in"] + rig.pedals.map { $0.id.uuidString } + ["out"] }
   private var mint: Color { skin == .classic ? rgb(0x68ddce) : skin.track(2) }
@@ -316,12 +325,18 @@ struct Blueprint: View {
   }
 
   private var undo: some View {
-    pad("", "arrow.uturn.backward", false, 44) { step(false) }.disabled(history.isEmpty)
+    pad("", "arrow.uturn.backward", false, 44) { step(false) }.disabled(!session.canUndo)
       .accessibilityLabel(l("撤销", "Undo")).help(l("撤销", "Undo"))
   }
 
   private var done: some View {
-    pad(l("完成", "Done"), "", true, 44) { s.sheet = "" }
+    pad(l("完成", "Done"), "", true, 44) {
+      do {
+        if let desk { try session.apply(to: desk) }
+        else { try session.apply(to: s) }
+        close()
+      } catch { failure = error.localizedDescription }
+    }
   }
 
   private enum Tools { case full, compact, icons, minimal }
@@ -344,7 +359,7 @@ struct Blueprint: View {
       }
       undo
       if style != .minimal {
-        pad("", "arrow.uturn.forward", false, 44) { step(true) }.disabled(redo.isEmpty)
+        pad("", "arrow.uturn.forward", false, 44) { step(true) }.disabled(!session.canRedo)
           .accessibilityLabel(l("重做", "Redo")).help(l("重做", "Redo"))
       }
       done
@@ -413,8 +428,22 @@ struct Blueprint: View {
     .preferredColorScheme(skin.scheme).buttonStyle(.plain)
     .focusedSceneValue(\.graphEdits3, EditTarget3(
       undoTitle: l("撤销蓝图编辑", "Undo blueprint edit"), redoTitle: l("重做蓝图编辑", "Redo blueprint edit"),
-      canUndo: !history.isEmpty, canRedo: !redo.isEmpty, step: step))
-    .onDisappear { saveView(); interrupt() }
+      canUndo: session.canUndo, canRedo: session.canRedo, step: step))
+    .alert(l("蓝图未应用", "Blueprint not applied"), isPresented: Binding(
+      get: { !failure.isEmpty }, set: { if !$0 { failure = "" } }
+    )) {
+      Button(l("保留草稿", "Keep editing"), role: .cancel) {}
+      Button(l("放弃草稿", "Discard draft"), role: .destructive) { close() }
+    } message: { Text(failure) }
+    .onDisappear {
+      saveView()
+      interrupt()
+      if auditioned && !s.running {
+        s.audio.mix.clear()
+        s.audio.mix.setGuitar(s.song)
+        s.audio.mix.setRoom(s.song)
+      }
+    }
     .onChange(of: reduced) { _, value in
       if value, let destination { moveCamera(to: destination, animated: false) }
     }
@@ -456,7 +485,10 @@ struct Blueprint: View {
     let menuBypass = style == .minimal
     let height: CGFloat = 44
     return HStack(spacing: 4) {
-      pad(symbolsOnly ? "" : l("试听", "Test"), "play.fill", true, height) { s.auditionRig() }
+      pad(symbolsOnly ? "" : l("试听", "Test"), "play.fill", true, height) {
+        auditioned = true
+        s.auditionRig(rig)
+      }
         .accessibilityLabel(l("试听", "Test")).help(l("试听", "Test"))
       Menu {
         ForEach(EffectKind.allCases, id: \.rawValue) { kind in
@@ -473,7 +505,7 @@ struct Blueprint: View {
       if compact {
         Menu {
           if menuBypass {
-            Button(l("重做", "Redo")) { step(true) }.disabled(redo.isEmpty)
+            Button(l("重做", "Redo")) { step(true) }.disabled(!session.canRedo)
             Button(l("全图适配", "Fit all")) { fit(viewport, animated: true) }
             Button(l("放大", "Zoom in")) { magnify(max(0.1, (destination?.zoom ?? zoom) * 1.25)) }
             Button(l("缩小", "Zoom out")) { magnify((destination?.zoom ?? zoom) / 1.25) }
@@ -598,8 +630,7 @@ struct Blueprint: View {
           set: { value in changeCable(wire) { $0.gainDB = value } }),
         in: Cable.range, step: 0.5
       ) { editing in
-        if editing { remember() }
-        adjustingCable = editing
+        session.adjusting(editing)
       }
       .tint(skin.accent).frame(minWidth: 72, maxWidth: 180, minHeight: buttonSize)
         .accessibilityLabel(labels.cable(wire) + " " + l("连线增益", "Cable gain"))
@@ -639,8 +670,9 @@ struct Blueprint: View {
     guard let i = links.firstIndex(where: { $0.endpoints == wire.endpoints }) else { return }
     update(&links[i])
     guard links != rig.edges else { return }
-    if !adjustingCable { remember() }
-    s.song.rig.links = links
+    var next = rig
+    next.links = links
+    session.edit(next)
     edge = links[i]
   }
   private var connected: Bool {
@@ -660,33 +692,22 @@ struct Blueprint: View {
     picked = nil
     lineEnd = nil
     edge = nil
-    adjustingCable = false
+    session.adjusting(false)
     notice = ""
-  }
-  private func remember() {
-    history.append(rig)
-    if history.count > 40 { history.removeFirst() }
-    redo.removeAll()
-    s.snapshot()
   }
   private func commit(_ next: GuitarRig) {
     clear()
-    guard next.valid, next != rig else { return }
-    remember()
-    s.song.rig = next
+    session.edit(next)
   }
   private func step(_ forward: Bool) {
-    let next = forward ? redo.popLast() : history.popLast()
-    guard let next else { return }
-    if forward { history.append(rig) } else { redo.append(rig) }
+    let previous = rig
     clear()
-    s.snapshot()
-    if manualView && rig.positions != next.positions && rig.pedals.map(\.id) == next.pedals.map(\.id) {
+    session.step(forward)
+    if manualView && previous.positions != rig.positions && previous.pedals.map(\.id) == rig.pedals.map(\.id) {
       // Undoing the first drag restores an empty saved map. Refresh the fallback
       // positions too, otherwise the node remains at the last dragged location.
-      positions = BlueprintViewport3.layout(next, in: viewport)
+      positions = BlueprintViewport3.layout(rig, in: viewport)
     }
-    s.song.rig = next
     if !manualView { refit() }
   }
   private func refit() { DispatchQueue.main.async { fit(viewport) } }
@@ -975,9 +996,12 @@ struct Blueprint: View {
       if selected {
         HStack(spacing: BlueprintViewport3.dialSpacing) {
           ForEach(0..<3, id: \.self) { i in
-            PatchDial(pedal: p, index: i, english: s.enMode, node: labels.node(id), begin: remember) { value in
+            PatchDial(pedal: p, index: i, english: s.enMode, node: labels.node(id),
+              adjusting: { session.adjusting($0) }) { value in
               guard let n = rig.pedals.firstIndex(where: { $0.id == p.id }) else { return }
-              s.song.rig.pedals[n].values[i] = value
+              var next = rig
+              next.pedals[n].values[i] = value
+              session.edit(next)
             }
           }
         }.frame(height: 76)
@@ -1017,7 +1041,7 @@ private struct PatchDial: View {
   let index: Int
   let english: Bool
   let node: String
-  let begin: () -> Void
+  let adjusting: (Bool) -> Void
   let set: (Double) -> Void
   @State private var start: Double?
   var body: some View {
@@ -1043,14 +1067,13 @@ private struct PatchDial: View {
       .gesture(
         DragGesture(minimumDistance: 2, coordinateSpace: .global).onChanged { v in
           if start == nil {
-            begin()
+            adjusting(true)
             start = x
           }
           set(clip((start ?? x) - v.translation.height / 132, 0, 1))
-        }.onEnded { _ in start = nil }
+        }.onEnded { _ in start = nil; adjusting(false) }
       )
       .onTapGesture(count: 2) {
-        begin()
         set(pedal.kind.defaults[index])
       }
       .accessibilityElement(children: .ignore)
@@ -1058,7 +1081,7 @@ private struct PatchDial: View {
       .accessibilityValue(pedal.kind.display(index, x))
       .accessibilityAdjustableAction { direction in
         let next = clip(x + (direction == .increment ? 0.01 : -0.01), 0, 1)
-        if next != x { begin(); set(next) }
+        if next != x { set(next) }
       }
   }
 }
