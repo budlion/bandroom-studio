@@ -16,6 +16,8 @@ Run `bash Tests/editor.sh` for score and stage history, settings, grouped gestur
 
 ## Before merging
 
+After adding the results of a verification run, repeat `bash Tests/offline-kit.sh` on the final documentation tree. It stages the exact files that ship, verifies the link to the report and checks that removing the report causes a failure. This runs on Linux and macOS.
+
 Run from the repository root. Replace `origin/main` if the change targets another branch.
 
 ```sh

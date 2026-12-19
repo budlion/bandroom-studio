@@ -42,6 +42,10 @@ A plain `NSWindow` test missed an opaque toolbar material applied later by the S
 - A simulator test initially polled for the Stop control and its hit target in two separate waits. The test now checks both together during the rolling playhead. The corrected [integration run](https://github.com/budlion/bandroom-studio/actions/runs/50444888623) passed iPhone rotation, stop and background recovery.
 - The workspace test needs a foreground key window. Its runner now launches an isolated app bundle through Launch Services. The test uses the current activation API. It exercises real window commands without touching an existing library.
 
+## Offline documentation
+
+The [first main build](https://github.com/budlion/bandroom-studio/actions/runs/50454352079) failed because the verification index linked to this report after the candidate build and the archive omitted the new file. The repository link checker saw a valid path. The staged archive did not contain that path. The delivery change shares the same staging script between CI and packaging. The positive test compares this offline report with its source. The negative fixture removes the staged report and confirms that the checker identifies the missing target. Run `bash Tests/offline-kit.sh` on the exact documentation commit before merging.
+
 ## Merge checks
 
 The local gate passed in 972 seconds on `31cf871`. The animation branch `3bc3ec9` passed in 1,043 seconds and the initial icon build `688ef9d` in 1,102 seconds. Earlier full runs passed on `9aac92e` (1,211 seconds) and `6d827c5` (1,046 seconds). The [GitHub integration run](https://github.com/budlion/bandroom-studio/actions/runs/50452106731) includes the iPhone Simulator lifecycle case. Versions of the test packages are `3.2.0-dev.1`. No release tag or signing step was used.

@@ -15,7 +15,7 @@ PROTOCOL = {"Sources/" + name + ".swift" for name in (
 )}
 AGENT = "bandroom-studio/SKILL.md"
 RELEASE = "RELEASE_NOTES.md"
-DELIVERY = {".github/workflows/ci.yml", "scripts/package.sh", "scripts/verify.sh", "scripts/merge-gate.sh", "scripts/check-docs.py", "scripts/check-bundle.py", "scripts/check-repository.py"}
+DELIVERY = {".github/workflows/ci.yml", "scripts/package.sh", "scripts/stage-docs.sh", "scripts/verify.sh", "scripts/merge-gate.sh", "scripts/check-docs.py", "scripts/check-bundle.py", "scripts/check-repository.py"}
 RULES = {"guides", "release", "agent", "reference", "tests", "delivery"}
 
 

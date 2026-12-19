@@ -54,7 +54,7 @@ def main():
     required = {
         "AGENTS.md", "docs/Studio-Guide.md", "docs/Engineering-Review.md", "docs/Verification.md",
         "docs/Verification-2026-12-18.md", "docs/pdf/Bandroom-Engineering-Review-2026-12-18.pdf",
-        "docs/Strudel.md", "scripts/merge-gate.sh", "scripts/check-docs.py", "scripts/check-bundle.py",
+        "docs/Strudel.md", "scripts/merge-gate.sh", "scripts/stage-docs.sh", "Tests/offline-kit.sh", "scripts/check-docs.py", "scripts/check-bundle.py",
         "Examples/Canon.strudel", "Art/strudel.js", "Tests/StrudelCheck.py", "Tests/editor.sh",
         "README.md", "docs/Getting-Started.zh-CN.md", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md",
         "Art/Ensemble.dat", "Art/Ensemble.json", "Art/SpaceIR.wav", "Art/Yanyu.json",

@@ -68,6 +68,7 @@ Read the [engineering review](docs/Engineering-Review.md) for the two session mo
 python3 -I scripts/check-docs.py --base "$(git merge-base HEAD origin/main)"
 python3 -I scripts/check-docs.py --self-test
 python3 -I scripts/check-bundle.py --self-test
+bash Tests/offline-kit.sh
 ```
 
 | Change | Include in the same comparison |

@@ -70,6 +70,7 @@ jobs:
         run: |
           python3 -I scripts/check-docs.py --self-test
           python3 -I scripts/check-bundle.py --self-test
+          bash Tests/offline-kit.sh
           python3 -I scripts/check-docs.py
 
   verify:

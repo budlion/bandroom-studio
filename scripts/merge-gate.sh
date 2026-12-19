@@ -83,6 +83,7 @@ run repository python3 -I scripts/check-repository.py
 run docs-self-test python3 -I scripts/check-docs.py --self-test
 run docs-diff python3 -I scripts/check-docs.py --base "$1"
 run bundle-self-test python3 -I scripts/check-bundle.py --self-test
+run offline-kit bash Tests/offline-kit.sh
 run verification env BANDROOM_REPORT="$out/stress.json" BANDROOM_DIAGNOSTICS="$out/diagnostics" \
   bash scripts/verify.sh --with-ios
 run themes env DEST="$theme_build" bash Tests/studio3.sh --themes
