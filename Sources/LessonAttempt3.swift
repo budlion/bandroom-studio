@@ -61,7 +61,7 @@ struct LessonAttempt3 {
     case .place:
       let original = Set(baseline.parts[0].notes.map { $0.id })
       return original.isSubset(of: Set(piano.notes.map(\.id))) && piano.notes.contains { !original.contains($0.id) && $0.start >= 0 && $0.start < 4 }
-    case .undo: return s == baseline && !d.redo.isEmpty
+    case .undo: return s == baseline && d.canRedo
     case .mix: return guitar.volume < baseline.parts[1].volume
     case .pan: return guitar.pan > 0 && piano.pan == 0
     case .tempo: return bar.bpm < 100 && bar.endBPM < 100

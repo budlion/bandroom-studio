@@ -15,13 +15,14 @@ import SwiftUI
     score.parts[0].notes = [Tone3(pitch: 53, start: 0, duration: 3)]
     score.parts[0].solo = true
     desk.install(score)
-    let depth = desk.undo.count
     let revision = desk.revision
     desk.at = score.clock.beats[4]
     try check((try? PhraseSelection3(desk).timing()) == nil, "refuse a partial four-bar range")
-    desk.loop = BarLoop3(first: 1, count: 3)
+    desk.setLoop(BarLoop3(first: 1, count: 3))
     try check((try? PhraseSelection3(desk).timing()) == nil, "do not silently extend a short loop")
-    desk.loop = BarLoop3(first: 1, count: 4)
+    desk.setLoop(BarLoop3(first: 1, count: 4))
+    desk.at = score.clock.beats[4] // The four-bar loop takes precedence over this late cursor.
+    let depth = desk.undo.count
     let selection = PhraseSelection3(desk)
     let timing = try selection.timing()
     let backing = try PhrasePlayer3.render(score, timing: timing, countIn: true)
@@ -129,19 +130,18 @@ import SwiftUI
       desk.undo.count == depth, "discard does not edit or save")
 
     let rejected: Void? = try? desk.insertPhrase(take, auditioned: UUID())
-    desk.loop = nil
+    desk.setLoop(nil)
     let moved: Void? = try? desk.insertPhrase(take, auditioned: take.id)
-    desk.loop = selection.loop
-    try check(rejected == nil && moved == nil && desk.undo.count == depth &&
+    desk.history(false)
+    try check(rejected == nil && moved == nil && desk.loop == selection.loop && desk.undo.count == depth &&
       desk.revision == revision && desk.score == score, "retry, stale range and wrong audition are inert")
     try desk.insertPhrase(take, auditioned: take.id)
     try check(desk.score == take.score && desk.focus == take.part.id &&
       desk.undo.count == depth + 1 && desk.score.parts.dropLast() == score.parts[...],
       "insert exactly the reviewed take once, preserving the original tracks")
     desk.history(false)
-    desk.loop = selection.loop
-    desk.at = selection.at
-    desk.focus = selection.focus
+    try check(desk.loop == selection.loop && desk.at == selection.at && desk.focus == selection.focus,
+      "Undo restores the recording selection without a separate loop command")
     let stale: Void? = try? desk.insertPhrase(take, auditioned: take.id)
     try check(stale == nil && desk.score == score && desk.undo.count == depth,
       "one undo restores the full project and invalidates the take even after restoring selection")

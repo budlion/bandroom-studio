@@ -40,20 +40,15 @@ struct ProjectSession3 {
     get { current.at }
     set { current.at = newValue }
   }
-  var loop: BarLoop3? {
-    get { current.loop }
-    set {
-      guard newValue != current.loop else { return }
-      current.loop = newValue
-      controlRevision = UUID()
-    }
-  }
+  var loop: BarLoop3? { current.loop }
 
   var isGrouping: Bool { commands.isGrouping }
   var undoAction: StudioAction3? { commands.undoAction }
   var redoAction: StudioAction3? { commands.redoAction }
-  var undo: [Opus] { commands.undoStates.map(\.score) }
-  var redo: [Opus] { commands.redoStates.map(\.score) }
+  #if BANDROOM_TESTING
+    var undo: [Opus] { commands.undoStates.map(\.score) }
+    var redo: [Opus] { commands.redoStates.map(\.score) }
+  #endif
   mutating func begin(_ action: StudioAction3?) { commands.begin(action) }
   mutating func end() { commands.end() }
 

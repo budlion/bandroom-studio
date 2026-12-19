@@ -27,11 +27,13 @@ struct CommandHistory3<State, Label> {
     if forward { return pending == nil ? ledger.future.last?.state : nil }
     return pending?.state ?? ledger.past.last?.state
   }
-  var undoStates: [State] {
-    guard let pending else { return ledger.past.map(\.state) }
-    return ledger.past.suffix(ledger.limit - 1).map(\.state) + [pending.state]
-  }
-  var redoStates: [State] { pending == nil ? ledger.future.map(\.state) : [] }
+  #if BANDROOM_TESTING
+    var undoStates: [State] {
+      guard let pending else { return ledger.past.map(\.state) }
+      return ledger.past.suffix(ledger.limit - 1).map(\.state) + [pending.state]
+    }
+    var redoStates: [State] { pending == nil ? ledger.future.map(\.state) : [] }
+  #endif
 
   mutating func begin(_ label: Label? = nil) {
     if depth == 0 { groupLabel = label }

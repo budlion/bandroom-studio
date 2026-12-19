@@ -223,8 +223,10 @@ final class Studio: ObservableObject {
   }
   private typealias StageHistory = CommandHistory3<StageStep, StudioAction3>
   private var history = StageHistory { $0.revision == $1.revision }
-  var undoStack: [StageStep] { history.undoStates }
-  var redoStack: [StageStep] { history.redoStates }
+  #if BANDROOM_TESTING
+    var undoStack: [StageStep] { history.undoStates }
+    var redoStack: [StageStep] { history.redoStates }
+  #endif
   private var takeGeneration = UUID()
   private var recordingSnapshotted = false
   var mic = [Float](), timer: Timer?, origin = 0, limit = 0
