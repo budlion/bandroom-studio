@@ -78,15 +78,7 @@ final class PhrasePlayer3: PhraseTransport3, @unchecked Sendable {
         }
         let node = AVAudioPlayerNode()
         engine.attach(node)
-        #if compiler(>=6.4)
-          if #available(macOS 27, iOS 27, *) {
-            try engine.connectNode(node, to: engine.mainMixerNode, format: buffer.format)
-          } else {
-            engine.connect(node, to: engine.mainMixerNode, format: buffer.format)
-          }
-        #else
-          engine.connect(node, to: engine.mainMixerNode, format: buffer.format)
-        #endif
+        try AudioEngineAPI3.connect(engine, node, to: engine.mainMixerNode, format: buffer.format)
         try engine.start()
         guard !self.stopped else { return }
         node.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
@@ -97,15 +89,7 @@ final class PhrasePlayer3: PhraseTransport3, @unchecked Sendable {
         }
         let start = mach_absolute_time() + AVAudioTime.hostTime(forSeconds: 0.15)
         let time = AVAudioTime(hostTime: start)
-        #if compiler(>=6.4)
-          if #available(macOS 27, iOS 27, *) {
-            try node.playAudio(at: time)
-          } else {
-            node.play(at: time)
-          }
-        #else
-          node.play(at: time)
-        #endif
+        try AudioEngineAPI3.play(node, at: time)
         DispatchQueue.main.async { if !self.stopped { ready(.success(start)) } }
       } catch {
         DispatchQueue.main.async { if !self.stopped { ready(.failure(error)) } }

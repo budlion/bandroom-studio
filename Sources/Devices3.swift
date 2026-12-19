@@ -8,7 +8,7 @@ extension AudioPort3 {
     #if os(macOS)
       guard !uid.isEmpty else { return }
       let id = try resolve(uid, outputs: true)
-      try withUnit(engine.outputNode) { unit in
+      try AudioEngineAPI3.withUnit(engine.outputNode) { unit in
         if unit.deviceID != id { try unit.setDeviceID(id) }
         guard unit.deviceID == id else { throw OpusError("所选设备不可用，请在母带面板重新选择") }
       }
@@ -71,20 +71,8 @@ struct AudioPort3: Identifiable {
       }
       return port.objectID
     }
-    static func withUnit<T>(_ node: AVAudioIONode, _ body: (AUAudioUnit) throws -> T) rethrows -> T
-    {
-      #if compiler(>=6.4)
-        if #available(macOS 27, *) {
-          return try node.withAUAudioUnit { try body($0) }
-        } else {
-          return try body(node.auAudioUnit)
-        }
-      #else
-        return try body(node.auAudioUnit)
-      #endif
-    }
     static func unitIdentity(_ node: AVAudioIONode) -> UInt {
-      withUnit(node) { unit in
+      AudioEngineAPI3.withUnit(node) { unit in
         if let bridge = unit as? AUAudioUnitV2Bridge { return UInt(bitPattern: bridge.audioUnit) }
         return UInt(bitPattern: ObjectIdentifier(unit))
       }
@@ -758,9 +746,9 @@ private final class Session3 {
     let input = engine.inputNode
     #if os(macOS)
       let selected = try uid.isEmpty ? nil : AudioPort3.resolve(uid, outputs: false)
-      let expected = selected ?? AudioPort3.withUnit(input) { $0.deviceID }
+      let expected = selected ?? AudioEngineAPI3.withUnit(input) { $0.deviceID }
       guard expected != kAudioObjectUnknown else { throw unavailable }
-      try AudioPort3.withUnit(input) { unit in
+      try AudioEngineAPI3.withUnit(input) { unit in
         if unit.deviceID != expected { try unit.setDeviceID(expected) }
       }
       if monitor, !output.isEmpty,
@@ -774,7 +762,7 @@ private final class Session3 {
     #endif
     if monitor { try AudioPort3.route(engine, to: output) }
     #if os(macOS)
-      guard AudioPort3.withUnit(input, { $0.deviceID }) == expected else { throw unavailable }
+      guard AudioEngineAPI3.withUnit(input, { $0.deviceID }) == expected else { throw unavailable }
     #endif
     let f = input.outputFormat(forBus: 0)
     let actual = input.inputFormat(forBus: 0)
@@ -789,7 +777,7 @@ private final class Session3 {
     self.tape = tape
     let sink = AVAudioSinkNode { _, n, abl in tape.push(abl, Int(n)) }
     engine.attach(sink)
-    try connect(engine, input, sink, f)
+    try AudioEngineAPI3.connect(engine, input, to: sink, format: f)
     if monitor {
       let mono = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
       let cue = AVAudioSourceNode(format: mono) { _, _, n, list in
@@ -802,7 +790,7 @@ private final class Session3 {
         return noErr
       }
       engine.attach(cue)
-      try connect(engine, cue, engine.mainMixerNode, mono)
+      try AudioEngineAPI3.connect(engine, cue, to: engine.mainMixerNode, format: mono)
     }
     guard !stopped else { throw CancellationError() }
     try engine.start()
@@ -810,22 +798,9 @@ private final class Session3 {
       forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
     ) { [weak tape] _ in tape?.interrupt() }
     #if os(macOS)
-      guard AudioPort3.withUnit(input, { $0.deviceID }) == expected else { throw unavailable }
+      guard AudioEngineAPI3.withUnit(input, { $0.deviceID }) == expected else { throw unavailable }
     #endif
     return tape
-  }
-  private func connect(
-    _ engine: AVAudioEngine, _ source: AVAudioNode, _ dest: AVAudioNode, _ format: AVAudioFormat
-  ) throws {
-    #if compiler(>=6.4)
-      if #available(macOS 27, iOS 27, *) {
-        try engine.connectNode(source, to: dest, format: format)
-      } else {
-        engine.connect(source, to: dest, format: format)
-      }
-    #else
-      engine.connect(source, to: dest, format: format)
-    #endif
   }
   func end() {
     guardLock.lock()
