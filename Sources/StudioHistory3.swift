@@ -20,6 +20,7 @@ struct CommandHistory3<State, Label> {
     self.equivalent = equivalent
   }
 
+  var isGrouping: Bool { depth > 0 }
   var undoAction: Label? { pending?.label ?? ledger.past.last?.label }
   var redoAction: Label? { pending == nil ? ledger.future.last?.label : nil }
   func next(forward: Bool) -> State? {

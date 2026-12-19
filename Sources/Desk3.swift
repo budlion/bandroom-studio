@@ -7,9 +7,23 @@ enum Sheet3: String, Identifiable {
   var id: String { rawValue }
 }
 final class Desk3: ObservableObject {
-  @Published private(set) var score: Opus
-  @Published var focus: UUID
-  @Published var at: Double = 0
+  @Published private var session: ProjectSession3
+  var score: Opus { session.score }
+  var revision: UUID { session.scoreRevision }
+  var controlRevision: UUID { session.controlRevision }
+  var isGrouping: Bool { session.isGrouping }
+  var focus: UUID {
+    get { session.focus }
+    set { session.focus = newValue }
+  }
+  var at: Double {
+    get { session.at }
+    set { session.at = newValue }
+  }
+  var loop: BarLoop3? {
+    get { session.loop }
+    set { session.loop = newValue }
+  }
   @Published var tab = 0
   @Published var sheet: Sheet3?
   @Published var hint = "选择音轨与位置，双击轨名可重命名"
@@ -27,42 +41,24 @@ final class Desk3: ObservableObject {
   @Published var assetVelocity = 127
   @Published var versions = [URL]()
   @Published var storage = [String: Int64]()
-  @Published var loop: BarLoop3?
   @Published var invitation: Selection3?
   @Published var incomingIdea: Candidate3?
   var inviteDeadline = Date.distantPast
   var kind = "project", filename = "", type: UTType = .data
-  private(set) var revision = UUID()
-  private struct Snapshot {
-    let score: Opus
-    let focus: UUID
-    let at: Double
-    var loop: BarLoop3?
-  }
-  private var snapshot: Snapshot { Snapshot(score: score, focus: focus, at: at, loop: loop) }
-  private var commands = CommandHistory3<Snapshot, StudioAction3> { $0.score == $1.score && $0.loop == $1.loop }
-
   func setLoop(_ next: BarLoop3?) {
-    if let next {
-      guard score.bars.indices.contains(next.first), next.count > 0,
-        next.count <= score.bars.count - next.first else { return }
-    }
-    guard loop != next else { return }
-    let target = Snapshot(score: score, focus: focus, at: next.map { score.clock.start(of: $0.first) } ?? at, loop: next)
-    commands.record(from: snapshot, to: target, label: .loop)
-    install(target)
+    attempt { try commit(.loop(next)) }
   }
 
-  var canUndo: Bool { commands.undoAction != nil }
-  var canRedo: Bool { commands.redoAction != nil }
-  var undoTitle: String { tr("撤销", "Undo") + (commands.undoAction.map { " " + $0.name } ?? "") }
-  var redoTitle: String { tr("重做", "Redo") + (commands.redoAction.map { " " + $0.name } ?? "") }
+  var canUndo: Bool { session.undoAction != nil }
+  var canRedo: Bool { session.redoAction != nil }
+  var undoTitle: String { tr("撤销", "Undo") + (session.undoAction.map { " " + $0.name } ?? "") }
+  var redoTitle: String { tr("重做", "Redo") + (session.redoAction.map { " " + $0.name } ?? "") }
   // Compatibility views for existing score and lesson checks.
-  var undo: [Opus] { commands.undoStates.map(\.score) }
-  var redo: [Opus] { commands.redoStates.map(\.score) }
+  var undo: [Opus] { session.undo }
+  var redo: [Opus] { session.redo }
 
-  func beginEdit(_ action: StudioAction3? = nil) { commands.begin(action) }
-  func endEdit() { commands.end() }
+  func beginEdit(_ action: StudioAction3? = nil) { session.begin(action) }
+  func endEdit() { session.end() }
 
   private var pending: DispatchWorkItem?
   private var vault: Vault3?
@@ -78,8 +74,7 @@ final class Desk3: ObservableObject {
   var modal: Bool { sheet != nil || importing || saving }
   /// A lesson gets an in-memory score with no access to a project vault.
   init(exercise: Opus) {
-    score = exercise
-    focus = exercise.parts[0].id
+    session = ProjectSession3(exercise)
   }
   init(
     vault: Vault3? = Vault3(URL.applicationSupportDirectory.appending(path: "Bandroom-Studio-3"))
@@ -87,8 +82,7 @@ final class Desk3: ObservableObject {
     self.vault = vault
     let restored = vault?.load()
     let first = restored?.0 ?? (try? Opus.demo()) ?? Opus()
-    score = first
-    focus = first.parts[0].id
+    session = ProjectSession3(first)
     if let restored {
       hint = restored.1
     } else if let vault, FileManager.default.fileExists(atPath: vault.current.path) {
@@ -118,32 +112,26 @@ final class Desk3: ObservableObject {
     install(candidate.score, action: .proposal)
   }
   func install(_ s: Opus, action: StudioAction3? = nil) {
-    attempt {
-      _ = try s.checked()
-      guard s != score else { return }
-      let previous = snapshot
-      let next = Snapshot(score: s, focus: focus, at: s.id == score.id ? at : 0)
-      if s.id != score.id { commands.finish() }
-      commands.record(from: previous, to: next, label: action ?? StudioAction3.identify(previous.score, s))
-      install(next)
-    }
+    attempt { try commit(.score(s, action)) }
   }
-  /// Both directions use the same validated transition and invalidate stale
-  /// auditions, pending exports, agent proposals and rendered audio.
-  private func install(_ state: Snapshot) {
+
+  /// Publish the complete transition once, then run document effects once.
+  /// Failed validation leaves the live session and its redo branch untouched.
+  @discardableResult
+  func commit(_ edit: ProjectSession3.Edit) throws -> Bool {
+    var next = session
+    guard try next.apply(edit) else { return false }
+    let musicChanged = next.scoreRevision != revision
     stop()
-    let s = state.score
-    focus = s.parts.contains(where: { $0.id == state.focus }) ? state.focus : s.parts[0].id
-    at = clip(state.at, 0, max(0, s.length - 1.0 / 3840))
-    loop = state.loop
-    guard s != score else { return } // A loop command leaves the project and render cache intact.
-    cache = nil
-    closeInvitation()
-    meters = "尚未测量"
-    revision = UUID()
-    score = s
-    edited = true
-    save()
+    session = next
+    if musicChanged {
+      cache = nil
+      closeInvitation()
+      meters = "尚未测量"
+      edited = true
+      save()
+    }
+    return true
   }
   func apply(_ part: Part3) {
     guard let i = score.parts.firstIndex(where: { $0.id == part.id }) else { return }
@@ -178,16 +166,38 @@ final class Desk3: ObservableObject {
     }
   }
   func history(_ forward: Bool) {
+    attempt { try commit(.history(forward: forward)) }
+  }
+
+  private var replacement: UUID?
+  /// Keep editing available while the old document is archived. An intervening
+  /// edit or a newer open request supersedes the queued switch.
+  func replaceProject(_ next: Opus) {
+    replacement = nil
     attempt {
-      let current = snapshot
-      let destination = try commands.step(forward: forward, current: current) {
-        _ = try $0.score.checked()
+      _ = try next.checked()
+      guard next != score else { return }
+      guard vault != nil else { install(next, action: .project); return }
+      let request = UUID(), base = controlRevision
+      replacement = request
+      hint = tr("正在保存当前工程…", "Saving the current project…")
+      save(version: true) { [weak self] success in
+        guard let self, self.replacement == request else { return }
+        self.replacement = nil
+        guard success else { return }
+        guard self.controlRevision == base, !self.isGrouping else {
+          self.hint = tr("工程已有新编辑，请重新打开。", "The project changed. Open it again.")
+          return
+        }
+        self.install(next, action: .project)
       }
-      if let destination { install(destination) }
     }
   }
-  func save(version: Bool = false, now: Bool = false, leavingDesk: Bool = false) {
-    guard let vault, version || edited else { return }
+
+  @discardableResult
+  func save(version: Bool = false, now: Bool = false, leavingDesk: Bool = false,
+    completion: ((Bool) -> Void)? = nil) -> Bool {
+    guard let vault, version || edited else { return false }
     if !version { pending?.cancel() }
     let snapshot = score
     let stamp = revision
@@ -200,13 +210,19 @@ final class Desk3: ObservableObject {
           guard let self else { return }
           self.versions = files
           self.storage = sizes
-          if version {
-            self.hint = "版本已存入工程库"
-          } else if self.revision == stamp {
+          if version && self.revision == stamp {
+            self.hint = tr("版本已存入工程库", "Saved a project version.")
+          } else if !version && self.revision == stamp {
             self.edited = false
           }
+          completion?(true)
         }
-      } catch { DispatchQueue.main.async { self?.error = "保存失败 · " + error.localizedDescription } }
+      } catch {
+        DispatchQueue.main.async {
+          self?.error = tr("保存失败 · ", "Save failed · ") + error.localizedDescription
+          completion?(false)
+        }
+      }
     }
     if version {
       vault.io.async(execute: item)
@@ -220,6 +236,7 @@ final class Desk3: ObservableObject {
         vault.io.asyncAfter(deadline: .now() + 0.55, execute: item)
       }
     }
+    return true
   }
   func seek(_ beat: Double) {
     stop()
@@ -337,8 +354,7 @@ final class Desk3: ObservableObject {
       let data = try Files3.read(file)
       if kind == "project" {
         let incoming = try Opus.open(data, ext: file.pathExtension)
-        save(version: true)
-        install(incoming, action: .project)
+        replaceProject(incoming)
       } else {
         var s = score
         try s.loadAudio(
