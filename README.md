@@ -49,3 +49,5 @@ GitHub Pages publishes the root of `gh-pages` with `.nojekyll`. Only push review
 The record sleeves are original illustrations generated for this site. The app screenshots show actual Bandroom controls. The two Canon excerpts come from the [application audio examples](https://github.com/budlion/bandroom-studio/tree/main/docs/audio). The waveform display uses 110 RMS windows for each excerpt.
 
 The keyboard samples were rendered locally in Bandroom Studio at 120 BPM. Each of the three mono MP3s contains MIDI notes 60–72 in chromatic order, one onset every two seconds. The site plays a 1.65-second slice at each offset and schedules the exercise at 100 BPM. The guzheng uses Bandroom’s recorded bank. The [recording credits](Art/RecordingCredits.txt) and [instrument bank license](Art/FluidR3-License.txt) accompany the derivatives.
+
+The site uses the same headphone rabbit as the Mac app. When the default icon changes, copy `icon_128x128.png` and `icon_32x32.png` from `Icons.xcassets/AppIcon.appiconset` on main into `assets/rabbit.png` and `assets/rabbit-small.png`. The smaller drawing omits the floating note.

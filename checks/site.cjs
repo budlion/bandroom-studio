@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, "..");
 const target = process.argv[2];
 const output = process.env.SCREENSHOTS;
 const prefix = "/bandroom-studio/";
-const types = { json:"application/json", html:"text/html", css:"text/css", js:"text/javascript", webp:"image/webp", svg:"image/svg+xml", mp3:"audio/mpeg" };
+const types = { json:"application/json", html:"text/html", css:"text/css", js:"text/javascript", webp:"image/webp", svg:"image/svg+xml", png:"image/png", mp3:"audio/mpeg" };
 
 // Exercise project-relative paths and audio byte ranges as on GitHub Pages.
 const server = http.createServer((req, res) => {
@@ -70,6 +70,13 @@ async function run() {
     const example = await page.locator('#part5 a[download]').getAttribute("href");
     const score = await page.request.get(new URL(example,base).href);
     assert.ok(score.ok());
+    const mascot = page.locator(".wordmark img");
+    assert.equal(await mascot.count(), 2);
+    assert.ok(await mascot.evaluateAll(nodes => nodes.every(el =>
+      el.naturalWidth === 128 && el.naturalHeight === 128 && el.src.endsWith("/assets/rabbit.png"))));
+    const favicon = await page.locator('link[rel="icon"]').evaluate(node => node.href);
+    assert.ok(favicon.endsWith("/assets/rabbit-small.png"));
+    assert.equal((await page.request.get(favicon)).status(), 200);
     const project = await score.json();
     assert.equal(project.bars.length, 8);
     assert.equal(project.parts.length, 3);
