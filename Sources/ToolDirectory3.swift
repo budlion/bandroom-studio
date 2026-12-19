@@ -230,14 +230,14 @@ struct ToolDirectory3: View {
           }.padding(.vertical, 4).padding(.trailing, 6)
             .frame(maxWidth: .infinity, alignment: .leading).id("tools.top")
             #if os(macOS)
-            .background(DirectoryMarker3(link: scrollLink))
+            .background { DirectoryMarker3(link: scrollLink) }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("tools.viewport")) } action: {
               contentFrame = $0
             }
             #endif
         }.scrollDismissesKeyboard(.interactively)
           #if os(macOS)
-          .coordinateSpace(name: "tools.viewport")
+          .coordinateSpace(.named("tools.viewport"))
           .scrollIndicators(.hidden)
           .padding(.trailing, 16)
           .overlay {

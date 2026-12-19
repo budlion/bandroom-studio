@@ -76,7 +76,7 @@ struct LearningPath3: View {
     #if os(macOS)
       .frame(minWidth: 570, idealWidth: 820, minHeight: 470, idealHeight: 640)
     #endif
-    .background(skin.base.ignoresSafeArea())
+    .background { skin.base.ignoresSafeArea() }
   }
 
   private var index: some View {

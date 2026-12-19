@@ -106,7 +106,7 @@ struct ScriptPanel: View {
             skin == .classic ? rgb(0x121211) : skin.panel,
             in: RoundedRectangle(cornerRadius: skin.radius)
           )
-          .overlay(RoundedRectangle(cornerRadius: skin.radius).stroke(skin.outline.opacity(0.55)))
+          .overlay { RoundedRectangle(cornerRadius: skin.radius).stroke(skin.outline.opacity(0.55)) }
       }.disabled(busy)
       if !message.isEmpty {
         ScrollView {

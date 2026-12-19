@@ -225,7 +225,7 @@ struct NoteEdit3: View {
           }
         } label: {
           face(Self.grids.first { $0.0 == grid }?.1 ?? tr("网格", "Grid"), "grid", true, 30)
-        }.menuStyle(.borderlessButton).fixedSize()
+        }.menuStyle(StudioMenuStyle3()).fixedSize()
         if !drum {
           pad("", "arrow.down", false, 30) { center(first + rows / 2 - 6) }.disabled(
             first == low[t])
@@ -245,7 +245,7 @@ struct NoteEdit3: View {
           }
         } label: {
           face(tr("写入 \(drawLength) 格", "Draw · \(drawLength)"), "pencil", false, 30)
-        }.menuStyle(.borderlessButton).fixedSize()
+        }.menuStyle(StudioMenuStyle3()).fixedSize()
         pad(tr("擦除", "Erase"), "eraser", eraser, 30) { eraser.toggle() }
         pad(tr("试听", "Preview"), "speaker.wave.2", audition, 30) {
           audition.toggle()
@@ -292,7 +292,7 @@ struct NoteEdit3: View {
           }
         } label: {
           face(tr(Tone3.names[Tone3.styles.firstIndex(of: n.style) ?? 0]), "music.note", false, 30)
-        }.menuStyle(.borderlessButton).fixedSize()
+        }.menuStyle(StudioMenuStyle3()).fixedSize()
         NoteFader3(title: tr("弯音", "Bend"), value: n.bend, range: (-24)...24, step: 0.1) { v in
           var a = n
           a.bend = v

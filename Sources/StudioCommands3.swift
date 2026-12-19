@@ -140,21 +140,21 @@ extension StudioView3 {
       face(
         compact ? "" : s.l("工程", "Project"), s.agentEnabled ? "terminal" : "folder", s.agentEnabled,
         33)
-    }.accessibilityLabel(s.l("工程", "Project")).menuStyle(.borderlessButton).fixedSize()
+    }.accessibilityLabel(s.l("工程", "Project")).menuStyle(StudioMenuStyle3()).fixedSize()
   }
   func exports(compact: Bool) -> some View {
     Menu {
       ExportOptions3(d: d, choose: perform)
     } label: {
       face(compact ? "" : s.l("导出", "Export"), "square.and.arrow.up", false, 33)
-    }.accessibilityLabel(s.l("导出", "Export")).menuStyle(.borderlessButton).fixedSize()
+    }.accessibilityLabel(s.l("导出", "Export")).menuStyle(StudioMenuStyle3()).fixedSize()
   }
   private var addTrack: some View {
     Menu {
       TrackOptions3(english: s.enMode, choose: perform)
     } label: {
       face(s.l("新音轨", "New track"), "plus", true, 30)
-    }.menuStyle(.borderlessButton).fixedSize().disabled(d.score.parts.count >= Opus.trackLimit)
+    }.menuStyle(StudioMenuStyle3()).fixedSize().disabled(d.score.parts.count >= Opus.trackLimit)
   }
 
   @ViewBuilder private var compareRigs: some View {
@@ -182,7 +182,7 @@ extension StudioView3 {
           TrackChanges3(d: d, choose: perform)
         } label: {
           face(s.l("音轨", "Track"), "music.note.list", false, 30)
-        }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        }.menuStyle(StudioMenuStyle3()).menuIndicator(.hidden).fixedSize()
       }
       pad(short ? "" : s.l("蓝图", "Blueprint"), "point.3.connected.trianglepath.dotted", false, 30) {
         perform(.tool(.blueprint))
@@ -216,7 +216,7 @@ extension StudioView3 {
           TrackChanges3(d: d, choose: perform)
         } label: {
           face("", "ellipsis.circle", false, 30)
-        }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        }.menuStyle(StudioMenuStyle3()).menuIndicator(.hidden).fixedSize()
           .accessibilityLabel(s.l("音轨操作", "Track actions"))
       }
     }.padding(.horizontal, 2).frame(minHeight: 35)

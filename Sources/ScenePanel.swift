@@ -361,8 +361,9 @@ struct ScenePanel: View {
       current ? skin.accent.opacity(0.14) : (skin.isLight ? skin.panel : .black.opacity(0.25)),
       in: RoundedRectangle(cornerRadius: 6)
     )
-    .overlay(
+    .overlay {
       RoundedRectangle(cornerRadius: 6).strokeBorder(
-        current ? skin.accent : skin.outline.opacity(0.36)))
+        current ? skin.accent : skin.outline.opacity(0.36))
+    }
   }
 }

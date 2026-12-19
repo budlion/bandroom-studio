@@ -274,8 +274,10 @@ struct PracticePanel3: View {
         .lineLimit(1).minimumScaleFactor(0.72)
     }.frame(maxWidth: 86, minHeight: 59)
       .background(skin.isLight ? skin.surface : Color.black.opacity(0.32), in: RoundedRectangle(cornerRadius: 10))
-      .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(
-        current ? skin.accent : Color.clear, lineWidth: 2))
+      .overlay {
+        RoundedRectangle(cornerRadius: 10).strokeBorder(
+          current ? skin.accent : Color.clear, lineWidth: 2)
+      }
       .settle3(done, .selection, travel: 2)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(s.l("第 \(i + 1) 音", "Note \(i + 1)"))

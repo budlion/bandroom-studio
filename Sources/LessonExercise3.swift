@@ -114,7 +114,7 @@ struct LessonExercise3: View {
       #if os(macOS)
         .frame(minWidth: 620, idealWidth: 900, minHeight: 490, idealHeight: 600)
       #endif
-      .background(skin.base.ignoresSafeArea())
+      .background { skin.base.ignoresSafeArea() }
     }
   }
 
