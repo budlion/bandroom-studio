@@ -1,4 +1,32 @@
 import AppKit
+import SwiftUI
+import QuartzCore
+
+/// Arrival gaps on the UI thread include busy turns. These are diagnostic
+/// samples, not a count of frames presented by the compositor.
+@MainActor private final class FrameProbe3: NSObject {
+  private var times = [CFTimeInterval]()
+  private var link: CADisplayLink?
+  func start(_ view: NSView) {
+    let clock = view.displayLink(target: self, selector: #selector(tick))
+    link = clock
+    clock.add(to: .main, forMode: .common)
+  }
+  @objc private func tick(_ link: CADisplayLink) {
+    times.append(CACurrentMediaTime())
+  }
+  func report() {
+    link?.invalidate()
+    link = nil
+    let gaps = zip(times.dropFirst(), times).map { ($0.0 - $0.1) * 1000 }.sorted()
+    guard !gaps.isEmpty else { print("No display callbacks, timing unavailable"); return }
+    func percentile(_ p: Double) -> String {
+      String(format: "%.2f", gaps[Int(Double(gaps.count - 1) * p)])
+    }
+    let stalls = gaps.filter { $0 > 50 }.count
+    print("UI callback gaps (ms) n=\(gaps.count) p50=\(percentile(0.5)) p95=\(percentile(0.95)) p99=\(percentile(0.99)) max=\(percentile(1)) over50=\(stalls)")
+  }
+}
 
 /// Run separately from the headless gate. Commands depend on the key window.
 @MainActor enum SwitchCheck {
@@ -17,6 +45,17 @@ import AppKit
       guard let menu = NSApp.mainMenu, let desk = studio.desk, let view = window.contentView,
         let tools = menu.items.first(where: { $0.title == "Studio" })?.submenu
       else { exit(3) }
+      var timestamps: [CFTimeInterval] = []
+      let clock = NSHostingView(rootView: BlueprintDisplay3 { timestamps.append($0) })
+      clock.frame = NSRect(x: 0, y: 0, width: 8, height: 8)
+      view.addSubview(clock)
+      await settle(320)
+      require(timestamps.count >= 2 && timestamps.last! > timestamps.first!, "Blueprint view receives display ticks")
+      clock.removeFromSuperview()
+      await settle(120)
+      let detached = timestamps.count
+      await settle(120)
+      require(timestamps.count == detached, "Blueprint ticks pause offscreen")
       refresh(tools)
       guard let editors = tools.items.first(where: { $0.title == "Editors" })?.submenu,
         let mixer = editors.items.firstIndex(where: { $0.title == "Mixer" })
@@ -103,6 +142,8 @@ import AppKit
       await settle(250)
       let text = code.string
       require(text.hasPrefix("// switching"), "Native edit")
+      let probe = FrameProbe3()
+      probe.start(view)
       for round in 1...20 {
         await toggle()
         require(desk.sheet == nil && desk.tab == 2, "Return to mixer \(round)")
@@ -110,6 +151,7 @@ import AppKit
         require(desk.sheet == .strudel && editor(view)?.string == text &&
           desk.focus == focus && desk.score == score && desk.revision == revision, "Same draft and score \(round)")
       }
+      probe.report()
       await toggle()
       window.setContentSize(CGSize(width: 710, height: 515))
       await settle(350)

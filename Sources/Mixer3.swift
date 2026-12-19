@@ -160,7 +160,7 @@ private struct Strip3: View {
   let part: Part3
   let index: Int
   let current: Bool
-  let others: [Part3]
+  let sources: [Part3]
   let narrow: Bool
   @State private var expanded = false
   let focus: () -> Void
@@ -170,7 +170,7 @@ private struct Strip3: View {
   private var mixSea3: Color { skin == .classic ? rgb(0x6bd1bb) : skin.track(2) }
   private var mixBlue3: Color { skin == .classic ? rgb(0x88c2e0) : skin.track(3) }
   private var keyName: String {
-    others.first(where: { $0.id == part.sidechain })?.name ?? tr("关闭", "Off")
+    sources.first(where: { $0.id == part.sidechain })?.name ?? tr("关闭", "Off")
   }
   private func edit(_ action: (inout Part3) -> Void) {
     var p = part
@@ -294,7 +294,7 @@ private struct Strip3: View {
     VStack(spacing: 3) {
       Menu {
         Button(tr("关闭侧链", "Disable sidechain")) { edit { $0.sidechain = nil } }
-        ForEach(others) { other in
+        ForEach(sources.filter { $0.id != part.id }) { other in
           Button {
             edit { p in
               p.sidechain = other.id
@@ -363,7 +363,7 @@ private struct Strip3: View {
   }
 }
 
-struct Mixer3: View {
+struct Mixer3: View, Equatable {
   #if os(iOS)
     static let stripWidth: CGFloat = 206
   #else
@@ -375,8 +375,26 @@ struct Mixer3: View {
   @Environment(\.studioSkin) private var skin
   let score: Opus
   let selected: UUID
-  let focus: (UUID) -> Void
-  let apply: (Opus) -> Void
+  private let desk: Desk3
+  private let revision: UUID
+  private let english: Bool
+
+  init(narrow: Bool = false, desk: Desk3) {
+    self.narrow = narrow
+    self.desk = desk
+    score = desk.score
+    selected = desk.focus
+    revision = desk.revision
+    english = StudioLanguage.shared.english
+  }
+
+  // The owner observes the desk. Scrubbing and temporary tools leave the
+  // mixer snapshot unchanged. Send fader writes to the current document.
+  static func == (a: Self, b: Self) -> Bool {
+    a.desk === b.desk && a.revision == b.revision && a.selected == b.selected
+      && a.narrow == b.narrow && a.english == b.english
+  }
+
   var body: some View {
     ScrollViewReader { proxy in
       ScrollView(.horizontal) {
@@ -384,14 +402,11 @@ struct Mixer3: View {
           ForEach(Array(score.parts.enumerated()), id: \.element.id) { index, p in
             Strip3(
               part: p, index: index, current: p.id == selected,
-              others: score.parts.filter { $0.id != p.id }, narrow: narrow
+              sources: score.parts, narrow: narrow
             ) {
-              focus(p.id)
+              desk.focus = p.id
             } apply: { updated in
-              guard let i = score.parts.firstIndex(where: { $0.id == updated.id }) else { return }
-              var changed = score
-              changed.parts[i] = updated
-              apply(changed)
+              desk.apply(updated)
             }.id(p.id)
           }
         }.scrollTargetLayout().padding(.horizontal, 5).padding(.vertical, 5)

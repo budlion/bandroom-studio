@@ -180,7 +180,7 @@ struct LessonExercise3: View {
       NoteEdit3(part: d.part, clock: d.score.clock, at: d.at, apply: d.apply)
         .environmentObject(d).frame(height: 260)
     case .mix, .pan, .reverb:
-      Mixer3(score: d.score, selected: d.focus, focus: { d.focus = $0 }, apply: { d.install($0) })
+      Mixer3(desk: d).equatable()
         .frame(height: 280)
     case .tempo:
       TempoPanel3(d: d).frame(height: 280)

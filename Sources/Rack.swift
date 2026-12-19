@@ -302,6 +302,7 @@ struct StudioMenuStyle3: MenuStyle {
 }
 
 private struct PanelButtonFace: View {
+  @Environment(\.accessibilityReduceMotion) private var reduced
   @Environment(\.studioSkin) var skin
   let text, icon: String
   let on: Bool
@@ -320,7 +321,10 @@ private struct PanelButtonFace: View {
   var body: some View {
     if skin == .classic {
       HStack(spacing: 5) {
-        if !icon.isEmpty { Image(systemName: icon) }
+        if !icon.isEmpty {
+          Image(systemName: icon)
+            .contentTransition(reduced ? .identity : .symbolEffect(.replace))
+        }
         if !text.isEmpty { Text(text) }
       }
       .font(.system(size: 13, weight: .semibold)).lineLimit(1).fixedSize().padding(.horizontal, 10)
@@ -339,7 +343,10 @@ private struct PanelButtonFace: View {
       let isCandy = skin.isCandy
       let shape = RoundedRectangle(cornerRadius: isCandy ? h / 2 : 7, style: .circular)
       HStack(spacing: 5) {
-        if !icon.isEmpty { Image(systemName: icon) }
+        if !icon.isEmpty {
+          Image(systemName: icon)
+            .contentTransition(reduced ? .identity : .symbolEffect(.replace))
+        }
         if !text.isEmpty { Text(text) }
       }
       .font(.system(size: 13, weight: .bold, design: isCandy ? .rounded : .default))

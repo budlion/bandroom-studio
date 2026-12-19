@@ -63,14 +63,14 @@ struct Root3: View {
   }
   @Environment(\.scenePhase) private var phase
   var body: some View {
-    ZStack {
+    StudioLayers3(key: s.producing, kind: .navigation) {
       if s.producing {
-        StudioView3(s: s, d: d, consumeEntry: consumeEntry)
+        StudioView3(s: s, d: d, consumeEntry: consumeEntry).workspaceTransition3()
       } else {
         Rack(s: s).focusedSceneValue(\.musicEdits3, s.stageHistoryAvailable ? .stage(s) : nil)
-          .focusedSceneValue(\.studioMenu3, stageMenu)
+          .focusedSceneValue(\.studioMenu3, stageMenu).workspaceTransition3()
       }
-    }.settle3(s.producing, .navigation, travel: 0)
+    }
       .onAppear { s.desk = d }
       .onChange(of: phase) { _, value in
         // The Studio view may already have disappeared while a save is queued.
@@ -132,6 +132,7 @@ struct StudioView3: View {
   @StateObject var patterns = StrudelDrafts3()
   var consumeEntry: () -> StudioEntry3? = { nil }
   @State var patternProject: UUID?
+  @State private var coveredSize: CGSize?
   private var coversDesk: Bool { d.sheet == .rig || d.sheet == .strudel || d.sheet == .tools }
   @AppStorage("studio.showTips") private var showTips = true
   @State private var tipOpen = false
@@ -151,12 +152,20 @@ struct StudioView3: View {
   private var symbols: [String] { StudioTool3.editors.map(\.icon) }
   var body: some View {
     GeometryReader { g in
-      let layout = StudioLayout3(size: g.size)
-      if layout.landscape {
-        landscape(layout.size)
-      } else {
-        standard(layout)
-      }
+      // The IDE can enlarge its window or present a software keyboard. Do
+      // not rebuild the covered desk at every intermediate viewport size.
+      let layout = StudioLayout3(size: coveredSize ?? g.size)
+      Group {
+        if layout.landscape {
+          landscape(layout.size)
+        } else {
+          standard(layout)
+        }
+      }.frame(width: layout.size.width, height: layout.size.height)
+        .onChange(of: d.sheet) { _, sheet in
+          if sheet == .strudel { coveredSize = g.size }
+          else if coveredSize != nil { coveredSize = nil }
+        }
     }.background {
       if skin == .classic {
         gradient([0x1c211d, 0x100f0d, 0x241914]).ignoresSafeArea()
@@ -169,26 +178,29 @@ struct StudioView3: View {
     .disabled(coversDesk)
     .accessibilityHidden(coversDesk)
     .overlay {
-      if d.sheet == .tools {
-        ZStack {
+      StudioLayers3(key: coversDesk ? d.sheet : nil) {
+        if d.sheet == .tools {
           Color.black.opacity(0.43).ignoresSafeArea().onTapGesture { d.sheet = nil }
           ToolDirectory3(d: d, hasTake: s.lastTake != nil, select: chooseTool)
             .frame(maxWidth: 1040, maxHeight: 840)
             .clipShape(RoundedRectangle(cornerRadius: 17))
             .overlay { RoundedRectangle(cornerRadius: 17).stroke(skin.muted.opacity(0.3)).allowsHitTesting(false) }
             .padding(8).accessibilityAddTraits(.isModal)
+            .transition(.opacity.combined(with: .scale(scale: 0.985)))
+        } else if d.sheet == .strudel {
+          StrudelPanel3(d: d, code: $patterns.text, workspace: patterns) {
+            patterns.flush()
+            d.sheet = nil
+          }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { skin.base.ignoresSafeArea() }
+            .workspaceTransition3()
+        } else if d.sheet == .rig {
+          RigSheet3(d: d) { d.sheet = nil }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { skin.base.ignoresSafeArea() }
+            .workspaceTransition3()
         }
-      } else if d.sheet == .strudel {
-        StrudelPanel3(d: d, code: $patterns.text, workspace: patterns) {
-          patterns.flush()
-          d.sheet = nil
-        }.frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background { skin.base.ignoresSafeArea() }
-      } else if d.sheet == .rig {
-        RigSheet3(d: d) { d.sheet = nil }
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background { skin.base.ignoresSafeArea() }
-      }
+      }.allowsHitTesting(coversDesk).accessibilityHidden(!coversDesk)
     }
     .focusedSceneValue(\.studioMenu3, menuTarget)
     .focusedSceneValue(\.musicEdits3, canNavigate ? .score(d) : nil)
@@ -420,7 +432,9 @@ struct StudioView3: View {
   }
 
   private func panel(_ tab: Int, height: CGFloat = 282) -> some View {
-    editor(tab, height: height).frame(maxWidth: .infinity).frame(height: height).settle3(tab, travel: 0)
+    StudioLayers3(key: tab) {
+      editor(tab, height: height).id(tab).workspaceTransition3()
+    }.frame(maxWidth: .infinity).frame(height: height)
       .padding(.horizontal, 8).padding(.vertical, 5)
       .background(skin.panel, in: RoundedRectangle(cornerRadius: skin.radius))
       .overlay {
@@ -505,7 +519,7 @@ struct StudioView3: View {
       .environmentObject(d)
     case 1: Automation3(part: d.part, clock: d.score.clock, at: d.at, apply: d.apply).id(d.focus)
     case 2:
-      Mixer3(narrow: slimMixer, score: d.score, selected: d.focus, focus: { d.focus = $0 }, apply: { d.install($0) })
+      Mixer3(narrow: slimMixer, desk: d).equatable()
     case 3: TempoPanel3(d: d)
     case 4: WaveEdit3(part: d.part, clock: d.score.clock, at: d.at, apply: d.apply).id(d.focus)
     case 5: TonePanel3(d: d) { perform(.tool(.instruments)) }

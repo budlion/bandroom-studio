@@ -13,6 +13,25 @@ import SwiftUI
     try check(surface.studioLabel(version: "9.4.2") == surface.studioLabel(version: nil) + "   9.4.2"
       && surface.studioLabel(version: "") == surface.studioLabel(version: nil),
       "Studio uses the bundle version and omits an absent version")
+    func ink(_ range: Range<Int> = 0..<1, skin: StudioSkin = .candy, english: Bool = true,
+      width: CGFloat = 936, track: UUID? = nil) -> LaneInk3 {
+      LaneInk3(revision: desk.revision, track: track ?? desk.focus, page: range,
+        size: CGSize(width: width, height: 39), skin: skin, english: english) { _, _ in }
+    }
+    let baseline = ink()
+    let mix = Mixer3(desk: desk)
+    desk.at = 0.25
+    try check(ink() == baseline && Mixer3(desk: desk) == mix, "A playhead tick reuses static lanes and mixer")
+    try check(Mixer3(narrow: true, desk: desk) != mix, "Mixer layout invalidates independently")
+    try check(ink(1..<2) != baseline && ink(skin: .classic) != baseline && ink(english: false) != baseline
+      && ink(width: 768) != baseline && ink(track: UUID()) != baseline,
+      "Page, palette, language, size and track invalidate lane ink")
+    desk.at = 0
+    let draft = Desk3(exercise: desk.score)
+    let prior = Mixer3(desk: draft)
+    draft.change { $0.mute.toggle() }
+    try check(Mixer3(desk: draft) != prior && Mixer3(desk: draft) != mix,
+      "Mixer equality retains neither stale edits nor another document")
     let menus = StudioTool3.allCases.filter { $0.destination == .submenu }
     try check(Set(menus) == [.tracks, .export, .projects], "Submenus have no implicit operation")
     try check(StudioTool3.editors.enumerated().allSatisfy { $1.destination == .editor($0) },

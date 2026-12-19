@@ -489,6 +489,7 @@ extension StrudelPanel3 {
         HStack(alignment: .top, spacing: 8) {
           if layout.projectRail && !collapseLeft {
             projectBrowser.frame(width: layout.railWidth)
+              .transition(.opacity.combined(with: .offset(x: -12)))
           }
           VStack(alignment: .leading, spacing: 5) {
             if !layout.short { fileTabs }
@@ -501,8 +502,9 @@ extension StrudelPanel3 {
           }
           if layout.inspector && !collapseRight {
             patternInspector.frame(width: layout.inspectorWidth)
+              .transition(.opacity.combined(with: .offset(x: 12)))
           }
-        }
+        }.motion3(collapseLeft, .panel).motion3(collapseRight, .panel)
         if layout.short && (!status.isEmpty || busy) {
           Text(message).font(.caption).lineLimit(1).accessibilityIdentifier("strudel.status")
         }
@@ -511,8 +513,8 @@ extension StrudelPanel3 {
       .foregroundStyle(skin.text).background(skin.base)
       .disabled(browser || inspector).accessibilityHidden(browser || inspector)
       .overlay {
-        if browser || inspector {
-          ZStack {
+        StudioLayers3(key: browser || inspector) {
+          if browser || inspector {
             Color.black.opacity(0.45).ignoresSafeArea().onTapGesture { browser = false; inspector = false }
             Group {
               if browser {
@@ -522,6 +524,7 @@ extension StrudelPanel3 {
               }
             }.frame(maxWidth: 410, maxHeight: 650).clipShape(RoundedRectangle(cornerRadius: 15))
               .padding(8).accessibilityAddTraits(.isModal)
+              .transition(.opacity.combined(with: .offset(x: browser ? -12 : 12)))
           }
         }
       }

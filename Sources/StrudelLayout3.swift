@@ -41,7 +41,8 @@ struct StrudelLayout3 {
           let after = StrudelWindow3.expanded(before, visible: screen.visibleFrame)
           guard before != after else { return }
           self.owner = window
-          window.setFrame(after, display: true)
+          // Let AppKit coalesce the size change with the next display pass.
+          window.setFrame(after, display: false)
           self.frames = (before, window.frame)
         }
       }
@@ -52,7 +53,7 @@ struct StrudelLayout3 {
       guard let window = view.owner, let frames = view.frames,
         window.frame == frames.enlarged, !window.styleMask.contains(.fullScreen),
         let screen = window.screen, screen.visibleFrame.intersects(frames.original) else { return }
-      window.setFrame(frames.original, display: true)
+      window.setFrame(frames.original, display: false)
     }
   }
 #endif

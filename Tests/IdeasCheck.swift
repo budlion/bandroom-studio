@@ -192,6 +192,27 @@ import SwiftUI
     let fixed = camera.world(anchor)
     let target = camera.zoomed(to: 2.4, around: anchor)
     let origin = camera
+    let flight = BlueprintFlight3(start: origin, end: target, began: 2, duration: 0.24)
+    let before = flight.sample(at: 1.99)
+    try check(!before.finished && before.camera.pan == origin.pan, "A stale display tick cannot rewind the camera")
+    for hz in [30, 60, 90, 120] {
+      var previous = origin.zoom
+      for i in 0...hz {
+        let t = 2.0 + Double(i) / Double(hz)
+        let frame = flight.sample(at: t)
+        let point = frame.camera.screen(fixed)
+        guard frame.camera.zoom >= previous, frame.camera.zoom <= target.zoom,
+          hypot(point.x - anchor.x, point.y - anchor.y) < 1e-7,
+          frame.finished == (t >= flight.began + flight.duration)
+        else { throw OpusError("Display cadence changed the camera trajectory") }
+        previous = frame.camera.zoom
+      }
+      try check(previous == target.zoom, "Camera lands at the target at \(hz) Hz")
+    }
+    let jumped = flight.sample(at: 3)
+    let reduced = BlueprintFlight3(start: origin, end: target, began: 2, duration: 0).sample(at: 2)
+    try check(jumped.finished && jumped.camera.pan == target.pan && reduced.finished
+      && reduced.camera.zoom == target.zoom, "Late and reduced-motion ticks finish exactly")
     for i in 0...120 {
       let frame = origin.interpolated(to: target, fraction: CGFloat(i) / 120)
       let point = frame.screen(fixed)

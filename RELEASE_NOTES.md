@@ -4,6 +4,9 @@
 
 ### Studio 3.2 development preview
 
+- The tools palette and Strudel side panels now use short transitions. Blueprint zoom follows the display and yields to gestures. Moving the playhead reuses unchanged note drawings.
+- 优化进阶工具、编辑页和 Strudel 侧栏切换。蓝图缩放跟随显示器刷新，手势可以随时接管。播放头移动时复用同页的音符绘制结果。
+
 - The Studio header reads the installed app version. 制作台顶部的版本号跟随安装包更新。
 
 - Mac builds now require Apple silicon and macOS 14+. Run the Skill and CLI in an arm64 terminal. Existing Studio projects remain readable. Playback, monitoring and recording share one audio adapter. The current SDK uses the new audio calls on version 27 and later.

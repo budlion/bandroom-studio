@@ -12,6 +12,24 @@ enum Ruler3 {
   }
 }
 
+/// Only the playhead and selection chrome change between notes. Keep the
+/// drawing inputs here so a transport tick never rescans every note on screen.
+struct LaneInk3: View, Equatable {
+  let revision: UUID
+  let track: UUID
+  let page: Range<Int>
+  let size: CGSize
+  let skin: StudioSkin
+  let english: Bool
+  let draw: (inout GraphicsContext, CGSize) -> Void
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.revision == b.revision && a.track == b.track && a.page == b.page
+      && a.size == b.size && a.skin == b.skin && a.english == b.english
+  }
+  var body: some View { Canvas(renderer: draw) }
+}
+
 struct LaneBook3: View {
   @Environment(\.studioSkin) private var skin
   @ObservedObject var d: Desk3
@@ -131,7 +149,9 @@ struct LaneBook3: View {
                 HStack(spacing: 0) {
                   trackHeader(p, i, narrow: narrow, pinned: pinned, style: style)
                     .frame(width: header, height: row)
-                  Canvas { ctx, size in
+                  LaneInk3(revision: d.revision, track: p.id, page: first..<(first + range),
+                    size: CGSize(width: width, height: row), skin: style,
+                    english: StudioLanguage.shared.english) { ctx, size in
                     var grid = Path()
                     for i in first...(first + range) {
                       let x = (clock.beats[i] - start) * scale
@@ -141,8 +161,11 @@ struct LaneBook3: View {
                     ctx.stroke(
                       grid, with: .color(gridColor.opacity(style.isLight ? 0.17 : 0.105)),
                       lineWidth: 0.65)
-                    let lo = p.notes.map(\.pitch).min() ?? 0
-                    let hi = p.notes.map(\.pitch).max() ?? 0
+                    var lo = p.notes.first?.pitch ?? 0, hi = lo
+                    for note in p.notes {
+                      lo = min(lo, note.pitch)
+                      hi = max(hi, note.pitch)
+                    }
                     for note in p.notes
                     where note.start + note.duration >= start && note.start < start + span {
                       let x = (note.start - start) * scale
@@ -173,7 +196,7 @@ struct LaneBook3: View {
                         Path(CGRect(x: (cue.beat - start) * scale, y: 0, width: 3, height: 7)),
                         with: .color(accent))
                     }
-                  }.frame(width: width, height: row).clipped().opacity(p.mute ? 0.25 : 1)
+                  }.equatable().frame(width: width, height: row).clipped().opacity(p.mute ? 0.25 : 1)
                     .background(
                       selected
                         ? color.opacity(candy ? 0.19 : 0.115)

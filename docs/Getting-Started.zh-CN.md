@@ -10,6 +10,12 @@
 
 宽窗口下，BANDROOM 下方的数字显示当前安装版本。演奏台和制作台都支持中英文。在制作台选「工程 → 设置 → 语言」。本项目独立开发，与参考手册的原发行方没有隶属关系。
 
+## 动画与直接操作
+
+打开「全部工具」后，点顶部「进阶工具」。用 ⇧⌘J 在编曲与 Strudel 间切换。隐藏草稿栏或检查器时，代码和光标位置会保留。在效果器蓝图缩放时直接拖动画布即可接管。琴键、推子、录音与播放头不会等待动画结束。
+
+如需立即切换，可在 Mac 或 iPad 的「辅助功能」里打开「减弱动态效果」。按下按钮仍有明暗反馈。[交互动效验证](Interaction-Motion.md)
+
 ## 文档
 
 [下载 Apple 芯片构建](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess) · [版本更新说明](../RELEASE_NOTES.md#unreleased) · [迭代计划](https://github.com/budlion/bandroom-studio/issues/1)

@@ -76,8 +76,9 @@ struct ExportOptions3: View {
   /// SwiftUI measures the grid before a legacy NSScrollView reserves its gutter.
   /// Place a real scroller beside the scrollable area so it cannot clip the last
   /// column. The NSClipView stays in charge of wheel and trackpad gestures.
-  private final class DirectoryScrollLink3 {
-    weak var scroll: NSScrollView?
+  @Observable private final class DirectoryScrollLink3 {
+    @ObservationIgnored weak var scroll: NSScrollView?
+    var content = CGRect.zero
   }
 
   private struct DirectoryMarker3: NSViewRepresentable {
@@ -96,6 +97,22 @@ struct ExportOptions3: View {
       return marker
     }
     func updateNSView(_ view: Marker, context: Context) {}
+  }
+
+  // Only this leaf observes the changing clip offset. Scrolling does not
+  // rebuild the search field, route checks or tool grid on every frame.
+  private struct DirectoryRail3: View {
+    let link: DirectoryScrollLink3
+    let tint: Color
+    var body: some View {
+      GeometryReader { viewport in
+        if link.content.height > viewport.size.height + 0.5 {
+          DirectoryScrollBar3(link: link, content: link.content, height: viewport.size.height, tint: tint)
+            .frame(width: 16, height: viewport.size.height)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+      }
+    }
   }
 
   private struct DirectoryScrollBar3: NSViewRepresentable {
@@ -159,7 +176,6 @@ struct ToolDirectory3: View {
   @State var advanced = false
   #if os(macOS)
     @State private var scrollLink = DirectoryScrollLink3()
-    @State private var contentFrame = CGRect.zero
   #endif
   private var search: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
   var body: some View {
@@ -232,24 +248,16 @@ struct ToolDirectory3: View {
             #if os(macOS)
             .background { DirectoryMarker3(link: scrollLink) }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("tools.viewport")) } action: {
-              contentFrame = $0
+              scrollLink.content = $0
             }
             #endif
         }.scrollDismissesKeyboard(.interactively)
+          .settle3(advanced, .panel, travel: 5)
           #if os(macOS)
           .coordinateSpace(.named("tools.viewport"))
           .scrollIndicators(.hidden)
           .padding(.trailing, 16)
-          .overlay {
-            GeometryReader { viewport in
-              if contentFrame.height > viewport.size.height + 0.5 {
-                DirectoryScrollBar3(link: scrollLink, content: contentFrame, height: viewport.size.height,
-                  tint: skin.accent)
-                  .frame(width: 16, height: viewport.size.height)
-                  .frame(maxWidth: .infinity, alignment: .trailing)
-              }
-            }
-          }
+          .overlay { DirectoryRail3(link: scrollLink, tint: skin.accent) }
           #else
           .scrollIndicators(.visible, axes: .vertical)
           .scrollIndicatorsFlash(onAppear: true)
@@ -257,7 +265,7 @@ struct ToolDirectory3: View {
           .onChange(of: search) { _, _ in proxy.scrollTo("tools.top", anchor: .top) }
           .onChange(of: advanced) { _, _ in proxy.scrollTo("tools.top", anchor: .top) }
       }
-    }.buttonStyle(.plain).padding(.horizontal, 18).padding(.vertical, 10)
+    }.buttonStyle(StudioPress3()).padding(.horizontal, 18).padding(.vertical, 10)
       .foregroundStyle(skin.text).background(skin.panel)
 
   }

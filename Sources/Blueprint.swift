@@ -152,8 +152,8 @@ struct Blueprint: View {
   @Environment(\.studioSkin) private var skin
   @ObservedObject var s: Studio
   @State private var camera = BlueprintViewport3()
-  @State private var flight: Task<Void, Never>?
-  @State private var destination: BlueprintViewport3?
+  @State private var flight: BlueprintFlight3?
+  private var destination: BlueprintViewport3? { flight?.end }
   @Environment(\.accessibilityReduceMotion) private var reduced
   @State private var positions = [String: CGPoint]()
   @State private var panStart: CGPoint?
@@ -212,10 +212,13 @@ struct Blueprint: View {
     return CGPoint(x: p.x + radius * zoom * (jack.send ? 1 : -1), y: p.y)
   }
   private func interrupt() {
+    if flight != nil { flight = nil }
+  }
+  private func frame(_ timestamp: CFTimeInterval) {
     guard let flight else { return }
-    flight.cancel()
-    self.flight = nil
-    destination = nil
+    let next = flight.sample(at: timestamp)
+    camera = next.camera
+    if next.finished { self.flight = nil }
   }
   private func moveCamera(to target: BlueprintViewport3, animated: Bool) {
     interrupt()
@@ -224,23 +227,7 @@ struct Blueprint: View {
       camera = target
       return
     }
-    let initial = camera
-    destination = target
-    // One short-lived clock updates both the Canvas cables and the interactive controls.
-    // A busy run loop skips frames instead of stretching the animation or queuing input.
-    let start = ProcessInfo.processInfo.systemUptime
-    flight = Task { @MainActor in
-      while !Task.isCancelled {
-        let t = (ProcessInfo.processInfo.systemUptime - start) / seconds
-        camera = initial.interpolated(to: target, fraction: t)
-        if t >= 1 {
-          destination = nil
-          flight = nil
-          return
-        }
-        do { try await Task.sleep(for: .milliseconds(16)) } catch { return }
-      }
-    }
+    flight = BlueprintFlight3(start: camera, end: target, began: CACurrentMediaTime(), duration: seconds)
   }
   private func fit(_ size: CGSize, animated: Bool = false) {
     guard size.width > 0, size.height > 0 else { return }
@@ -420,7 +407,11 @@ struct Blueprint: View {
           toolbar(.icons)
           toolbar(.minimal)
         }.frame(height: 44)
-        graph
+        graph.background {
+          if flight != nil {
+            BlueprintDisplay3(tick: frame).allowsHitTesting(false).accessibilityHidden(true)
+          }
+        }
         footer.settle3(edge?.endpoints, .selection, travel: 2)
       }.padding(.horizontal, short ? 6 : 8).padding(.vertical, 6)
     }.frame(idealWidth: 1180, maxWidth: .infinity, idealHeight: 740, maxHeight: .infinity)

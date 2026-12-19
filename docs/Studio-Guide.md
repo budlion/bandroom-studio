@@ -91,6 +91,12 @@ History follows the active editor. Finish recording first. Each performance styl
 
 Keep up to 40 steps in memory per history. A new edit after undo clears that history’s redo branch. Save a version for a lasting checkpoint. Navigation, auditioning, hardware routing, live sound, file writes and external effects cannot be reversed with these commands.
 
+## Motion and direct control
+
+The tools palette opens in place. Press **⇧⌘J** to move between the arrangement and Strudel. The editor keeps your draft and caret when you hide the file browser or inspector. In the pedal graph, grab the canvas during a zoom to take control immediately. Keys, faders, recording and the playhead follow your input and the audio clock.
+
+For immediate transitions, enable **Reduce Motion** in Accessibility settings on Mac or iPad. Pressed buttons still change brightness. [Interaction checks](Interaction-Motion.md) cover both settings.
+
 ## Play and arrange
 
 Choose **Play instruments** at the top right or under **Tone & FX**. You land on the instrument itself. Use **Library** to change instruments, **Studio** to return and the diagonal arrows to show the timeline. The performance desk has its own song. If the production instrument is already in that song it is selected automatically.
