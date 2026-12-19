@@ -170,7 +170,7 @@ struct StudioView3: View {
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
           .background(skin.base.ignoresSafeArea())
       } else if d.sheet == .rig {
-        RigSheet3(part: d.part, apply: d.apply) { d.sheet = nil }
+        RigSheet3(d: d) { d.sheet = nil }
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .background(skin.base.ignoresSafeArea())
       }

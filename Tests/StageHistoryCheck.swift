@@ -99,5 +99,69 @@ import Foundation
     try check(s.canRedo && !s.canUndo, "Empty take leaves redo available")
     for _ in 0..<45 { s.redo() }
     try check(!s.canRedo && s.song.bpm == 145 && s.undoStack.count == 40, "Forty-step redo limit")
+
+    try s.install(Song())
+    let base = s.song.rig
+    s.setStageTempo(110)
+    s.undo()
+    let alternate = GuitarRig.parallel
+    var draft = RigSession3(stage: s)
+    draft.edit(alternate)
+    try check(s.song.rig == base && draft.rig == alternate && s.canRedo, "Draft is isolated")
+    draft.step(false)
+    try draft.apply(to: s)
+    try check(s.canRedo && !s.canUndo && s.song.rig == base, "No net rig edit preserves stage redo")
+    draft.step(true)
+    draft.adjusting(true)
+    var adjusted = alternate
+    adjusted.output = 0.61
+    draft.edit(adjusted)
+    adjusted.output = 0.72
+    draft.edit(adjusted)
+    draft.adjusting(false)
+    draft.step(false)
+    try check(draft.rig == alternate, "One undo reverses an entire dial drag")
+    draft.adjusting(true)
+    draft.edit(adjusted)
+    draft.edit(alternate)
+    draft.adjusting(false)
+    try check(draft.canRedo, "Returning to initial dial position preserves local redo")
+    draft.step(true)
+    try draft.apply(to: s)
+    try check(s.song.rig == adjusted && s.undoStack.count == 1 && !s.canRedo, "One stage command")
+    s.undo()
+    try check(s.song.rig == base && s.canRedo, "Stage rig undo")
+    let expiredStage: Void? = try? draft.apply(to: s)
+    try check(expiredStage == nil && s.canRedo && draft.rig == adjusted, "Expired stage draft rejected")
+
+    let d = Desk3(exercise: Opus())
+    let initial = d.score
+    d.change { $0.name = "Rename for undo" }
+    d.history(false)
+    var graph = RigSession3(desk: d)
+    graph.edit(alternate)
+    graph.step(false)
+    try graph.apply(to: d)
+    try check(d.canRedo && !d.canUndo && d.score == initial, "No net rig edit preserves production redo")
+    graph.step(true)
+    graph.edit(adjusted)
+    try graph.apply(to: d)
+    try check(d.part.rig == adjusted && d.undo.count == 1 && !d.canRedo, "One production command")
+    d.history(false)
+    try check(d.score == initial && d.canRedo, "Production rig undo")
+    let expiredScore: Void? = try? graph.apply(to: d)
+    try check(expiredScore == nil && d.canRedo && graph.rig == adjusted, "Expired production draft rejected")
+
+    s.select(4, 0)
+    let delayed = s.voicePermissionHandler()
+    s.stop()
+    delayed(false)
+    try check(s.alert.isEmpty && !s.running, "An obsolete microphone permission reply is ignored")
+    let superseded = s.voicePermissionHandler()
+    let active = s.voicePermissionHandler()
+    superseded(false)
+    try check(s.alert.isEmpty, "A second permission request supersedes the first")
+    active(false)
+    try check(!s.alert.isEmpty && !s.running, "A current denial is reported")
   }
 }

@@ -237,7 +237,7 @@ final class Studio: ObservableObject {
   }
   private var workspaces = [Genre: Workspace]()
   private var auditionBase: (song: Song, track: Int)?
-  private var stageRevision = UUID()
+  private(set) var stageRevision = UUID()
   private let stageFolder: URL
   private let preferences: UserDefaults
   private let recoveryEnabled: Bool
@@ -548,6 +548,7 @@ final class Studio: ObservableObject {
     producing = false
   }
   func select(_ t: Int, _ b: Int) {
+    voiceRequest = nil
     pausePractice(exit: true)
     releaseAll()
     track = t
@@ -680,21 +681,32 @@ final class Studio: ObservableObject {
       stop()
       return
     }
-    AVCaptureDevice.requestAccess(for: .audio) { ok in
-      DispatchQueue.main.async {
-        guard !self.producing else { return }
-        if ok && self.track == 4 {
-          self.micBar =
-            (self.song.loop && !(self.song.lo...self.song.hi).contains(self.bar))
-            ? self.song.lo : self.bar
-          self.start(true)
-        } else if !ok {
-          self.alert = self.l("请在系统设置中允许麦克风", "Allow microphone access in Settings")
-        }
+    let complete = voicePermissionHandler()
+    AVCaptureDevice.requestAccess(for: .audio) { granted in
+      DispatchQueue.main.async { complete(granted) }
+    }
+  }
+  private var voiceRequest: UUID?
+  /// A permission prompt can outlive its recording, track or workspace.
+  func voicePermissionHandler() -> (Bool) -> Void {
+    let request = UUID(), revision = stageRevision
+    voiceRequest = request
+    return { [weak self] granted in
+      guard let self, self.voiceRequest == request else { return }
+      self.voiceRequest = nil
+      guard !self.producing, !self.running, self.track == 4, self.stageRevision == revision,
+        self.stageHistoryAvailable else { return }
+      guard granted else {
+        self.alert = self.l("请在系统设置中允许麦克风", "Allow microphone access in Settings")
+        return
       }
+      self.micBar = self.song.loop && !(self.song.lo...self.song.hi).contains(self.bar)
+        ? self.song.lo : self.bar
+      self.start(true)
     }
   }
   func stop(checkpoint: Bool = true) {
+    voiceRequest = nil
     let wasRecording = rec
     pausePractice(exit: true)
     timer?.invalidate()

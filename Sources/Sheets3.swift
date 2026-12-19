@@ -1,28 +1,15 @@
 import SwiftUI
 
 struct RigSheet3: View {
-  let part: Part3
-  let apply: (Part3) -> Void
+  @ObservedObject var d: Desk3
   let close: () -> Void
   @StateObject private var local = Studio(restore: false)
-  @State private var ready = false
   var body: some View {
-    Group {
-      if ready { Blueprint(s: local) }
-      else { Color.clear }
-    }.onAppear {
-      local.song.rig = part.rig
-      local.song.automation = false
-      local.sheet = "blueprint"
-      ready = true
-    }.onChange(of: local.sheet) { _, value in
-      if value.isEmpty {
-        var p = part
-        p.rig = local.song.rig
-        apply(p)
-        close()
+    Blueprint(s: local, desk: d, close: close)
+      .onChange(of: d.device, initial: true) { _, uid in
+        local.audio.chooseOutput(uid) { try AudioPort3.route($0, to: uid) }
       }
-    }.onDisappear { local.stop() }
+      .onDisappear { local.stop() }
   }
 }
 struct Script3: View {

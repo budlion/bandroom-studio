@@ -97,7 +97,7 @@ struct LessonExercise3: View {
         switch lesson {
         case .compare: RigCompare3(d: d)
         case .pedals:
-          RigSheet3(part: d.part, apply: d.apply) { panel = false }
+          RigSheet3(d: d) { panel = false }
         case .strudel:
           VStack {
             Button(tr("关闭", "Close")) { panel = false }.frame(maxWidth: .infinity, alignment: .trailing)
