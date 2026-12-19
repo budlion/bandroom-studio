@@ -1,6 +1,6 @@
 # Studio 3.2 · Commands and editing sessions
 
-19 December 2026 · [Review and alternatives](https://github.com/budlion/bandroom-studio/issues/12) · [Previous review](Architecture-Review-2026-12-19.md) · [Verification](Verification.md)
+19 December 2026 · [Review and alternatives](https://github.com/budlion/bandroom-studio/issues/12) · [Previous review](Architecture-Review-2026-12-19.md) · [Verification](Verification.md) · [Bilingual PDF](pdf/Bandroom-Studio-Architecture-3.2.pdf)
 
 ## Decision
 
@@ -55,3 +55,11 @@ Strudel remains a built-in workspace because its host owns track identity, previ
 每个编辑器使用自己的历史。蓝图内部的撤销不会写进外层工程。切换作品时先存旧版，存档失败或期间发生新编辑就保留当前作品。编曲与控制使用独立的版本标识。循环变化不会触发音频重算，但会让旧的控制请求失效。
 
 脚本和插件必须经过宿主校验才能写入。Strudel 保留内置工作区，来源不匹配时默认写入新轨。下一轮先实测大录音的内存占用、声卡回调时限和多设备切换，再决定是否拆存媒体、调整 DSP 或拆分独立构建模块。
+
+## Platform boundary
+
+Mac builds require Apple silicon. The Xcode target, build host and packaged executable are checked separately. A Swift compile guard catches an accidental architecture override. The iOS deployment target remains 17.
+
+`AudioEngineAPI3` centralizes node connections, timed playback and access to the Mac input/output unit. With Xcode 27, system versions 27 and later use the throwing connection and playback methods and scoped unit access. The three older calls live inside a private adapter for earlier systems or SDKs. Remove that adapter when both the deployment and compiler minimums allow it.
+
+Only test builds can read complete history arrays. Production editors query the active command and issue a change through the session, including loop changes. No migration of the saved score or live message schema is required.

@@ -1,8 +1,14 @@
 # Verifying Bandroom Studio
 
-Run the checks on a Mac with a logged-in desktop, full Xcode selected, the iOS Simulator platform and Python 3. Install qpdf to include PDF syntax checks. Without qpdf, the repository check only checks PDF headers. Use a clean checkout with the proposed changes committed and the base commit available locally. The documentation comparison reads the committed diff, while Xcode compiles files on disk.
+Run the checks on an Apple silicon Mac with a logged-in desktop, full Xcode selected, the iOS Simulator platform and Python 3. Install qpdf to include PDF syntax checks. Without qpdf, the repository check only checks PDF headers. Use a clean checkout with the proposed changes committed and the base commit available locally. The documentation comparison reads the committed diff, while Xcode compiles files on disk.
 
 [Dated integration report](Verification-2026-12-18.md) · [Engineering supplement](pdf/Bandroom-Engineering-Review-2026-12-18.pdf)
+
+## Native build and API checks
+
+Run `bash Tests/native-mac.sh` in an arm64 terminal. Run it again with the extracted Mac app path. It must reject a missing or false native requirement and any additional architecture. The verification builds treat Swift warnings as errors on macOS 14 and iOS 17 deployment targets. The standalone suites specify arm64 and macOS 14 explicitly. Only tests can inspect the full undo and redo stacks.
+
+Use a current Xcode SDK to check both deployment targets and the latest availability paths. Include all app sources, including the Mac command entry point. Test scrolling on short windows, confirmation and cancellation in note editing, scene and reverb panels, and monitoring, playback and recording on a connected interface.
 
 ## History regression
 
@@ -27,7 +33,7 @@ Each run creates a fresh `bandroom-gate.*` directory in the chosen parent and pr
 | Documentation bundle | `python3 -I scripts/check-bundle.py --self-test` | A missing local link fails, staged links resolve, and a second pass leaves the result unchanged. |
 | Release verification | `bash scripts/verify.sh --with-ios` | macOS and generic iOS Simulator Release builds succeed and the checks below finish. |
 | Appearance | `bash Tests/studio3.sh --themes` | The default is purple. Nine skins differ, restoring a skin restores its colors, and switching skins preserves the session. Compare the screenshots under `themes/`. |
-| Packaging | `bash scripts/package.sh 3.0.0-dev.1 "$work/packages"` | Three archives and `SHA256SUMS` are present in a fresh directory. The package check verifies architecture, assets, archive integrity and an export via the extracted Skill. |
+| Packaging | `bash scripts/package.sh 3.2.0-dev.1 "$work/packages"` | Three archives and `SHA256SUMS` are present in a fresh directory. The package check verifies architecture, assets, archive integrity and an export via the extracted Skill. |
 
 The gate builds unsigned artifacts locally. It creates no release or tag. The simulator build checks compilation. Launch the app separately for touch, layout and playback checks.
 

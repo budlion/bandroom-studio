@@ -59,7 +59,8 @@ def main():
         "README.md", "docs/Getting-Started.zh-CN.md", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md",
         "Art/Ensemble.dat", "Art/Ensemble.json", "Art/SpaceIR.wav", "Art/Yanyu.json",
         "Art/Jade.json", "Art/Stars.csv", "Art/Chamber-Pulse.plugin.json", "Bandroom.xcodeproj/project.pbxproj",
-        "bandroom-studio/SKILL.md", "bandroom-studio/scripts/bandroom", "scripts/verify.sh",
+        "bandroom-studio/SKILL.md", "bandroom-studio/scripts/bandroom", "scripts/verify.sh", "Tests/native-mac.sh", "Config/MacInfo.plist",
+        "docs/pdf/Bandroom-Studio-Architecture-3.2.pdf",
         "docs/pdf/Bandroom-Studio-Architecture-zh-CN.pdf",
         "docs/pdf/Bandroom-Studio-Guide-en.pdf", "docs/pdf/Bandroom-Studio-Guide-zh-CN.pdf",
     }

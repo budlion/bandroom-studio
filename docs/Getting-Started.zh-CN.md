@@ -6,19 +6,19 @@
 
 ![《烟雨渡 · 江月》的 13 轨编配与混音台](images/Mixer.png)
 
-**开发版** · macOS 14+ · iOS / iPadOS 17+ · SwiftUI、AVFoundation、CoreMIDI、Accelerate、JavaScriptCore
+**3.2 开发版** · Apple 芯片 Mac · macOS 14+ · iOS / iPadOS 17+ · SwiftUI、AVFoundation、CoreMIDI、Accelerate、JavaScriptCore
 
 演奏台和制作台都支持中英文。在制作台选「工程 → 设置 → 语言」。本项目独立开发，与参考手册的原发行方没有隶属关系。
 
 ## 文档
 
-[下载正式版 3.0.0](https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0) · [版本更新说明](../RELEASE_NOTES.md#正式版-300) · [迭代计划](https://github.com/budlion/bandroom-studio/issues/1)
+[下载 Apple 芯片构建](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess) · [版本更新说明](../RELEASE_NOTES.md#unreleased) · [迭代计划](https://github.com/budlion/bandroom-studio/issues/1)
 
 [中文使用手册](pdf/Bandroom-Studio-Guide-zh-CN.pdf) · [English user guide](pdf/Bandroom-Studio-Guide-en.pdf) · [系统架构报告](pdf/Bandroom-Studio-Architecture-zh-CN.pdf)
 
 两本 PDF 手册的页码一致。第 3 页从示范曲开始导出，第 10 页讲解双吉他并联，第 12 页介绍两路混响与实测音乐厅，第 17 页演示如何让 Agent 预览并提交修改。架构报告介绍工程模型、时间映射、信号路径、恢复机制与测试范围。
 
-本页介绍[正式版 3.0.0](../RELEASE_NOTES.md#正式版-300)之后的开发版。2026 年 12 月 18 日仓库中的 PDF 手册和界面截图保留了较早的操作入口。当前工作区、录音和试听步骤见下文。
+3.2 仅支持 Apple 芯片 Mac，命令行也需要原生 arm64 终端。登录 GitHub 后选择成功的 3.2 主干构建，在构建产物中解压带有 `macOS-arm64` 的包。旧工程可直接读取。2026 年 12 月 18 日仓库中的 PDF 手册和界面截图保留了较早的操作入口。当前工作区、录音和试听步骤见下文。
 
 [调整布局](#横屏与超宽屏) · [四小节跟录](#跟着工程录四小节) · [效果器对比](#在伴奏里对比两套效果器) · [Strudel 试听](#将-strudel-乐句写入新轨)
 
@@ -303,7 +303,7 @@ studio.curve(violin, "expression", [[0, 0.45], [3, 1]], "smooth")
 
 ## 自动构建与发行
 
-在 [Actions](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml) 中选择成功的主分支运行，可下载压力测试报告、未签名的通用 Mac 构建、arm64 版 iOS 模拟器构建以及文档与 Agent 技能包。版本标签触发发行草稿。校验方式见[发行说明](RELEASING.md)。
+在 [Actions](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml) 中选择成功的主分支运行，可下载压力测试报告、未签名的 Mac arm64 构建、arm64 版 iOS 模拟器构建以及文档与 Agent 技能包。版本标签触发发行草稿。校验方式见[发行说明](RELEASING.md)。
 
 ## 许可
 

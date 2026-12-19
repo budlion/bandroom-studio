@@ -1,4 +1,6 @@
-# 制作台 3.0
+# 制作台 3.2
+
+先检查 `uname -m` 输出为 `arm64`，再运行 `"$BR" capabilities`。若看到 `Run Bandroom in a native Apple silicon terminal.`，请改用 Apple 芯片 Mac 上的原生终端。启动失败时不会发送任何制作命令。
 
 使用 `"$BR" studio --help`。制作台的轨序和小节从 0 开始，时间是绝对四分拍。音轨 ID 是 UUID，乐器号只是音色选择。优先按名称查找轨序并核对 ID。分轨示例见 [双吉他](duet.js)。
 

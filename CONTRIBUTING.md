@@ -12,7 +12,7 @@ Read [the test cases](docs/Verification.md). From a clean candidate branch run `
 
 ## Build and test
 
-Use a Mac with full Xcode selected for command-line builds and Python 3 available. Open [Bandroom.xcodeproj](Bandroom.xcodeproj) and choose **Bandroom** for macOS 14+ or **BandroomMobile** for iOS 17+. Both targets share [Sources](Sources) and [Art](Art).
+Use an Apple silicon Mac, a native arm64 terminal, full Xcode selected for command-line builds and Python 3. Run `bash Tests/native-mac.sh` to check your environment. Keep Swift warnings clean on both targets. Regenerate the checked-in Xcode project after changing `project.yml` and include `Config/MacInfo.plist` when staging a build. Open [Bandroom.xcodeproj](Bandroom.xcodeproj) and choose **Bandroom** for macOS 14+ or **BandroomMobile** for iOS 17+. Both targets share [Sources](Sources) and [Art](Art).
 
 Run the macOS checks from the repository root.
 

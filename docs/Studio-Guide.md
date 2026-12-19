@@ -10,7 +10,7 @@ Press **Space** to play or stop a project on the Mac. Choose **Project → Setti
 
 Both PDF guides use the same page numbers. Start on page 3 to export your first mix, page 10 to route two guitars, page 12 to blend room and hall reverb, or page 17 to preview and apply agent edits. The architecture report covers project data, timing, signal flow, recovery and test coverage.
 
-This guide covers the development build after [3.0.0](../RELEASE_NOTES.md#version-300). The PDF guides and screenshots in the 2026-12-18 repository snapshot show earlier controls. Follow the steps below for the current workspace, recording and previews.
+Studio 3.2 runs on Apple silicon Macs with macOS 14 or later, and on iOS or iPadOS 17 or later. Use a native arm64 terminal for the Mac command line. Existing projects keep the same format. The PDF guides and screenshots in the 2026-12-18 repository snapshot show earlier controls. Follow the steps below for the current workspace, recording and previews.
 
 ## Find a tool
 
@@ -307,7 +307,7 @@ Run `./scripts/verify.sh --with-ios` for the [CI checks](../.github/workflows/ci
 
 ## Continuous delivery
 
-Open [Actions](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml) and select a successful main-branch run. Its artifacts include a stress report, an unsigned universal Mac build, an arm64 iOS Simulator build and a documentation bundle with the agent skill. See the [release guide](RELEASING.md) for checksum verification and the version-tag workflow. The simulator package cannot run on a physical iPhone.
+Open [Actions](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml) and select a successful main-branch run. Its artifacts include a stress report, an unsigned arm64 Mac build for Apple silicon, an arm64 iOS Simulator build and a documentation bundle with the agent skill. See the [release guide](RELEASING.md) for checksum verification and the version-tag workflow. The simulator package cannot run on a physical iPhone.
 
 ## Licensing
 

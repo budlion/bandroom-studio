@@ -1,7 +1,7 @@
 ![Bandroom Studio](docs/images/Bandroom.svg)
 
 <p align="center">
-  <a href="https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0"><strong>Download 3.0.0</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess"><strong>Apple silicon builds</strong></a> &nbsp; · &nbsp;
   <a href="docs/Studio-Guide.md">User guide</a> &nbsp; · &nbsp;
   <a href="docs/Getting-Started.zh-CN.md">Simplified Chinese</a> &nbsp; · &nbsp;
   <a href="RELEASE_NOTES.md">Release notes</a>
@@ -13,7 +13,7 @@ Bandroom Studio is a music workstation for Mac, iPad and iPhone. Play a part on 
 
 ## Learn on a four-bar score
 
-In a build from this branch, **All tools** (⌘K) finds editors by name. Tap the light bulb for a short listening tip. To start a lesson, open **Learn** or press **⇧⌘L**. Count the first four beats, solo the guitar, then fill the gap in the piano part. Use **Original** to hear what changed. [Sixteen short lessons](docs/Studio-Guide.md#practice-without-changing-a-project) take you from that first bar to recording, effects and arrangement plug-ins. Your own project stays open underneath. The 3.0.0 download predates these lessons.
+In a build from this branch, **All tools** (⌘K) finds editors by name. Tap the light bulb for a short listening tip. To start a lesson, open **Learn** or press **⇧⌘L**. Count the first four beats, solo the guitar, then fill the gap in the piano part. Use **Original** to hear what changed. [Sixteen short lessons](docs/Studio-Guide.md#practice-without-changing-a-project) take you from that first bar to recording, effects and arrangement plug-ins. Your own project stays open underneath.
 
 ## One canon, two arrangements
 
@@ -36,7 +36,7 @@ In **Jade Steps**, open **Project → Advanced →** [AI Arrange](docs/Studio-Gu
 
 [Audio interfaces and MIDI](docs/Studio-Guide.md#connect-an-audio-interface-or-midi-keyboard) · [Themes](docs/Studio-Guide.md#pick-a-theme) · [Scripting](docs/Studio-Guide.md#write-your-own-part) · [Agent skill](bandroom-studio/SKILL.md)
 
-**Strudel** · Open **Project → Advanced → Strudel workspace** and try the piano and drums example. Change the last note and listen to two cycles. Add the parts, switch back with ⇧⌘J and update the same tracks. The workspace is in the development build. In 3.0.0, open Project → Script editor → Strudel. [Supported patterns](docs/Strudel.md) · [3.0.0 release notes](RELEASE_NOTES.md#version-300)
+**Strudel** · Open **Project → Advanced → Strudel workspace** and try the piano and drums example. Change the last note and listen to two cycles. Add the parts, switch back with ⇧⌘J and update the same tracks. [Supported patterns](docs/Strudel.md) · [Workspace architecture](docs/Architecture-3.2.md)
 
 **Undo an edit** · Press ⌘Z, then ⇧⌘Z to bring it back. [How history works](docs/Studio-Guide.md#undo-and-redo) covers Studio, the performance desk, pedal graphs, drafts and settings.
 
@@ -46,7 +46,7 @@ In **Jade Steps**, open **Project → Advanced →** [AI Arrange](docs/Studio-Gu
 
 ## Build and run
 
-The [Mac download](https://github.com/budlion/bandroom-studio/releases/tag/v3.0.0) is unsigned and requires macOS 14 or later. The mobile download is for the arm64 iOS Simulator. To run on an iPhone or iPad, choose your signing team in Xcode and a device running iOS 17 or later.
+Bandroom 3.2 requires an Apple silicon Mac with macOS 14 or later. Sign in to GitHub and choose the latest successful [3.2 build](https://github.com/budlion/bandroom-studio/actions/workflows/ci.yml?query=branch%3Amain+is%3Asuccess). Download its Bandroom Studio artifact and open the unsigned `macOS-arm64` archive. [Verify the checksums](docs/RELEASING.md#verify-a-preview) before opening the app. The mobile download is for the arm64 iOS Simulator. To run on an iPhone or iPad, choose your signing team in Xcode and a device running iOS 17 or later.
 
 ```sh
 git clone https://github.com/budlion/bandroom-studio.git
