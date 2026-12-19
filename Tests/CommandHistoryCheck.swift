@@ -42,6 +42,37 @@ import SwiftUI
     transport.history(false)
     try check(transport.loop == selection, "Undo an edit restores its original loop")
 
+    #if os(macOS)
+      let live = Desk3(exercise: source)
+      func remote(_ action: String, _ token: UUID) throws -> [String: Any] {
+        try live.remote(["action": action, "revision": token.uuidString])
+      }
+      let empty = live.controlRevision
+      try check((try? remote("studioUndo", empty)) == nil && (try? remote("studioRedo", empty)) == nil &&
+        (try? remote("studioSave", empty)) == nil, "Agent rejects empty history and absent storage")
+      live.update { $0.title = "Keep this edit" }
+      let music = live.revision
+      live.setLoop(selection)
+      let control = live.controlRevision
+      let status = try live.remote(["action": "studioStatus"])
+      try check(control != music && status["revision"] as? String == control.uuidString &&
+        status["scoreRevision"] as? String == music.uuidString && status["projectID"] as? String == source.id.uuidString &&
+        status["canUndo"] as? Bool == true && status["canRedo"] as? Bool == false &&
+        (try? remote("studioUndo", music)) == nil, "Loop invalidates stale Agent requests without changing music")
+      _ = try remote("studioUndo", control)
+      try check(live.loop == nil && live.canRedo && live.revision == music &&
+        (try? remote("studioUndo", control)) == nil && live.score.title == "Keep this edit",
+        "Replaying loop undo cannot undo an earlier music edit")
+      live.beginEdit()
+      try check((try? remote("studioRedo", live.controlRevision)) == nil && live.isGrouping,
+        "Agent cannot interrupt an active gesture")
+      live.endEdit()
+      let afterUndo = live.controlRevision
+      _ = try remote("studioRedo", afterUndo)
+      try check(live.loop == selection && live.revision == music && live.controlRevision != afterUndo &&
+        (try? remote("studioRedo", afterUndo)) == nil, "Loop redo is also guarded")
+    #endif
+
     let desk = Desk3(exercise: source)
     let originalRevision = desk.revision
     desk.focus = source.parts[1].id
@@ -146,5 +177,40 @@ import SwiftUI
     saved.history(true)
     saved.save(now: true)
     try check(store.load()?.0 == saved.score && saved.score.title == "Stored change", "Saved redo survives reopening")
+
+    // Flush this vault and then all its already-enqueued main-thread callbacks.
+    func drain(_ vault: Vault3) throws {
+      vault.io.sync {}
+      var done = false
+      DispatchQueue.main.async { done = true }
+      let deadline = Date().addingTimeInterval(3)
+      while !done && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.005)) }
+      guard done else { throw OpusError("Timed out delivering a save result") }
+    }
+    let original = saved.score
+    let limited = Vault3(dir, byteLimit: 1)
+    let failed = Desk3(vault: limited)
+    failed.update { $0.title = "Unsaved work" }
+    let old = failed.score, token = failed.controlRevision
+    failed.replaceProject(other)
+    try drain(limited)
+    try check(!failed.error.isEmpty && failed.score == old && failed.controlRevision == token &&
+      failed.undo == [original] && limited.load()?.0 == original, "Failed archive preserves work, history and last good file")
+
+    saved.replaceProject(other)
+    saved.update { $0.title = "Edited during save" }
+    try drain(store)
+    try check(saved.score.title == "Edited during save" && saved.score.id == original.id,
+      "Late archive cannot overwrite a newer edit")
+    let beforeSwitch = saved.score
+    saved.replaceProject(other)
+    try check(saved.score == beforeSwitch, "Previous project stays visible until its version is durable")
+    try drain(store)
+    let versions = store.versions().compactMap { try? Opus.read(Files3.read($0)) }
+    try check(saved.score == other && versions.contains(beforeSwitch),
+      "Only successful archive permits replacement")
+    saved.history(false)
+    try check(saved.score == beforeSwitch, "Switching projects remains one undoable command")
+    saved.save(now: true)
   }
 }

@@ -99,7 +99,9 @@
           ]
         }
         return [
-          "ok": true, "revision": revision.uuidString, "title": score.title,
+          "ok": true, "revision": controlRevision.uuidString, "title": score.title,
+          "scoreRevision": revision.uuidString, "projectID": score.id.uuidString,
+          "canUndo": canUndo, "canRedo": canRedo, "looping": loop != nil,
           "bars": score.bars.count, "at": at, "playing": playing, "tracks": rows,
         ]
       }
@@ -109,7 +111,8 @@
         return state()
       }
       guard !modal else { throw OpusError("请先退出正在使用的编辑面板") }
-      guard expected == revision.uuidString else { throw OpusError("版本冲突，请重新读取 studioStatus") }
+      guard !isGrouping else { throw OpusError("请先结束正在进行的编辑") }
+      guard expected == controlRevision.uuidString else { throw OpusError("版本冲突，请重新读取 studioStatus") }
       switch action {
       case "studioTrack":
         guard let i = msg["track"] as? Int, score.parts.indices.contains(i) else {
@@ -122,7 +125,7 @@
         let bytes = try JSONEncoder().encode(p)
         guard bytes.count < 1_900_000 else { throw OpusError("轨道过大，请使用本地工程文件") }
         return [
-          "ok": true, "revision": revision.uuidString,
+          "ok": true, "revision": controlRevision.uuidString,
           "part": try JSONSerialization.jsonObject(with: bytes),
         ]
       case "studioPreview", "studioApply":
@@ -135,16 +138,22 @@
         for op in edits { try op.edit(&s) }
         _ = try s.checked()
         let changes = s.differences(score)
-        if action == "studioApply" { install(s, action: .agent) }
+        if action == "studioApply" { try commit(.score(s, .agent)) }
         var reply = state()
         reply["changes"] = changes
         return reply
       case "studioPlay":
         if let q = msg["at"] as? Double { seek(q) }
         bounce("play")
-      case "studioUndo": history(false)
-      case "studioRedo": history(true)
-      case "studioSave": save(version: true)
+      case "studioUndo", "studioRedo":
+        guard try commit(.history(forward: action == "studioRedo")) else {
+          throw OpusError("没有对应的历史记录，请重新读取 studioStatus")
+        }
+      case "studioSave":
+        guard save(version: true) else { throw OpusError("当前会话无法保存版本") }
+        var reply = state()
+        reply["saveStatus"] = "queued"
+        return reply
       default: throw Failure.invalid
       }
       return state()
