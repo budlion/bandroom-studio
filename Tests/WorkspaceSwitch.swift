@@ -49,7 +49,7 @@ import QuartzCore
       // default opaque material. Exercise both desks and the original title.
       @MainActor func checkTitle(_ skin: StudioSkin, _ whereShown: String) {
         let titles = window.titlebarAccessoryViewControllers.compactMap { $0 as? StudioTitle3 }
-        require(window.title == "Bandroom" && window.titlebarAppearsTransparent
+        require(window.title == "Bandroom" && window.titleVisibility == .hidden && window.titlebarAppearsTransparent
           && window.backgroundColor.usingColorSpace(.sRGB) == NSColor(skin.base).usingColorSpace(.sRGB)
           && titles.count == 1 && titles[0].view.window === window
           && titles[0].label.textColor?.usingColorSpace(.sRGB) == NSColor(skin.titleInk).usingColorSpace(.sRGB),

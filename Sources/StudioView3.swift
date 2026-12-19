@@ -7,6 +7,11 @@ import UniformTypeIdentifiers
     private final class Strip: NSView {
       override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
+    // A Window scene owns the default title and may restore it after an AppKit update.
+    static var defaultItem: ToolbarDefaultItemKind? {
+      if #available(macOS 15, *) { return .title }
+      return nil
+    }
     let label = NSTextField(labelWithString: "Bandroom")
     override func loadView() {
       label.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
@@ -33,6 +38,12 @@ import UniformTypeIdentifiers
       let ink = NSColor(skin.titleInk)
       if title.label.textColor != ink { title.label.textColor = ink }
       if window.titleVisibility != .hidden { window.titleVisibility = .hidden }
+      if #unavailable(macOS 15) {
+        // macOS 14 lacks the SwiftUI title item. Finish after the scene commits its toolbar.
+        DispatchQueue.main.async { [weak window] in
+          if let window, window.titleVisibility != .hidden { window.titleVisibility = .hidden }
+        }
+      }
     }
   }
 
@@ -110,6 +121,7 @@ struct Root3: View {
         // The SwiftUI scene reapplies its own title bar material after NSView updates.
         // Keep it transparent so the palette reaches the entire native bar on both desks.
         .toolbarBackground(Color.clear, for: .windowToolbar)
+        .toolbar(removing: StudioTitle3.defaultItem)
       #endif
       .onAppear { s.desk = d }
       .onChange(of: phase) { _, value in
