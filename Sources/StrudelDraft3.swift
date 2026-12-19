@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Device-local working copies. Neither the project, the undo stack nor an agent
+/// Device-local working copies. Neither the project, its undo stack nor an agent
 /// receives an uncommitted draft. Code is stored separately from cursor metadata.
 @MainActor final class StrudelDrafts3: ObservableObject {
   struct Item: Identifiable, Codable {
@@ -16,6 +16,43 @@ import SwiftUI
     let selected: UUID
   }
 
+  // Only the inverse of a removal retains text. History never enters index.plist.
+  // Native editors own their keystrokes independently from document operations.
+  private enum Edit {
+    case insert(Item, String, Int)
+    case remove(UUID, activate: UUID)
+    case rename(UUID, String)
+    case bar(UUID, Int)
+    case cycles(UUID, Int)
+  }
+  @Published private var past = [Edit]()
+  @Published private var future = [Edit]()
+  var canUndo: Bool { !storageBlocked && !past.isEmpty }
+  var canRedo: Bool { !storageBlocked && !future.isEmpty }
+  var undoLabel: String { actionLabel(past.last, redo: false) }
+  var redoLabel: String { actionLabel(future.last, redo: true) }
+
+  private func actionLabel(_ edit: Edit?, redo: Bool) -> String {
+    let target: String
+    let operation: String
+    switch edit {
+    case .insert(let item, _, _):
+      operation = redo ? tr("新增草稿", "add draft") : tr("删除草稿", "delete draft")
+      target = item.name
+    case .remove(let id, _):
+      operation = redo ? tr("删除草稿", "delete draft") : tr("新增草稿", "add draft")
+      target = items.first { $0.id == id }?.name ?? ""
+    case .rename(let id, _), .bar(let id, _), .cycles(let id, _):
+      if case .rename = edit { operation = tr("草稿改名", "rename draft") }
+      else if case .bar = edit { operation = tr("起始小节", "start bar") }
+      else { operation = tr("周期数", "cycle count") }
+      target = items.first { $0.id == id }?.name ?? ""
+    case nil:
+      return redo ? tr("重做草稿操作", "Redo draft action") : tr("撤销草稿操作", "Undo draft action")
+    }
+    return (redo ? tr("重做", "Redo ") : tr("撤销", "Undo ")) + operation + " · " + target
+  }
+
   @Published private(set) var items: [Item] = []
   @Published private(set) var selected = UUID()
   @Published private(set) var needsExport = false
@@ -28,12 +65,25 @@ import SwiftUI
         error = Self.sizeMessage
         return
       }
+      if !future.isEmpty { future.removeAll() }
       codeChanged = true
       schedule()
     }
   }
-  @Published var bar = 0 { didSet { if bar != oldValue { schedule() } } }
-  @Published var cycles = 1 { didSet { if cycles != oldValue { schedule() } } }
+  @Published var bar = 0 {
+    didSet {
+      guard !restoring, bar != oldValue else { return }
+      record(.bar(selected, oldValue))
+      schedule()
+    }
+  }
+  @Published var cycles = 1 {
+    didSet {
+      guard !restoring, cycles != oldValue else { return }
+      record(.cycles(selected, oldValue))
+      schedule()
+    }
+  }
   @Published var position = StrudelPosition3() {
     didSet { if position != oldValue { schedule() } }
   }
@@ -81,29 +131,116 @@ import SwiftUI
     next[i].bar = min(lastBar, max(0, bar))
     next[i].cycles = min(64, max(1, cycles))
     next[i].position = position
-    // Publish a new immutable text body first, then atomically point the index at it.
-    // Cursor moves rewrite only the small index. A failed commit leaves the last pair intact.
-    let replacement = codeChanged ? UUID() : nil
-    let previous = items[i].sourceID
+    let old = items[i].sourceID
+    guard publish(next, selected: selected, writing: codeChanged ? text : nil) else { return }
+    if codeChanged, let old { try? FileManager.default.removeItem(at: sourceURL(old)) }
+    codeChanged = false
+    dirty = false
+  }
+
+  /// Publish a new immutable text body first, then atomically point the index at it.
+  /// Cursor moves and metadata edits rewrite only the small index. A failed commit
+  /// leaves the old pair and the undo/redo lists intact.
+  private func publish(_ next: [Item], selected id: UUID, writing contents: String?) -> Bool {
+    guard let i = next.firstIndex(where: { $0.id == id }) else { return false }
+    var committed = next
+    let replacement = contents == nil ? nil : UUID()
     do {
       try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-      if let replacement {
-        try Data(text.utf8).write(to: sourceURL(replacement), options: .atomic)
-        next[i].sourceID = replacement
+      if let replacement, let contents {
+        try Data(contents.utf8).write(to: sourceURL(replacement), options: .atomic)
+        committed[i].sourceID = replacement
       }
-      let bytes = try PropertyListEncoder().encode(Index(items: next, selected: selected))
+      let bytes = try PropertyListEncoder().encode(Index(items: committed, selected: id))
       try bytes.write(to: indexURL, options: .atomic)
-      items = next
-      if replacement != nil, let previous { try? FileManager.default.removeItem(at: sourceURL(previous)) }
+      items = committed
       if needsExport { error = "" }
       needsExport = false
-      codeChanged = false
-      dirty = false
+      return true
     } catch {
       if let replacement { try? FileManager.default.removeItem(at: sourceURL(replacement)) }
       needsExport = true
       self.error = tr("草稿未保存，请先导出。", "Draft not saved. Export a copy first.")
+      return false
     }
+  }
+
+  private func record(_ inverse: Edit) {
+    guard projectID != nil, !storageBlocked else { return }
+    past.append(inverse)
+    if past.count > 40 { past.removeFirst() }
+    future.removeAll()
+  }
+  func undo() {
+    guard let edit = past.last, let inverse = apply(edit) else { return }
+    past.removeLast()
+    future.append(inverse)
+  }
+  func redo() {
+    guard let edit = future.last, let inverse = apply(edit) else { return }
+    future.removeLast()
+    past.append(inverse)
+  }
+
+  /// Derive the inverse from the live document. Undoing a creation after typing
+  /// must allow redo to restore the latest text and position, even without the file
+  /// originally imported from another app.
+  private func apply(_ edit: Edit) -> Edit? {
+    guard projectID != nil, !storageBlocked else { return nil }
+    if codeChanged { dirty = true } // Include the untouched seed on the first edit.
+    flush()
+    guard !dirty else { return nil }
+    var next = items
+    let activate: UUID
+    let inverse: Edit
+    var inserted: String?
+    var removed: UUID?
+    switch edit {
+    case .insert(let item, let contents, let at):
+      guard canAdd, (0...next.count).contains(at), !next.contains(where: { $0.id == item.id }) else { return nil }
+      next.insert(item, at: at)
+      inserted = contents
+      activate = item.id
+      inverse = .remove(item.id, activate: selected)
+    case .remove(let id, let other):
+      guard canDelete, let i = next.firstIndex(where: { $0.id == id }) else { return nil }
+      let item = next.remove(at: i)
+      guard let contents = source(item) else { return nil }
+      removed = item.sourceID
+      activate = other
+      inverse = .insert(item, contents, i)
+    case .rename(let id, let name):
+      guard let i = next.firstIndex(where: { $0.id == id }) else { return nil }
+      inverse = .rename(id, next[i].name)
+      next[i].name = name
+      activate = id
+    case .bar(let id, let value):
+      guard let i = next.firstIndex(where: { $0.id == id }) else { return nil }
+      inverse = .bar(id, next[i].bar)
+      next[i].bar = min(lastBar, max(0, value))
+      activate = id
+    case .cycles(let id, let value):
+      guard let i = next.firstIndex(where: { $0.id == id }) else { return nil }
+      inverse = .cycles(id, next[i].cycles)
+      next[i].cycles = value
+      activate = id
+    }
+    guard let item = next.first(where: { $0.id == activate }),
+      let contents = inserted ?? source(item),
+      publish(next, selected: activate, writing: inserted) else { return nil }
+    restore(item, contents)
+    if let removed { try? FileManager.default.removeItem(at: sourceURL(removed)) }
+    error = ""
+    return inverse
+  }
+
+  private func source(_ item: Item) -> String? {
+    if item.id == selected { return text }
+    guard let contents = body(item) else {
+      error = tr("这份草稿无法读取。请保留当前内容。", "Unable to read the requested draft. Your current text is intact.")
+      return nil
+    }
+    return contents
   }
 
   private func restore(_ item: Item, _ contents: String) {
@@ -132,9 +269,16 @@ import SwiftUI
     flush()
     lastBar = max(0, project.bars.count - 1)
     if projectID == project.id {
-      if bar > lastBar { bar = lastBar }
+      if bar > lastBar {
+        restoring = true
+        bar = lastBar
+        restoring = false
+        schedule()
+      }
       return
     }
+    past.removeAll()
+    future.removeAll()
     projectID = project.id
     storageBlocked = false
     dirty = false
@@ -175,10 +319,7 @@ import SwiftUI
 
   func select(_ id: UUID) {
     guard id != selected, let item = items.first(where: { $0.id == id }) else { return }
-    guard let next = body(item) else {
-      error = tr("这份草稿无法读取。请保留当前内容。", "Unable to read the requested draft. Your current text is intact.")
-      return
-    }
+    guard let next = source(item) else { return }
     flush()
     guard !dirty else { return }
     error = ""
@@ -201,21 +342,14 @@ import SwiftUI
       return
     }
     error = ""
-    items[i].name = next
-    dirty = true
-    flush()
+    guard items[i].name != next else { return }
+    if let inverse = apply(.rename(selected, next)) { record(inverse) }
   }
 
   func remove() {
     guard canDelete, let i = current else { return }
-    let old = selected
-    select(items[i == 0 ? 1 : i - 1].id)
-    guard selected != old, !dirty else { return }
-    // select() may have flushed the final keystrokes to a fresh source ID.
-    let oldSource = items.remove(at: i).sourceID
-    dirty = true
-    flush()
-    if !dirty, let oldSource { try? FileManager.default.removeItem(at: sourceURL(oldSource)) }
+    let other = items[i == 0 ? 1 : i - 1].id
+    if let inverse = apply(.remove(selected, activate: other)) { record(inverse) }
   }
 
   /// File import, examples and note export always create a separate local document.
@@ -234,17 +368,8 @@ import SwiftUI
       unique = String(root.prefix(45)) + " \(n)"
       n += 1
     }
-    // Store the untouched initial copy as well when the user adds a second file.
-    dirty = true
-    flush()
-    guard !dirty else { return }
     let item = Item(name: unique, bar: bar ?? self.bar, cycles: cycles ?? Self.marker(contents) ?? 1)
-    error = ""
-    items.append(item)
-    restore(item, contents)
-    dirty = true
-    codeChanged = true
-    flush()
+    if let inverse = apply(.insert(item, contents, items.count)) { record(inverse) }
   }
 
   func example() { add(Strudel3.example, name: tr("示例 · 钢琴与鼓", "Example · Piano and drums")) }

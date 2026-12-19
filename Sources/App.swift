@@ -21,10 +21,10 @@ struct BandroomApp: App {
     #if os(macOS)
       Window("Bandroom", id: "studio") { Root3(s: studio).frame(minWidth: 410, minHeight: 395) }
         .defaultSize(width: 1380, height: 900)
-        .commands { StudioMenus3() }
+        .commands { StudioMenus3(); EditCommands3() }
       Settings { StudioPreferences3(s: studio) }
     #else
-      WindowGroup { Root3(s: studio) }.commands { StudioMenus3() }
+      WindowGroup { Root3(s: studio) }.commands { StudioMenus3(); EditCommands3() }
     #endif
   }
 }

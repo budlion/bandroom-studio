@@ -194,6 +194,7 @@ struct ToolDirectory3: View {
 }
 
 struct StudioPreferences3: View {
+  @StateObject private var preferences = PreferenceHistory3()
   @ObservedObject var s: Studio
   @AppStorage(StudioSkin.key) private var skin = StudioSkin.initial
   @AppStorage("studio.showTips") private var tips = true
@@ -202,28 +203,33 @@ struct StudioPreferences3: View {
     @AppStorage("studio.layout.slimMixer") private var slimMixer = true
   #endif
   var body: some View {
+    let target = preferences.target
     Form {
+      HStack {
+        Button(target.undoTitle) { target.step(false) }.disabled(!target.canUndo)
+        Button(target.redoTitle) { target.step(true) }.disabled(!target.canRedo)
+      }.buttonStyle(.bordered)
       Section(s.l("外观与学习", "Appearance and learning")) {
-        Picker(s.l("语言", "Language"), selection: $s.enMode) {
+        Picker(s.l("语言", "Language"), selection: preferences.track($s.enMode)) {
           Text("简体中文").tag(false)
           Text("English").tag(true)
         }
-        LabeledContent(skin.title(s.enMode)) { SkinChooser(skin: $skin, english: s.enMode) }
-        Toggle(s.l("显示当前工具的小提示", "Show tips for the current tool"), isOn: $tips)
+        LabeledContent(skin.title(s.enMode)) { SkinChooser(skin: preferences.track($skin), english: s.enMode) }
+        Toggle(s.l("显示当前工具的小提示", "Show tips for the current tool"), isOn: preferences.track($tips))
           .accessibilityIdentifier("settings.tips")
       }
       #if os(macOS)
         Section(s.l("制作台布局", "Studio layout")) {
-          Toggle(s.l("紧凑音轨", "Compact tracks"), isOn: $compactRows)
-          Toggle(s.l("窄混音通道", "Slim mixer strips"), isOn: $slimMixer)
+          Toggle(s.l("紧凑音轨", "Compact tracks"), isOn: preferences.track($compactRows))
+          Toggle(s.l("窄混音通道", "Slim mixer strips"), isOn: preferences.track($slimMixer))
         }
       #endif
       if let desk = s.desk, s.producing {
         Section(s.l("当前会话 · 音频与导出", "Current session · Audio and export")) {
-          OutputOptions3(d: desk)
+          OutputOptions3(d: desk, preferences: preferences)
         }
       }
-    }.formStyle(.grouped).preferredColorScheme(skin.scheme).environment(\.studioSkin, skin).tint(skin.accent)
+    }.focusedSceneValue(\.musicEdits3, target).formStyle(.grouped).preferredColorScheme(skin.scheme).environment(\.studioSkin, skin).tint(skin.accent)
     #if os(macOS)
       .frame(width: 464, height: 520)
     #endif

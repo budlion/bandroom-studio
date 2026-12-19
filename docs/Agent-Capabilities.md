@@ -46,7 +46,7 @@ The last request has two directions, so the result is `clarify`. Discovery never
 | `recording` | Full control can record instrument events on Stage. Microphone capture stays in the app. |
 | `practice` | Lessons and scoring stay in the app. |
 | `appearance` | No scripted preferences for language, themes or keyboard size. Stage has local view toggles. |
-| `projects` | Local save and undo. Recovery decisions stay in the app. |
+| `projects` | Local save, undo and redo. Recovery decisions stay in the app. |
 
 ## Arrangement plug-ins
 

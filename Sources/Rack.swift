@@ -517,6 +517,8 @@ extension View {
 struct Fader: View {
   @Environment(\.studioSkin) var skin
   @Binding var value: Double
+  var begin: () -> Void = {}
+  @State private var dragging = false
   var body: some View {
     GeometryReader { g in
       let w = max(1, g.size.width - 16)
@@ -541,8 +543,12 @@ struct Fader: View {
           color: .black, radius: 2
         ).offset(x: w * value)
       }.frame(height: 28).contentShape(Rectangle()).gesture(
-        DragGesture(minimumDistance: 0).onChanged { v in value = clip((v.location.x - 8) / w, 0, 1)
-        })
+        DragGesture(minimumDistance: 0).onChanged { v in
+          let next = clip((v.location.x - 8) / w, 0, 1)
+          guard next != value else { return }
+          if !dragging { begin(); dragging = true }
+          value = next
+        }.onEnded { _ in dragging = false })
     }.frame(height: 28)
   }
 }
@@ -790,11 +796,15 @@ struct Rack: View {
         if width >= 870 { SkinChooser(skin: $skin, english: s.enMode, compact: true) }
         playback(short: width < 800, showClock: width >= 620, size: 44)
         Menu {
+          Button(s.undoTitle, systemImage: "arrow.uturn.backward") { s.undo() }
+            .disabled(!s.canUndo)
+          Button(s.redoTitle, systemImage: "arrow.uturn.forward") { s.redo() }
+            .disabled(!s.canRedo)
+          Divider()
           if width < 800 {
             Button(s.l("回到开头", "Rewind")) { rewind() }
             Toggle(s.l("循环", "Loop"), isOn: Binding(get: { s.song.loop }, set: {
-              s.song.loop = $0
-              s.dirty = true
+              s.setStageLoop($0)
             }))
             Toggle(s.l("节拍器", "Metronome"), isOn: $s.metro)
           }
@@ -968,7 +978,7 @@ struct Rack: View {
             s.input = data
             s.analysis = []
           } else {
-            try s.install(Song.read(data))
+            try s.replacePerformance(Song.read(data))
           }
         } catch { s.alert = error.localizedDescription }
       }
@@ -1228,11 +1238,11 @@ struct Rack: View {
         .accessibilityIdentifier(s.rec ? "stage.stop-recording" : "stage.record")
       if !short {
         pad("", "repeat", s.song.loop, size) {
-          s.song.loop.toggle()
-          s.dirty = true
+          s.setStageLoop(!s.song.loop)
         }
         pad("", "metronome", s.metro, size) { s.metro.toggle() }
       }
+      if s.full && size < 44 { historyButtons }
       if showClock {
         let p = max(0, Int(s.pos))
         Text(
@@ -1258,12 +1268,20 @@ struct Rack: View {
       .frame(maxWidth: .infinity)
       .accessibilityLabel(s.l("演奏活动", "Performance activity"))
   }
+  private var historyButtons: some View {
+    Group {
+      pad("", "arrow.uturn.backward") { s.undo() }.disabled(!s.canUndo)
+        .accessibilityIdentifier("stage.undo").accessibilityLabel(s.undoTitle)
+        .help(s.l("撤销 ⌘Z", "Undo ⌘Z"))
+      pad("", "arrow.uturn.forward") { s.redo() }.disabled(!s.canRedo)
+        .accessibilityIdentifier("stage.redo").accessibilityLabel(s.redoTitle)
+        .help(s.l("重做 ⇧⌘Z", "Redo ⇧⌘Z"))
+    }
+  }
   var tempo: some View {
     HStack(spacing: 4) {
       pad("", "minus") {
-        s.stop()
-        s.song.bpm = max(50, s.song.bpm - 1)
-        s.dirty = true
+        s.setStageTempo(s.song.bpm - 1)
       }
       Button {
         s.draft = String(s.song.bpm)
@@ -1272,13 +1290,11 @@ struct Rack: View {
         Text("\(s.song.bpm) BPM").lcd()
       }
       pad("", "plus") {
-        s.stop()
-        s.song.bpm = min(210, s.song.bpm + 1)
-        s.dirty = true
+        s.setStageTempo(s.song.bpm + 1)
       }
       Text("4/4").foregroundStyle(.secondary)
       pad("\(s.song.lo+1) – \(s.song.hi+1)", "repeat") { s.sheet = "loop" }
-      pad("", "arrow.uturn.backward") { s.undo() }
+      historyButtons
     }
   }
 }

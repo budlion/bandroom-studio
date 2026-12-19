@@ -26,3 +26,7 @@ description: 通过 Bandroom 3 原生应用进行摇滚、古典及中西混合�
 3. 用 `"$BR" studio --from 工程.json --js 修改.js --expect "$hash" --out 新目录` 渲染。交付前检查 WAV 时长、LUFS、真峰值、音符与工程回读。根据需要提供可播放的混音、工程、脚本、谱面或分轨。MIDI 与 MusicXML 无法承载完整音色与混音。
 4. 仅当任务涉及当前窗口时使用本机事务。先读 studioStatus，再做 studioPreview，核对改动范围和 revision 后用 studioApply。检测到版本变化时重新读取。应用必须主动开启本机控制，IPC 不接收脚本和文件路径。
 5. 旧版演奏台使用 [band.* 与 ABC](references/score.md) 和 [演奏台远程接口](references/live.md)。旧工程通过 render 生成 song.json，再用 studio --from song.json 转入制作台。
+
+### 本机撤销和重做
+
+只在用户授权完整本机控制及指定改动后使用。演奏台用 `"$BR" live '{"action":"undo"}'`，随后用 `"$BR" live '{"action":"redo"}'` 复原。录制中或有编辑面板时会拒绝，先结束录制和面板。制作台用 `studioStatus` 读取最新 revision，分别传给 `studioUndo` 或 `studioRedo`，过期版本会失败。每份历史最多 40 步，重做不执行脚本。邀请模式没有这些权限。

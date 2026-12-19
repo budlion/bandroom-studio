@@ -80,7 +80,7 @@
       "appearance": Task(.none, .none, live: ["board", "full", "fold", "mode"]),
       "projects": Task(.partial, .partial,
         commands: ["render --from", "studio --only project", "apply", "push"], methods: ["band.title"],
-        live: ["apply", "project", "undo", "save", "studioSave"], edits: ["rename", "title"]),
+        live: ["apply", "project", "undo", "redo", "save", "studioSave"], edits: ["rename", "title"]),
     ]
 
     static let fullActions = Set(tasks.values.flatMap(\.live))

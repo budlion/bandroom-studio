@@ -69,7 +69,7 @@ struct Script3: View {
             message = tr("版本冲突，请重新预览", "The project changed. Preview again.")
             return
           }
-          d.install(proposal)
+          d.install(proposal, action: .script)
           dismiss()
         }.disabled(proposal == nil || busy)
       }
@@ -160,7 +160,7 @@ struct Versions3: View {
       pad(tr("恢复所选版本", "Restore selected version"), "arrow.counterclockwise", true) {
         if let proposal {
           d.save(version: true)
-          d.install(proposal)
+          d.install(proposal, action: .project)
           dismiss()
         }
       }.disabled(proposal == nil)

@@ -379,7 +379,7 @@ struct CapturePanel3: View {
   @State private var problem = ""
   @State private var leave = false
   init(desk: Desk3) {
-    self.init(score: desk.score, selected: desk.focus, at: desk.at, output: desk.device, commit: { desk.install($0) })
+    self.init(score: desk.score, selected: desk.focus, at: desk.at, output: desk.device, commit: { desk.install($0, action: .recording) })
     self.desk = desk
     _selection = State(initialValue: PhraseSelection3(desk))
   }

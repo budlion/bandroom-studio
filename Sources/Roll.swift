@@ -215,12 +215,12 @@ struct Panel: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { s.opening = true }
           } else {
             switch s.sheet {
-            case "new": try? s.install(.blank(s.song.genre))
-            case "classical": try? s.install(.classical())
+            case "new": try? s.replacePerformance(.blank(s.song.genre))
+            case "classical": try? s.replacePerformance(.classical())
             case "jade":
-              do { try s.install(Song.jade()) } catch { s.alert = error.localizedDescription }
-            case "canon": try? s.install(.canon())
-            default: try? s.install(.demo(s.sheet == "stars"))
+              do { try s.replacePerformance(Song.jade()) } catch { s.alert = error.localizedDescription }
+            case "canon": try? s.replacePerformance(.canon())
+            default: try? s.replacePerformance(.demo(s.sheet == "stars"))
             }
           }
         }

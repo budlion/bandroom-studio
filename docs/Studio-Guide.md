@@ -77,6 +77,14 @@ Switching to an instrument queues the current project for saving. Backgrounding 
 
 Use [capabilities and comparisons](Agent-Capabilities.md) to check what an agent can do, interpret a request in English or Chinese and audition two proposals offline. A preview never grants permission to apply it.
 
+## Undo and redo
+
+Add a track, then choose **Edit → Undo Add tracks** (⌘Z) and **Redo Add tracks** (⇧⌘Z). On touch screens use the two arrows or the overflow menu. In Studio an undo restores the music, selected track, playhead and loop. A take, an accepted arrangement, a script or a Strudel write is one edit. Redo restores the accepted result without running the script or recording again.
+
+History follows the active editor. Finish recording first. Each performance style, the current Studio session, a practice exercise, the open pedal graph and the Settings panel keep separate histories. Use Settings to undo a change to language, theme, tips, layout or WAV options. In Strudel use the draft arrows for draft operations and the system text commands for typing. Return to the arrangement to undo a write.
+
+Keep up to 40 steps in memory per history. A new edit after undo clears that history’s redo branch. Save a version for a lasting checkpoint. Navigation, auditioning, hardware routing, live sound, file writes and external effects cannot be reversed with these commands.
+
 ## Play and arrange
 
 Choose **Play instruments** at the top right or under **Tone & FX**. You land on the instrument itself. Use **Library** to change instruments, **Studio** to return and the diagonal arrows to show the timeline. The performance desk has its own song. If the production instrument is already in that song it is selected automatically.

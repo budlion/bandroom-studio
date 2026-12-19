@@ -53,7 +53,7 @@ struct StrudelTake3 {
     guard matches(text, revision: desk.revision, bar: bar, cycles: cycles) else {
       throw OpusError(tr("工程或草稿已变化，请重新预览。", "Project or draft changed. Preview again."))
     }
-    desk.install(project)
+    desk.install(project, action: .strudel)
     guard desk.score == project else { throw OpusError(desk.error) }
     desk.focus = project.parts[firstPart].id
     desk.seek(start)
@@ -528,6 +528,7 @@ extension StrudelPanel3 {
     #if os(macOS)
     .background(StrudelWindow3())
     #endif
+    .focusedSceneValue(\.draftEdits3, draftCommands)
     .focusedSceneValue(\.returnToArrangement3,
       browser || inspector || importing || saving || rename || deleting || unsaved || !drafts.error.isEmpty ? nil : returnToArrangement)
     .confirmationDialog(tr("本机草稿尚未保存", "Local draft is unsaved"), isPresented: $unsaved, titleVisibility: .visible) {
@@ -575,6 +576,13 @@ extension StrudelPanel3 {
     }.buttonStyle(.plain).accessibilityLabel(name).help(name)
   }
 
+  private var draftCommands: EditTarget3? {
+    guard !rename, !browser, !inspector, !deleting, !importing, !saving, !unsaved, drafts.error.isEmpty else { return nil }
+    return EditTarget3(undoTitle: drafts.undoLabel, redoTitle: drafts.redoLabel,
+      canUndo: drafts.canUndo, canRedo: drafts.canRedo, step: { next in
+        if next { drafts.redo() } else { drafts.undo() }
+      })
+  }
   private func returnToArrangement() {
     invalidate()
     drafts.flush()
@@ -635,6 +643,11 @@ extension StrudelPanel3 {
 
   private var draftMenu: some View {
     Menu {
+      Button(drafts.undoLabel, systemImage: "arrow.uturn.backward") { drafts.undo() }
+        .disabled(!drafts.canUndo)
+      Button(drafts.redoLabel, systemImage: "arrow.uturn.forward") { drafts.redo() }
+        .disabled(!drafts.canRedo)
+      Divider()
       Group {
         Button(tr("新建草稿", "New draft")) {
           drafts.add("", name: tr("未命名", "Untitled"), bar: d.bar, cycles: 1)
@@ -678,6 +691,11 @@ extension StrudelPanel3 {
           }
         }.onChange(of: drafts.selected, initial: true) { _, id in proxy.scrollTo(id) }
       }
+      // These actions target the draft shelf. Keep ⌘Z and ⇧⌘Z with native text editing.
+      icon("arrow.uturn.backward", drafts.undoLabel) { drafts.undo() }
+        .disabled(!drafts.canUndo).accessibilityIdentifier("strudel.drafts.undo")
+      icon("arrow.uturn.forward", drafts.redoLabel) { drafts.redo() }
+        .disabled(!drafts.canRedo).accessibilityIdentifier("strudel.drafts.redo")
       draftMenu
     }.fixedSize(horizontal: false, vertical: true)
   }

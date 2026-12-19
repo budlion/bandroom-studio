@@ -34,12 +34,11 @@ struct LoopEditor3: View {
         Button(tr("取消", "Cancel")) { dismiss() }
         Spacer()
         Button(tr("关闭循环", "Turn off")) {
-          d.loop = nil
+          d.setLoop(nil)
           dismiss()
         }.disabled(d.loop == nil)
         Button(tr("设置循环", "Set loop")) {
-          d.loop = BarLoop3(first: first, count: count)
-          d.seek(d.score.clock.start(of: first))
+          d.setLoop(BarLoop3(first: first, count: count))
           dismiss()
         }.buttonStyle(.borderedProminent)
       }

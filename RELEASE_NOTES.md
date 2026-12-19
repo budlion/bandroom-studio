@@ -8,6 +8,9 @@
 - **All tools** groups playing, recording, editing, effects, file actions and settings in one bilingual, searchable directory. On Mac, open the Studio menu or press ⌘K. On iPad, tap the four squares in any orientation.
 - The light bulb shows a listening tip for the selected editor. Settings (⌘, on Mac) controls tips, language, themes and WAV options. JavaScript editor, Strudel and AI Arrange moved to Project → Advanced.
 
+- Undo and redo show the last action in the active editor. Studio restores the selected track, playhead and loop. Performance styles, Strudel draft actions and Settings have independent histories. Local performance control now supports `redo` alongside `undo`.
+- 撤销和重做跟随当前编辑器，恢复音轨选择、播放位置和循环。演奏风格、Strudel 草稿操作和设置分别保留历史。
+
 - **Learn** opens sixteen bilingual exercises with hints, beat counting, original playback, local progress and a path back to each Studio tool. Practice uses a separate in-memory score.
 - **Record → 4-bar take** counts in, follows the arrangement and lets you play on screen or via MIDI. Listen in full before inserting a new track.
 - **Compare rigs** auditions the original and two pedal chains. **Strudel** can now audition the original, new tracks alone or the full ensemble.

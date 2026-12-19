@@ -269,7 +269,7 @@ struct Instrument: View {
         Button {
           if preset != s.song.piano {
             s.releaseAll()
-            s.snapshot()
+            s.snapshot(.tone)
             s.song.piano = preset
           }
         } label: {
@@ -873,7 +873,7 @@ struct Dials: View {
         Text(s.name(s.track)).foregroundStyle(skin.accent)
         Spacer()
         pad("", "arrow.counterclockwise", false, 26) {
-          s.snapshot()
+          s.snapshot(.tone)
           s.song.tones[s.track] = standard
         }
       }.padding(.horizontal)
@@ -915,7 +915,7 @@ struct Dials: View {
       }.frame(width: 54, height: 54).gesture(
         DragGesture(minimumDistance: 0).onChanged { v in
           if base == nil {
-            s.snapshot()
+            s.snapshot(.tone)
             base = x
           }
           var a = s.song.tones[s.track] ?? standard

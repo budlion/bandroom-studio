@@ -42,14 +42,14 @@ struct Pedalboard: View {
   }
   private func set(_ next: GuitarRig) {
     guard next.valid, next != rig else { return }
-    s.snapshot()
+    s.snapshot(.rig)
     s.song.rig = next
     destination = next.pedals.first?.id
   }
   private func add(_ kind: EffectKind) {
     guard rig.pedals.count < 12 else { return }
     let p = Pedal(kind: kind)
-    s.snapshot()
+    s.snapshot(.rig)
     s.song.rig.addPedal(p)
     destination = p.id
   }
@@ -61,7 +61,7 @@ struct Pedalboard: View {
     guard rig.links == nil, let i = rig.pedals.firstIndex(where: { $0.id == id }),
       rig.pedals.indices.contains(i + delta)
     else { return }
-    s.snapshot()
+    s.snapshot(.rig)
     s.song.rig.pedals.swapAt(i, i + delta)
     destination = id
   }
@@ -78,7 +78,7 @@ struct Pedalboard: View {
                     let from = rig.pedals.firstIndex(where: { $0.id.uuidString == id }),
                     let to = rig.pedals.firstIndex(where: { $0.id == pedal.id }), from != to
                   else { return false }
-                  s.snapshot()
+                  s.snapshot(.rig)
                   var r = rig
                   let moving = r.pedals.remove(at: from)
                   r.pedals.insert(moving, at: to)
@@ -146,7 +146,7 @@ struct Pedalboard: View {
       }
       pad(s.l("试听", "Test"), "play.fill", true, 28) { s.auditionRig() }
       pad(s.l("总旁通", "Bypass"), "power", rig.bypass, 28) {
-        s.snapshot()
+        s.snapshot(.rig)
         s.song.rig.bypass.toggle()
       }
       addMenu(large: false)
@@ -154,7 +154,7 @@ struct Pedalboard: View {
         ForEach(GuitarSource.allCases, id: \.rawValue) { source in
           Button {
             guard source != rig.source else { return }
-            s.snapshot()
+            s.snapshot(.rig)
             s.song.rig.source = source
           } label: {
             if source == rig.source {
@@ -178,7 +178,7 @@ struct Pedalboard: View {
           get: { rig.output },
           set: { value in
             if !outputDrag {
-              s.snapshot()
+              s.snapshot(.rig)
               outputDrag = true
             }
             s.song.rig.output = value
@@ -251,7 +251,7 @@ struct Pedalboard: View {
         Text(pedal.kind.title(s.enMode)).font(.system(size: 13, weight: .heavy))
           .lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity)
         Button {
-          s.snapshot()
+          s.snapshot(.rig)
           s.song.rig.removePedal(pedal.id)
         } label: {
           Image(systemName: "xmark").font(.caption.bold()).frame(width: 26, height: 26)
@@ -265,7 +265,7 @@ struct Pedalboard: View {
           PedalDial(
             title: pedal.kind.labels(s.enMode)[i], value: x,
             readout: pedal.kind.display(i, x), reset: pedal.kind.defaults[i],
-            begin: s.snapshot,
+            begin: { s.snapshot(.rig) },
             change: { value in
               update(pedal.id) { $0.values[i] = value }
             })
@@ -279,7 +279,7 @@ struct Pedalboard: View {
         }.disabled(rig.links != nil || pos == 0).opacity(pos == 0 ? 0.28 : 1).help(
           s.l("向前移", "Move earlier"))
         Button {
-          s.snapshot()
+          s.snapshot(.rig)
           update(pedal.id) { $0.on.toggle() }
         } label: {
           HStack(spacing: 6) {

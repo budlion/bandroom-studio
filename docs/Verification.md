@@ -4,6 +4,10 @@ Run the checks on a Mac with a logged-in desktop, full Xcode selected, the iOS S
 
 [Dated integration report](Verification-2026-12-18.md) · [Engineering supplement](pdf/Bandroom-Engineering-Review-2026-12-18.pdf)
 
+## History regression
+
+Run `bash Tests/editor.sh` for score and stage history, settings, grouped gestures, validation, save/reopen, draft file errors and draft selection. In a logged-in Mac session run `bash Tests/workspace-switch.sh` for the Edit menu, ⌘Z, ⇧⌘Z and restored track IDs. Run both Live suites to cover performance undo/redo and revision-checked production edits. Manually check touch controls, undo inside a graph, switching performance styles, text composition and closing a sheet before editing the parent project.
+
 ## Before merging
 
 Run from the repository root. Replace `origin/main` if the change targets another branch.

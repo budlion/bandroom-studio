@@ -411,6 +411,9 @@ struct Blueprint: View {
     }.frame(idealWidth: 1180, maxWidth: .infinity, idealHeight: 740, maxHeight: .infinity)
     .background(finish([0x282a2e, 0x141517], [skin.surface, skin.panel]))
     .preferredColorScheme(skin.scheme).buttonStyle(.plain)
+    .focusedSceneValue(\.graphEdits3, EditTarget3(
+      undoTitle: l("撤销蓝图编辑", "Undo blueprint edit"), redoTitle: l("重做蓝图编辑", "Redo blueprint edit"),
+      canUndo: !history.isEmpty, canRedo: !redo.isEmpty, step: step))
     .onDisappear { saveView(); interrupt() }
     .onChange(of: reduced) { _, value in
       if value, let destination { moveCamera(to: destination, animated: false) }

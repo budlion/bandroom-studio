@@ -351,6 +351,8 @@ import SwiftUI
   }
   static func main() throws {
     let app = NSApplication.shared
+    try CommandHistoryCheck.run()
+    try StageHistoryCheck.run()
     try NativeCodeCheck.run()
     try LinkedPatternCheck.run()
     try StrudelDraftCheck.run()
