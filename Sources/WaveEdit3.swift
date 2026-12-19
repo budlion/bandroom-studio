@@ -147,7 +147,7 @@ struct WaveEdit3: View {
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      ScrollView(.horizontal, showsIndicators: false) {
+      ScrollView(.horizontal) {
         HStack(spacing: 5) {
           ForEach(Array(part.clips.enumerated()), id: \.element.id) { i, c in
             pad(
@@ -160,7 +160,7 @@ struct WaveEdit3: View {
             pad(tr("接到轨尾", "Append to track"), "plus", false, 29) { paste(true) }
           }
         }
-      }
+      }.scrollIndicators(.hidden, axes: .horizontal)
       if let c = current {
         HStack {
           Text(
@@ -200,7 +200,7 @@ struct WaveEdit3: View {
     let left = a * c.duration
     let right = b * c.duration
     let base = clock.seconds(c.start)
-    return ScrollView(.horizontal, showsIndicators: false) {
+    return ScrollView(.horizontal) {
       HStack(spacing: 5) {
         pad(
           player == nil ? tr("试听选区", "Play selection") : tr("停止", "Stop"),
@@ -257,16 +257,16 @@ struct WaveEdit3: View {
         }
         pad(tr("移除片段", "Remove clip"), "trash") { attempt { try replace(c, with: []) } }
       }
-    }
+    }.scrollIndicators(.hidden, axes: .horizontal)
   }
   private func controls(_ c: Clip3) -> some View {
-    ScrollView(.horizontal, showsIndicators: false) {
+    ScrollView(.horizontal) {
       HStack(spacing: 8) {
         forControl(tr("增益", "Gain"), c, \.gain, 0...4)
         forControl(tr("淡入 s", "Fade in (s)"), c, \.fadeIn, 0...max(0.01, c.fadeIn, c.duration))
         forControl(tr("淡出 s", "Fade out (s)"), c, \.fadeOut, 0...max(0.01, c.fadeOut, c.duration))
       }
-    }
+    }.scrollIndicators(.hidden, axes: .horizontal)
   }
   private func forControl(
     _ title: String, _ c: Clip3, _ key: WritableKeyPath<Clip3, Double>, _ range: ClosedRange<Double>

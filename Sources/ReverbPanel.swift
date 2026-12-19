@@ -13,7 +13,7 @@ struct ReverbPanel: View {
   @State private var adjusting = false
   @State private var listening = false
 
-  private struct Confirmation: Identifiable {
+  private struct Confirmation {
     let id: UUID
     let deleting: Bool
     let title: String
@@ -142,16 +142,18 @@ struct ReverbPanel: View {
     .onChange(of: s.running) { _, running in if !running { listening = false } }
     .onChange(of: s.song.bars) { _, _ in choose(bar) }
     .onDisappear { if listening { s.stop() } }
-    .alert(item: $pending) { action in
-      let title =
-        action.deleting
-        ? s.l("移除混响场景？", "Remove this scene?") : s.l("替换此小节的混响场景？", "Replace this scene?")
-      let confirm = action.deleting ? s.l("移除", "Remove") : s.l("替换", "Replace")
-      return Alert(
-        title: Text(title), message: Text(action.title),
-        primaryButton: .destructive(Text(confirm)) {
-          if action.deleting { remove(action.id) } else { capture(replacing: action.id) }
-        }, secondaryButton: .cancel(Text(s.l("取消", "Cancel"))))
+    .alert(
+      pending?.deleting == true ? s.l("移除混响场景？", "Remove this scene?")
+        : s.l("替换此小节的混响场景？", "Replace this scene?"),
+      isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+      presenting: pending
+    ) { action in
+      Button(action.deleting ? s.l("移除", "Remove") : s.l("替换", "Replace"), role: .destructive) {
+        if action.deleting { remove(action.id) } else { capture(replacing: action.id) }
+      }
+      Button(s.l("取消", "Cancel"), role: .cancel) {}
+    } message: { action in
+      Text(action.title)
     }
   }
 

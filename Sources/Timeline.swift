@@ -33,7 +33,7 @@ struct Timeline: View {
           ForEach(tracks, id: \.self) { t in head(t) }
         }.font(.caption).foregroundStyle(.secondary).frame(width: left)
         ScrollViewReader { proxy in
-          ScrollView(.horizontal, showsIndicators: false) {
+          ScrollView(.horizontal) {
             VStack(alignment: .leading, spacing: 0) {
               HStack(spacing: 0) {
                 ForEach(s.song.markers.indices, id: \.self) { i in
@@ -69,7 +69,8 @@ struct Timeline: View {
               }
               ForEach(tracks, id: \.self) { t in lane(t) }
             }.padding(.vertical, 2)
-          }.background(skin.base, in: RoundedRectangle(cornerRadius: 6))
+          }.scrollIndicators(.hidden, axes: .horizontal)
+            .background(skin.base, in: RoundedRectangle(cornerRadius: 6))
             .onChange(of: s.bar) { _, b in if s.follow { proxy.scrollTo(b) } }
         }
       }

@@ -171,14 +171,14 @@ struct NoteEdit3: View {
           if let n = active {
             inspector(n).settle3(n.id, .selection)
           } else {
-            ScrollView(.horizontal, showsIndicators: false) {
+            ScrollView(.horizontal) {
               Text(
                 tr(
                   "点空格写音 · 横拖定长 · 拖音符移调 · 拖右端改时值 · 点左侧琴键试听",
                   "Tap to add · Drag to set length or move · Drag the right edge to resize · Tap a key to preview"
                 )
               ).font(.caption).foregroundStyle(skin.accent)
-            }.frame(height: 32)
+            }.scrollIndicators(.hidden, axes: .horizontal).frame(height: 32)
           }
         }
       }
@@ -198,7 +198,7 @@ struct NoteEdit3: View {
       }
   }
   private var toolbar: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
+    ScrollView(.horizontal) {
       HStack(spacing: 5) {
         pad("", "chevron.left", false, 30) {
           page = max(0, start - span)
@@ -252,10 +252,10 @@ struct NoteEdit3: View {
           if !audition { stop() }
         }
       }
-    }
+    }.scrollIndicators(.hidden, axes: .horizontal)
   }
   private func inspector(_ n: Tone3) -> some View {
-    ScrollView(.horizontal, showsIndicators: false) {
+    ScrollView(.horizontal) {
       HStack(spacing: 6) {
         pad("", "trash", false, 30) { remove(n.id) }
         pad(label(n.pitch), "speaker.wave.2", true, 30) { sound(n) }
@@ -323,7 +323,7 @@ struct NoteEdit3: View {
           commit(a)
         }
       }
-    }
+    }.scrollIndicators(.hidden, axes: .horizontal)
   }
   private func pair(_ label: String, _ action: @escaping (Int) -> Void) -> some View {
     HStack(spacing: 3) {
@@ -433,7 +433,7 @@ struct NoteEdit3: View {
         func caption(_ text: String, _ x: Double, _ y: Double, _ color: Color) {
           c.draw(
             Text(text).font(.system(size: 10, weight: .medium, design: .monospaced))
-              .foregroundColor(color), at: CGPoint(x: x, y: y))
+              .foregroundStyle(color), at: CGPoint(x: x, y: y))
         }
         for k in first...top {
           let y = ruler + Double(top - k) * row
@@ -518,8 +518,7 @@ private struct BarSelection3: Identifiable {
 
 private struct BarEditor3: View {
   private enum Mode { case quantize, repeatBars, key }
-  private struct Proposal: Identifiable {
-    let id = UUID()
+  private struct Proposal {
     let score: Opus
     let summary: String
   }
@@ -600,13 +599,19 @@ private struct BarEditor3: View {
     }
     .onChange(of: requested) { _, _ in suggestDestination() }
     .onChange(of: mode) { _, _ in warning = "" }
-    .alert(item: $proposal) { draft in
-      Alert(title: Text(tr("确认改动", "Review changes")), message: Text(draft.summary),
-        primaryButton: .default(Text(tr("应用", "Apply"))) {
-          guard !stale else { return }
-          desk.install(draft.score)
-          dismiss()
-        }, secondaryButton: .cancel(Text(tr("返回", "Back"))))
+    .alert(
+      tr("确认改动", "Review changes"),
+      isPresented: Binding(get: { proposal != nil }, set: { if !$0 { proposal = nil } }),
+      presenting: proposal
+    ) { draft in
+      Button(tr("应用", "Apply")) {
+        guard !stale else { return }
+        desk.install(draft.score)
+        dismiss()
+      }
+      Button(tr("返回", "Back"), role: .cancel) {}
+    } message: { draft in
+      Text(draft.summary)
     }
   }
   private func suggestDestination() {

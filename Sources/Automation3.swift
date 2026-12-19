@@ -352,7 +352,7 @@ struct Automation3: View {
         with: .color(fg.opacity(0.20)),
         style: StrokeStyle(lineWidth: 0.7, dash: value == base ? [4, 3] : []))
       context.draw(
-        Text(label(value)).font(font).foregroundColor(fg), at: CGPoint(x: box.minX - 6, y: y),
+        Text(label(value)).font(font).foregroundStyle(fg), at: CGPoint(x: box.minX - 6, y: y),
         anchor: .trailing)
     }
     var last = box.minX - 60
@@ -371,7 +371,7 @@ struct Automation3: View {
         }
         if x > last + 47 && x < box.maxX - 18 {
           context.draw(
-            Text("\(i+1)").font(font).foregroundColor(fg), at: CGPoint(x: x, y: 10),
+            Text("\(i+1)").font(font).foregroundStyle(fg), at: CGPoint(x: x, y: 10),
             anchor: .leading)
           last = x
         }

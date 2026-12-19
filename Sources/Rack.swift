@@ -512,7 +512,9 @@ extension View {
   func lcd(_ size: CGFloat = 14) -> some View {
     modifier(Readout(size: size))
   }
-  func strip() -> some View { ScrollView(.horizontal, showsIndicators: false) { self.padding(2) } }
+  func strip() -> some View {
+    ScrollView(.horizontal) { self.padding(2) }.scrollIndicators(.hidden, axes: .horizontal)
+  }
 }
 struct Fader: View {
   @Environment(\.studioSkin) var skin
@@ -891,7 +893,7 @@ struct Rack: View {
       let available = max(board ? 185 : (s.full ? 210 : 292), g.size.height - used - (narrow && !singleBar ? 42 : 0) - (s.silent ? 26 : 0))
       // Let the instrument fill exactly what is left after the transport and audio warning.
       let fitStage = s.full && layout.shortStage && s.practice == nil
-      ScrollView(.vertical, showsIndicators: false) {
+      ScrollView(.vertical) {
         VStack(spacing: 8) {
           audioStatus
           if s.practice == nil { top(w, rows, short, twoLines, narrow) }
@@ -901,7 +903,7 @@ struct Rack: View {
           .padding(.vertical, fitStage ? 3 : 11)
           .frame(height: fitStage ? g.size.height : nil)
           .frame(maxWidth: .infinity, minHeight: s.practice == nil ? nil : g.size.height)
-      }.onAppear {
+      }.scrollIndicators(.hidden, axes: .vertical).onAppear {
         if g.size.height < 500 && g.size.width > g.size.height { s.full = true }
         focused = true
       }
@@ -1341,7 +1343,7 @@ private struct VintageMeter: View {
         if major && w > 161 {
           let label = ["−20", "−10", "−5", "−3", "−1", "0", "+3"][i / 8]
           c.draw(
-            Text(label).font(.system(size: 8.5, weight: .bold, design: .serif)).foregroundColor(
+            Text(label).font(.system(size: 8.5, weight: .bold, design: .serif)).foregroundStyle(
               i >= 40 ? red : ink), at: point(f, radius + 5))
         }
       }
@@ -1350,7 +1352,7 @@ private struct VintageMeter: View {
       for i in 1...48 { arc.addLine(to: point(Double(i) / 48, radius)) }
       c.stroke(arc, with: .color(ink), lineWidth: 0.7)
       c.draw(
-        Text("VU").font(.system(size: 13, weight: .heavy, design: .serif)).foregroundColor(ink),
+        Text("VU").font(.system(size: 13, weight: .heavy, design: .serif)).foregroundStyle(ink),
         at: CGPoint(x: ox, y: 26))
     }.background(
       gradient(

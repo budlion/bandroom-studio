@@ -69,7 +69,7 @@ struct Pedalboard: View {
     VStack(spacing: 3) {
       controls.strip().frame(height: 35)
       ScrollViewReader { proxy in
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal) {
           HStack(spacing: 9) {
             ForEach(rig.pedals) { pedal in
               module(pedal).id(pedal.id).draggable(pedal.id.uuidString)
@@ -91,7 +91,7 @@ struct Pedalboard: View {
             }
           }.padding(.horizontal, 5).padding(.vertical, 3)
             .motion3(rig.pedals.map(\.id), .panel)
-        }
+        }.scrollIndicators(.hidden, axes: .horizontal)
         .onChange(of: destination) { _, id in
           guard let id else { return }
           withAnimation(StudioMotion3.navigation.curve(reduced: reduced)) { proxy.scrollTo(id, anchor: .center) }

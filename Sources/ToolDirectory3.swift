@@ -199,7 +199,7 @@ struct ToolDirectory3: View {
         }
       }.padding(.horizontal, 12).frame(minHeight: 44).background(skin.base, in: RoundedRectangle(cornerRadius: 12))
       ScrollViewReader { proxy in
-        ScrollView(.vertical, showsIndicators: true) {
+        ScrollView(.vertical) {
           VStack(alignment: .leading, spacing: 12) {
             if showTips && search.isEmpty && !advanced {
               let active = StudioTool3.editors[d.tab]

@@ -106,10 +106,10 @@ struct LaneBook3: View {
                 previous = x
                 ctx.draw(
                   Text("\(i+1)").font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundColor(accent), at: CGPoint(x: x + 4, y: 10), anchor: .leading)
+                    .foregroundStyle(accent), at: CGPoint(x: x + 4, y: 10), anchor: .leading)
                 if end - x > 96, !b.label.isEmpty {
                   ctx.draw(
-                    Text(String(tr(b.label).prefix(4))).font(.caption2).foregroundColor(
+                    Text(String(tr(b.label).prefix(4))).font(.caption2).foregroundStyle(
                       textColor.opacity(0.7)), at: CGPoint(x: x + 30, y: 10), anchor: .leading)
                 }
               }
@@ -164,7 +164,7 @@ struct LaneBook3: View {
                         Path(roundedRect: rect, cornerRadius: 3),
                         with: .color(color.opacity(style.isLight ? 0.18 : 0.35)))
                       ctx.draw(
-                        Text(String(tr(c.name).prefix(16))).font(.caption2).foregroundColor(
+                        Text(String(tr(c.name).prefix(16))).font(.caption2).foregroundStyle(
                           textColor),
                         at: CGPoint(x: rect.minX + 3, y: row / 2), anchor: .leading)
                     }

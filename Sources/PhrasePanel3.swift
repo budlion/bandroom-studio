@@ -140,7 +140,7 @@ struct PhrasePanel3: View {
               with: .color(active ? skin.accent : dark ? rgb(0x202028) : rgb(0xf4f2ed)))
             let label = instrument == 3 ? String(z.n + 1) : pitch(z.n)
             let text = Text(label).font(.system(size: 10, weight: .bold))
-              .foregroundColor(active ? skin.onAccent : dark ? .white : .black)
+              .foregroundStyle(active ? skin.onAccent : dark ? .white : .black)
             if r.width > 20 { c.draw(text, at: CGPoint(x: r.midX, y: r.maxY - 11)) }
           }
         }
