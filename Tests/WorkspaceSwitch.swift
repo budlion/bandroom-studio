@@ -45,6 +45,19 @@ import QuartzCore
       guard let menu = NSApp.mainMenu, let desk = studio.desk, let view = window.contentView,
         let tools = menu.items.first(where: { $0.title == "Studio" })?.submenu
       else { exit(3) }
+      // A plain NSWindow can pass even when a SwiftUI Window scene restores its
+      // default opaque material. Exercise both desks and the original title.
+      @MainActor func checkTitle(_ skin: StudioSkin, _ whereShown: String) {
+        let titles = window.titlebarAccessoryViewControllers.compactMap { $0 as? StudioTitle3 }
+        require(window.title == "Bandroom" && window.titlebarAppearsTransparent
+          && window.backgroundColor.usingColorSpace(.sRGB) == NSColor(skin.base).usingColorSpace(.sRGB)
+          && titles.count == 1 && titles[0].view.window === window
+          && titles[0].label.textColor?.usingColorSpace(.sRGB) == NSColor(skin.titleInk).usingColorSpace(.sRGB),
+          "Window title and background " + whereShown)
+      }
+      let prefs = UserDefaults.standard
+      let initial = prefs.string(forKey: StudioSkin.key).flatMap(StudioSkin.init(rawValue:)) ?? .initial
+      checkTitle(initial, "on launch")
       var timestamps: [CFTimeInterval] = []
       let clock = NSHostingView(rootView: BlueprintDisplay3 { timestamps.append($0) })
       clock.frame = NSRect(x: 0, y: 0, width: 8, height: 8)
@@ -198,12 +211,18 @@ import QuartzCore
       tools.performActionForItem(at: instruments)
       await settle(650)
       require(!studio.producing, "Instruments enters performance")
+      prefs.set(StudioSkin.sky.rawValue, forKey: StudioSkin.key)
+      await settle(500)
+      checkTitle(.sky, "on Stage")
+      prefs.set(initial.rawValue, forKey: StudioSkin.key)
+      await settle(500)
       refresh(tools)
       guard let stageEditors = tools.items.first(where: { $0.title == "Editors" })?.submenu else { exit(15) }
       refresh(stageEditors)
       guard let notes = stageEditors.items.firstIndex(where: { $0.title == "Notes" && $0.isEnabled }) else { exit(16) }
       stageEditors.performActionForItem(at: notes)
       await settle(760)
+      checkTitle(initial, "on return to Studio")
       require(studio.producing && desk.tab == 0 && desk.sheet == nil && desk.score == score,
         "Menu hands off from performance to the requested editor")
       exit(0)

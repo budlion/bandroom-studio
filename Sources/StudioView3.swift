@@ -106,6 +106,11 @@ struct Root3: View {
           .focusedSceneValue(\.studioMenu3, stageMenu).workspaceTransition3()
       }
     }
+      #if os(macOS)
+        // The SwiftUI scene reapplies its own title bar material after NSView updates.
+        // Keep it transparent so the palette reaches the entire native bar on both desks.
+        .toolbarBackground(Color.clear, for: .windowToolbar)
+      #endif
       .onAppear { s.desk = d }
       .onChange(of: phase) { _, value in
         // The Studio view may already have disappeared while a save is queued.
