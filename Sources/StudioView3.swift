@@ -201,14 +201,15 @@ struct StudioView3: View {
     ) { r in
       d.attempt { d.load(try r.get()) }
     }
-    .fileExporter(
-      isPresented: $d.saving, document: d.output, contentType: d.type, defaultFilename: d.filename
+    .exportFile3(
+      isPresented: $d.saving, item: d.output, defaultFilename: d.filename,
+      onCancellation: { d.output = ExportFile3() }
     ) { r in
       d.attempt {
         let f = try r.get()
         d.hint = s.l("已导出 ", "Exported ") + f.lastPathComponent
       }
-      d.output = Document(Data())
+      d.output = ExportFile3()
     }
     .alert(
       s.l("请检查工程", "Check your project"),

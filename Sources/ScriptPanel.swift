@@ -142,9 +142,8 @@ struct ScriptPanel: View {
     .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { result in
       read(result)
     }
-    .fileExporter(
-      isPresented: $exporting, document: Document(Data(text.utf8)),
-      contentType: UTType(filenameExtension: suffix) ?? .plainText,
+    .exportFile3(
+      isPresented: $exporting, item: ExportFile3(Data(text.utf8), suffix: suffix),
       defaultFilename: "Bandroom." + suffix
     ) { result in
       if case .failure(let error) = result { message = error.localizedDescription }

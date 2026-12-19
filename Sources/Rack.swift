@@ -984,8 +984,8 @@ struct Rack: View {
           }
         } catch { s.alert = error.localizedDescription }
       }
-      .fileExporter(
-        isPresented: $s.exporting, document: s.file, contentType: s.type,
+      .exportFile3(
+        isPresented: $s.exporting, item: s.file,
         defaultFilename: s.filename
       ) { if case .failure(let err) = $0 { s.alert = err.localizedDescription } }
       .overlay {

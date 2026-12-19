@@ -1,18 +1,6 @@
 import AVFoundation
 import SwiftUI
-import UniformTypeIdentifiers
 
-struct Document: FileDocument {
-  static var readableContentTypes: [UTType] { [.data] }
-  var data: Data
-  init(_ d: Data) { data = d }
-  init(configuration: ReadConfiguration) throws {
-    data = configuration.file.regularFileContents ?? Data()
-  }
-  func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-    FileWrapper(regularFileWithContents: data)
-  }
-}
 /// Session-local recording snapshot. Never include accompaniment, other takes or
 /// an old microphone file. Only an explicit insert can add it to an Opus.
 struct PerformanceTake3 {
@@ -203,9 +191,8 @@ final class Studio: ObservableObject {
   @Published var exporting = false
   @Published var draft = ""
   @Published var edit = Note(t: 0, n: 60, s: 0, d: 4)
-  @Published var file = Document(Data())
+  @Published var file = ExportFile3()
   @Published var filename = ""
-  @Published var type = UTType.data
   @Published var analysis = [Note]()
   @Published var input: Data?
   @Published var offset = 0.0
@@ -858,12 +845,11 @@ final class Studio: ObservableObject {
     busy = true
     let a = song
     filename = a.title + (t.map { "-" + en[$0] } ?? "") + "." + ext
-    type = UTType(filenameExtension: ext) ?? .data
     DispatchQueue.global(qos: .userInitiated).async {
       do {
         let data = try ext == "wav" ? a.wav(t) : ext == "mid" ? a.midi() : JSONEncoder().encode(a)
         DispatchQueue.main.async {
-          self.file = Document(data)
+          self.file = ExportFile3(data, suffix: ext)
           self.busy = false
           self.exporting = true
         }

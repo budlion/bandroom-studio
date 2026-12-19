@@ -162,8 +162,7 @@ extension Studio {
     guard let lesson = practice, lesson.answer != nil else { return }
     pausePractice()
     do {
-      file = Document(try lesson.midi())
-      type = UTType(filenameExtension: "mid") ?? .data
+      file = ExportFile3(try lesson.midi(), format: .mid)
       filename = "Jade Steps - My ending.mid"
       exporting = true
     } catch { alert = l("无法导出答句", "Could not export your ending") }
