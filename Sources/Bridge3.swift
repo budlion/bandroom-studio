@@ -135,7 +135,7 @@
         for op in edits { try op.edit(&s) }
         _ = try s.checked()
         let changes = s.differences(score)
-        if action == "studioApply" { install(s) }
+        if action == "studioApply" { install(s, action: .agent) }
         var reply = state()
         reply["changes"] = changes
         return reply

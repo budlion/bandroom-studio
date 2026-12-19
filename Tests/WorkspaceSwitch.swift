@@ -113,6 +113,36 @@ import AppKit
       await toggle()
       require(window.frame == before, "Return restores window")
       require(desk.sheet == nil && desk.score == score && desk.revision == revision, "No edit or extra track")
+      @MainActor func historyKey(_ forward: Bool) async {
+        guard let editMenu = menu.items.first(where: { $0.title == "Edit" || $0.title == "编辑" })?.submenu else { exit(12) }
+        refresh(editMenu)
+        // Derive characters and shifted characters from the current key layout.
+        // Hand-built events can claim a shortcut while invoking the wrong item.
+        let key = CGEvent(keyboardEventSource: nil, virtualKey: 6, keyDown: true)!
+        key.flags = forward ? [.maskCommand,.maskShift] : .maskCommand
+        let event = NSEvent(cgEvent: key)!
+        require(menu.performKeyEquivalent(with: event), forward ? "Native redo command" : "Native undo command")
+        await settle(380)
+      }
+      desk.add(0)
+      let withTrack = desk.score
+      await settle(450)
+      require(withTrack != score, "Create a track for menu tests")
+      await historyKey(false)
+      require(desk.score == score && desk.canRedo, "Command Z restores the score")
+      await historyKey(true)
+      require(desk.score == withTrack, "Shift Command Z restores the same IDs")
+      await historyKey(false)
+      require(desk.score == score, "No residual menu edits")
+      guard let editMenu = menu.items.first(where: { $0.title == "Edit" || $0.title == "编辑" })?.submenu else { exit(12) }
+      for forward in [true, false] {
+        refresh(editMenu)
+        let title = forward ? desk.redoTitle : desk.undoTitle
+        guard let i = editMenu.items.firstIndex(where: { $0.title == title && $0.isEnabled }) else { exit(13) }
+        editMenu.performActionForItem(at: i)
+        await settle(310)
+        require(desk.score == (forward ? withTrack : score), "Edit menu click " + title)
+      }
       exit(0)
     }
   }

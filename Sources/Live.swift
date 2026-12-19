@@ -360,9 +360,10 @@
         if mode == 1 && s.track == 4 { throw Problem("Voice has no piano roll") }
         s.releaseAll()
         s.mode = mode
-      case "undo":
+      case "undo", "redo":
         try fields()
-        s.undo()
+        guard s.stageHistoryAvailable else { throw Problem("Stage editing unavailable") }
+        if action == "redo" { s.redo() } else { s.undo() }
       case "hit":
         try fields("note", "velocity", "track")
         let t = try target(s.track)
@@ -385,10 +386,7 @@
         guard lo <= hi else { throw Problem("Invalid loop range") }
         let resume = s.running && !s.rec
         s.stop()
-        s.snapshot()
-        s.song.lo = lo - 1
-        s.song.hi = hi - 1
-        s.song.loop = enabled
+        s.setStageLoop(enabled, range: (lo - 1)...(hi - 1))
         if resume { s.start() }
       case "metro":
         try fields("enabled")

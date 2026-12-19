@@ -51,7 +51,7 @@ struct LessonExercise3: View {
           if !d.error.isEmpty || !before.error.isEmpty {
             Text(displayStatus(d.error.isEmpty ? before.error : d.error)).foregroundStyle(skin.accent)
           }
-          if !passed && !d.undo.isEmpty && lesson != .undo && !hint {
+          if !passed && d.canUndo && lesson != .undo && !hint {
             Text(tr("再试一次，或点下方提示。", "Try once more or open the hint below."))
               .foregroundStyle(skin.accent).font(.callout)
           }
@@ -86,6 +86,7 @@ struct LessonExercise3: View {
         }
       }.frame(minHeight: 42)
     }
+    .focusedSceneValue(\.musicEdits3, d.modal ? nil : .score(d))
     .onChange(of: d.revision) { _, _ in before.stop(); assess() }
     .onChange(of: d.focus) { _, _ in assess() }
     .onChange(of: d.at) { _, _ in if lesson == .listen { assess() } }
@@ -148,8 +149,13 @@ struct LessonExercise3: View {
         pad(lesson == .undo ? tr("撤销", "Undo") : "", "arrow.uturn.backward", false, 40) {
           session.reset()
           d.history(false)
-        }.disabled(d.undo.isEmpty).accessibilityLabel(tr("撤销", "Undo"))
-          .keyboardShortcut("z")
+        }.disabled(!d.canUndo).accessibilityLabel(d.undoTitle)
+        if d.canRedo {
+          pad("", "arrow.uturn.forward", false, 40) {
+            session.reset()
+            d.history(true)
+          }.accessibilityLabel(d.redoTitle)
+        }
       }
     }
   }

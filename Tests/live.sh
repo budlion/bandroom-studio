@@ -17,6 +17,9 @@ assert initial['events']>0
 assert 'voice' not in live('project')['song']
 assert run('apply','example.js')['events']==114
 assert live('undo')['events']==initial['events']
+live('redo',ok=False,unexpected=True)
+assert live('redo')['events']==114
+assert live('undo')['events']==initial['events']
 assert run('push','jade')['bars']==53
 jade=live('project')['song']
 assert len(jade['halls'])==8 and len(jade['pan'])==9

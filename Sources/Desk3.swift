@@ -33,7 +33,37 @@ final class Desk3: ObservableObject {
   var inviteDeadline = Date.distantPast
   var kind = "project", filename = "", type: UTType = .data
   private(set) var revision = UUID()
-  private(set) var undo = [Opus](), redo = [Opus]()
+  private struct Snapshot {
+    let score: Opus
+    let focus: UUID
+    let at: Double
+    var loop: BarLoop3?
+  }
+  private var snapshot: Snapshot { Snapshot(score: score, focus: focus, at: at, loop: loop) }
+  private var commands = CommandHistory3<Snapshot, StudioAction3> { $0.score == $1.score && $0.loop == $1.loop }
+
+  func setLoop(_ next: BarLoop3?) {
+    if let next {
+      guard score.bars.indices.contains(next.first), next.count > 0,
+        next.count <= score.bars.count - next.first else { return }
+    }
+    guard loop != next else { return }
+    let target = Snapshot(score: score, focus: focus, at: next.map { score.clock.start(of: $0.first) } ?? at, loop: next)
+    commands.record(from: snapshot, to: target, label: .loop)
+    install(target)
+  }
+
+  var canUndo: Bool { commands.undoAction != nil }
+  var canRedo: Bool { commands.redoAction != nil }
+  var undoTitle: String { tr("撤销", "Undo") + (commands.undoAction.map { " " + $0.name } ?? "") }
+  var redoTitle: String { tr("重做", "Redo") + (commands.redoAction.map { " " + $0.name } ?? "") }
+  // Compatibility views for existing score and lesson checks.
+  var undo: [Opus] { commands.undoStates.map(\.score) }
+  var redo: [Opus] { commands.redoStates.map(\.score) }
+
+  func beginEdit(_ action: StudioAction3? = nil) { commands.begin(action) }
+  func endEdit() { commands.end() }
+
   private var pending: DispatchWorkItem?
   private var vault: Vault3?
   private var edited = false
@@ -85,30 +115,35 @@ final class Desk3: ObservableObject {
     guard revision.uuidString == candidate.selection.base, auditioned == candidate.id else {
       throw OpusError(tr("请基于当前工程重新试听。", "Audition this candidate against the current project."))
     }
-    install(candidate.score)
+    install(candidate.score, action: .proposal)
   }
-  func install(_ s: Opus, restoring: Bool = false) {
+  func install(_ s: Opus, action: StudioAction3? = nil) {
     attempt {
       _ = try s.checked()
       guard s != score else { return }
-      stop()
-      if !restoring {
-        undo.append(score)
-        if undo.count > 40 { undo.removeFirst() }
-        redo = []
-      }
-      if s.id != score.id { at = 0 }
-      if !s.parts.contains(where: { $0.id == focus }) { focus = s.parts[0].id }
-      cache = nil
-      loop = nil
-      closeInvitation()
-      meters = "尚未测量"
-      revision = UUID()
-      at = min(at, max(0, s.length - 1.0 / 3840))
-      score = s
-      edited = true
-      save()
+      let previous = snapshot
+      let next = Snapshot(score: s, focus: focus, at: s.id == score.id ? at : 0)
+      if s.id != score.id { commands.finish() }
+      commands.record(from: previous, to: next, label: action ?? StudioAction3.identify(previous.score, s))
+      install(next)
     }
+  }
+  /// Both directions use the same validated transition and invalidate stale
+  /// auditions, pending exports, agent proposals and rendered audio.
+  private func install(_ state: Snapshot) {
+    stop()
+    let s = state.score
+    focus = s.parts.contains(where: { $0.id == state.focus }) ? state.focus : s.parts[0].id
+    at = clip(state.at, 0, max(0, s.length - 1.0 / 3840))
+    loop = state.loop
+    guard s != score else { return } // A loop command leaves the project and render cache intact.
+    cache = nil
+    closeInvitation()
+    meters = "尚未测量"
+    revision = UUID()
+    score = s
+    edited = true
+    save()
   }
   func apply(_ part: Part3) {
     guard let i = score.parts.firstIndex(where: { $0.id == part.id }) else { return }
@@ -143,13 +178,12 @@ final class Desk3: ObservableObject {
     }
   }
   func history(_ forward: Bool) {
-    if forward, let next = redo.popLast() {
-      undo.append(score)
-      install(next, restoring: true)
-    }
-    if !forward, let prev = undo.popLast() {
-      redo.append(score)
-      install(prev, restoring: true)
+    attempt {
+      let current = snapshot
+      let destination = try commands.step(forward: forward, current: current) {
+        _ = try $0.score.checked()
+      }
+      if let destination { install(destination) }
     }
   }
   func save(version: Bool = false, now: Bool = false, leavingDesk: Bool = false) {
@@ -304,7 +338,7 @@ final class Desk3: ObservableObject {
       if kind == "project" {
         let incoming = try Opus.open(data, ext: file.pathExtension)
         save(version: true)
-        install(incoming)
+        install(incoming, action: .project)
       } else {
         var s = score
         try s.loadAudio(

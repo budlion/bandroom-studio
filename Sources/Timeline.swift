@@ -41,11 +41,8 @@ struct Timeline: View {
                   let b = (s.song.markers + [s.song.bars])[i + 1]
                   Button {
                     s.stop()
-                    s.song.lo = a
-                    s.song.hi = b - 1
-                    s.song.loop = true
+                    s.setStageLoop(true, range: a...(b - 1))
                     s.select(s.track, a)
-                    s.dirty = true
                   } label: {
                     HStack {
                       Text(String(format: "%02d", i + 1)).foregroundStyle(.secondary)
@@ -91,9 +88,9 @@ struct Timeline: View {
       value: Binding(
         get: { s.song.volume.indices.contains(t) ? s.song.volume[t] : 0 },
         set: {
+          guard s.song.volume.indices.contains(t) else { return }
           s.song.volume[t] = $0
-          s.dirty = true
-        }))
+        }), begin: { s.snapshot(.mix) })
   }
   func head(_ t: Int) -> some View {
     HStack(spacing: 3) {
@@ -122,12 +119,12 @@ struct Timeline: View {
         )
       }
       pad("M", "", s.song.mute[t], 29) {
+        s.snapshot(.mix)
         s.song.mute[t].toggle()
-        s.dirty = true
       }
       pad("S", "", s.song.solo[t], 29) {
+        s.snapshot(.mix)
         s.song.solo[t].toggle()
-        s.dirty = true
       }
       if !small { fader(t).frame(width: 64) }
     }.frame(height: h)

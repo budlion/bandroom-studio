@@ -111,5 +111,93 @@ import Foundation
     unavailable.flush()
     try check(unavailable.needsExport && unavailable.text == partial,
       "An unwritable location keeps the in-memory draft available for export")
+    try commandHistory(in: root.appending(path: "commands"), check: check)
+  }
+
+  private static func commandHistory(in root: URL, check: (Bool, String) throws -> Void) throws {
+    let song = Opus()
+    let shelf = StrudelDrafts3(directory: root)
+    shelf.cycles = 4
+    shelf.bar = 1
+    try check(!shelf.canUndo && !shelf.canRedo, "Lesson controls do not record draft history")
+    shelf.load(song, bar: 2)
+    let original = shelf.selected
+    let path = root.appending(path: "motif.strudel")
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    let code = "// Bandroom cycles 4\nnote(\"a4\")"
+    try Data(code.utf8).write(to: path)
+    shelf.open(path)
+    let imported = shelf.selected
+    try FileManager.default.removeItem(at: path)
+    let cursor = StrudelPosition3(location: 3, length: 5, scrollY: 30)
+    shelf.position = cursor
+    shelf.text = code + "\n// scratch 🎵"
+    let edited = shelf.text
+    shelf.undo()
+    try check(!shelf.canUndo && shelf.canRedo && shelf.selected == original && shelf.items.count == 1,
+      "Undo import restores the previous tab")
+    shelf.redo()
+    try check(shelf.selected == imported && shelf.text == edited && shelf.position == cursor &&
+      shelf.cycles == 4 && shelf.bar == 2, "Redo import restores latest code without rereading the file")
+    let oldName = shelf.name
+    shelf.rename("Line A")
+    shelf.bar = 0
+    shelf.cycles = 3
+    shelf.select(original)
+    shelf.undo()
+    try check(shelf.selected == imported && shelf.bar == 0 && shelf.cycles == 4 && shelf.text == edited,
+      "Undo placement follows the affected tab after switching")
+    shelf.undo()
+    shelf.undo()
+    try check(shelf.bar == 2 && shelf.name == oldName && shelf.position == cursor,
+      "Undo bar and rename preserve the native selection")
+    shelf.redo()
+    shelf.redo()
+    shelf.redo()
+    try check(shelf.name == "Line A" && shelf.bar == 0 && shelf.cycles == 3 && !shelf.canRedo,
+      "Redo metadata in original order")
+    shelf.example()
+    let previousOrder = shelf.items.map(\.id)
+    shelf.select(imported)
+    shelf.remove()
+    shelf.undo()
+    try check(shelf.selected == imported && shelf.text == edited && shelf.items.map(\.id) == previousOrder &&
+      shelf.name == "Line A" && shelf.position == cursor, "Restore a deleted draft at its original index")
+    shelf.redo()
+    try check(!shelf.items.contains { $0.id == imported }, "Redo targets the deleted document ID")
+    shelf.undo()
+    shelf.rename("")
+    try check(shelf.canRedo, "Rejected command leaves redo intact")
+    shelf.rename("Line B")
+    try check(!shelf.canRedo, "A new edit clears the forward branch")
+    shelf.undo()
+    shelf.position = StrudelPosition3()
+    try check(shelf.canRedo, "Cursor movement does not consume redo")
+    shelf.text += "\n// next take"
+    shelf.flush()
+    try check(!shelf.canRedo, "Editing source invalidates a pending document redo")
+    let reopened = StrudelDrafts3(directory: root)
+    reopened.load(song, bar: 0)
+    try check(!reopened.canUndo && !reopened.canRedo && reopened.text == shelf.text,
+      "Persist current documents only, never history")
+    let projectFolder = root.appending(path: song.id.uuidString)
+    let index = projectFolder.appending(path: "index.plist")
+    let backup = projectFolder.appending(path: "backup.plist")
+    let frozen = shelf.items.map(\.id)
+    try FileManager.default.moveItem(at: index, to: backup)
+    try FileManager.default.createDirectory(at: index, withIntermediateDirectories: false)
+    shelf.undo()
+    try check(shelf.needsExport && shelf.items.map(\.id) == frozen && shelf.canUndo && !shelf.canRedo,
+      "An index write failure preserves the shelf and does not move the history cursor")
+    try FileManager.default.removeItem(at: index)
+    try FileManager.default.moveItem(at: backup, to: index)
+    shelf.undo()
+    try check(!shelf.needsExport && shelf.items.count == 2 && shelf.canRedo,
+      "Retry the same undo after storage recovery")
+    shelf.load(Opus(), bar: 0)
+    try check(!shelf.canUndo && !shelf.canRedo, "No draft history crosses project boundaries")
+    for i in 1...45 { shelf.rename("Take \(i)") }
+    for _ in 1...45 { shelf.undo() }
+    try check(!shelf.canUndo && shelf.name == "Take 5", "Draft history retains at most forty commands")
   }
 }

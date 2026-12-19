@@ -199,11 +199,9 @@ extension StudioView3 {
         pad(s.l("版本", "Versions"), "clock.arrow.circlepath", false, 30) { show(.versions) }
       }
       Spacer(minLength: 0)
-      pad("", "arrow.uturn.backward", false, 30) { d.history(false) }.disabled(d.undo.isEmpty)
-        .keyboardShortcut("z").accessibilityLabel(s.l("撤销", "Undo"))
+      pad("", "arrow.uturn.backward", false, 30) { d.history(false) }.disabled(!d.canUndo).accessibilityLabel(d.undoTitle).help(d.undoTitle)
       if width >= 560 {
-        pad("", "arrow.uturn.forward", false, 30) { d.history(true) }.disabled(d.redo.isEmpty)
-          .keyboardShortcut("z", modifiers: [.shift, .command]).accessibilityLabel(s.l("重做", "Redo"))
+        pad("", "arrow.uturn.forward", false, 30) { d.history(true) }.disabled(!d.canRedo).accessibilityLabel(d.redoTitle).help(d.redoTitle)
       }
       if width >= 820 {
         pad("", "minus.magnifyingglass", false, 30) { zoom = max(1, zoom / 2) }.disabled(zoom == 1)
@@ -214,8 +212,7 @@ extension StudioView3 {
       }
       if width < 560 {
         Menu {
-          Button(s.l("重做", "Redo")) { d.history(true) }.disabled(d.redo.isEmpty)
-            .keyboardShortcut("z", modifiers: [.shift, .command])
+          Button(d.redoTitle) { d.history(true) }.disabled(!d.canRedo)
           TrackChanges3(d: d, choose: perform)
         } label: {
           face("", "ellipsis.circle", false, 30)

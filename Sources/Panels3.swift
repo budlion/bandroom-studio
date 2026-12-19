@@ -595,6 +595,7 @@ struct TonePanel3: View {
 
 struct OutputOptions3: View {
   @ObservedObject var d: Desk3
+  var preferences: PreferenceHistory3? = nil
   @State private var devices = [AudioPort3]()
   var body: some View {
     #if os(macOS)
@@ -621,15 +622,15 @@ struct OutputOptions3: View {
         }.accessibilityLabel(tr("刷新设备", "Refresh devices"))
       }.onAppear { refresh() }
     #endif
-    Picker(tr("WAV 采样率", "WAV rate"), selection: $d.rate) {
+    Picker(tr("WAV 采样率", "WAV rate"), selection: preferences?.track($d.rate) ?? $d.rate) {
       ForEach([44100, 48000, 96000], id: \.self) { v in Text("\(String(v)) Hz") }
     }
-    Picker(tr("位深", "Bit depth"), selection: $d.bits) {
+    Picker(tr("位深", "Bit depth"), selection: preferences?.track($d.bits) ?? $d.bits) {
       Text("16 bit").tag(16)
       Text("24 bit").tag(24)
       Text("32 float").tag(32)
     }
-    WAVTailPicker3(d: d)
+    WAVTailPicker3(d: d, preferences: preferences)
   }
   private func refresh() {
     DispatchQueue.global(qos: .utility).async {

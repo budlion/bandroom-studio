@@ -51,7 +51,11 @@ struct Root3: View {
   @Environment(\.scenePhase) private var phase
   var body: some View {
     ZStack {
-      if s.producing { StudioView3(s: s, d: d) } else { Rack(s: s) }
+      if s.producing {
+        StudioView3(s: s, d: d)
+      } else {
+        Rack(s: s).focusedSceneValue(\.musicEdits3, s.stageHistoryAvailable ? .stage(s) : nil)
+      }
     }.settle3(s.producing, .navigation, travel: 0)
       .onAppear { s.desk = d }
       .onChange(of: phase) { _, value in
@@ -73,9 +77,10 @@ struct Root3: View {
 
 struct WAVTailPicker3: View {
   @ObservedObject var d: Desk3
+  var preferences: PreferenceHistory3? = nil
   var body: some View {
     let duration = d.score.duration
-    Picker(tr("WAV 尾音", "WAV tail"), selection: $d.wavTail) {
+    Picker(tr("WAV 尾音", "WAV tail"), selection: preferences?.track($d.wavTail) ?? $d.wavTail) {
       Text(tr("关闭", "Off")).tag(0)
       ForEach(1...Render3.maxTailSeconds, id: \.self) { seconds in
         Text(tr("\(seconds) 秒", "\(seconds) s")).tag(seconds)
@@ -171,6 +176,7 @@ struct StudioView3: View {
       }
     }
     .focusedSceneValue(\.studioMenu3, menuTarget)
+    .focusedSceneValue(\.musicEdits3, canNavigate ? .score(d) : nil)
     .sheet(item: Binding(get: { coversDesk ? nil : d.sheet }, set: { d.sheet = $0 })) { which in
       modal(which).preferredColorScheme(skin.scheme)
     }
@@ -341,10 +347,8 @@ struct StudioView3: View {
         }
         Menu {
           if editing {
-            Button(s.l("撤销", "Undo")) { d.history(false) }.disabled(d.undo.isEmpty)
-              .keyboardShortcut("z")
-            Button(s.l("重做", "Redo")) { d.history(true) }.disabled(d.redo.isEmpty)
-              .keyboardShortcut("z", modifiers: [.shift, .command])
+            Button(d.undoTitle) { d.history(false) }.disabled(!d.canUndo)
+            Button(d.redoTitle) { d.history(true) }.disabled(!d.canRedo)
             Divider()
           }
           ForEach(tools.indices, id: \.self) { i in

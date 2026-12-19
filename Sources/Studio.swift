@@ -136,6 +136,7 @@ final class Studio: ObservableObject {
     desk.tab = take.parts[0].instrument == 4 ? 4 : 0
     desk.hint = l("已插入演奏，可一步撤销。", "Take inserted. Undo removes the entire take.")
     lastTake = nil
+    takeGeneration = UUID()
   }
 
   @Published var producing=true
@@ -211,12 +212,27 @@ final class Studio: ObservableObject {
   @Published var span = 0
   var inputMode = false
   let audio = Audio()
-  var undoStack = [Song](), mic = [Float](), timer: Timer?, origin = 0, limit = 0
+  // Keep the voice bytes in Song and decode only if the voice really changes.
+  // The selection belongs to its score, even when a track is added or removed.
+  struct StageStep {
+    let song: Song
+    let track: Int, bar: Int
+    let take: PerformanceTake3?
+    let takeGeneration: UUID
+    let revision: UUID
+  }
+  private typealias StageHistory = CommandHistory3<StageStep, StudioAction3>
+  private var history = StageHistory { $0.revision == $1.revision }
+  var undoStack: [StageStep] { history.undoStates }
+  var redoStack: [StageStep] { history.redoStates }
+  private var takeGeneration = UUID()
+  private var recordingSnapshotted = false
+  var mic = [Float](), timer: Timer?, origin = 0, limit = 0
   var queue = [Note](), next = 0, beat = 0, recorder: AVAudioRecorder?, preview: AVAudioPlayer?
   private struct Workspace {
     var song: Song
     var track: Int, bar: Int
-    var history: [Song]
+    var history: StageHistory
     var dirty: Bool
   }
   private var workspaces = [Genre: Workspace]()
@@ -268,7 +284,7 @@ final class Studio: ObservableObject {
       if let cached = workspaces[style] {
         try install(cached.song)
         dirty = cached.dirty
-        undoStack = cached.history
+        history = cached.history
         select(cached.track, cached.bar)
       } else if try !restoreStage(style) {
         try install(style == .rock ? .rock() : .classical())
@@ -297,7 +313,7 @@ final class Studio: ObservableObject {
     do {
       let voice = value.voice == song.voice ? mic : try value.voice.map { try decode($0) } ?? []
       stop()
-      snapshot()
+      snapshot(.script)
       lastTake = nil
       song = value
       mic = voice
@@ -357,6 +373,7 @@ final class Studio: ObservableObject {
     let value = song, revision = stageRevision
     do {
       try stageIO.sync { try writeStage(value, revision: revision, recovery: false) }
+      if auditionBase != nil { snapshot(.addTrack) }
       auditionBase = nil
       dirty = false
       notice = l("已保存", "Saved")
@@ -402,24 +419,69 @@ final class Studio: ObservableObject {
     }
     producing = true
   }
+  var stageHistoryAvailable: Bool {
+    !rec && !busy && !opening && !exporting && alert.isEmpty && sheet.isEmpty && practice == nil
+  }
+  var canUndo: Bool { stageHistoryAvailable && history.undoAction != nil }
+  var canRedo: Bool { stageHistoryAvailable && history.redoAction != nil }
+  var undoTitle: String { l("撤销", "Undo") + (history.undoAction.map { " " + $0.name } ?? "") }
+  var redoTitle: String { l("重做", "Redo") + (history.redoAction.map { " " + $0.name } ?? "") }
+  private var currentStep: StageStep {
+    StageStep(song: auditionBase?.song ?? song, track: auditionBase?.track ?? track, bar: bar,
+      take: lastTake, takeGeneration: takeGeneration, revision: stageRevision)
+  }
   func snapshot() {
-    undoStack.append(auditionBase?.song ?? song)
-    if undoStack.count > 40 { undoStack.removeFirst() }
+    switch sheet {
+    case "library": snapshot(.tracks)
+    case "reverb": snapshot(.space)
+    case "blueprint", "scenes": snapshot(.rig)
+    case "title": snapshot(.title)
+    case "section", "chord", "loop", "bpm": snapshot(.timeline)
+    default: snapshot(.notes)
+    }
+  }
+  func snapshot(_ action: StudioAction3) {
+    // Record one change on the first actual edit of a take. An empty pass
+    // during count-in must not consume a history slot or discard redo.
+    if rec {
+      if recordingSnapshotted { return }
+      recordingSnapshotted = true
+    }
+    history.capture(currentStep, label: rec ? .recording : action)
     dirty = true
+  }
+  /// User-initiated replacement is an edit. Initial restore and style switches
+  /// use install directly so that unrelated workspaces keep their own history.
+  func replacePerformance(_ next: Song) throws {
+    stop()
+    let previous = currentStep
+    let old = next.genre == song.genre ? nil : workspaces[next.genre]
+    let prior = history
+    try install(next)
+    if next.genre == previous.song.genre {
+      history = prior
+      history.capture(previous, label: .project)
+    } else if let old {
+      let base = StageStep(song: old.song, track: old.track, bar: old.bar, take: nil,
+        takeGeneration: takeGeneration, revision: UUID())
+      history = old.history
+      history.capture(base, label: .project)
+    }
   }
   func install(_ a: Song) throws {
     let voice = try a.voice.map { try decode($0) } ?? []
     stop()
     if song.genre != a.genre {
       workspaces[song.genre] = Workspace(
-        song: song, track: track, bar: bar, history: undoStack, dirty: dirty)
+        song: auditionBase?.song ?? song, track: auditionBase?.track ?? track, bar: bar,
+        history: history, dirty: dirty)
       workspaces[a.genre] = nil
     }
     lastTake = nil
     song = a
     audio.mix.setGuitar(a)
     mic = voice
-    undoStack = []
+    history = StageHistory { $0.revision == $1.revision }
     dirty = false
     track = a.genre == .rock ? 1 : 0
     bar = 0
@@ -429,14 +491,47 @@ final class Studio: ObservableObject {
     input = nil
     analysis = []
   }
-  func undo() {
+  func undo() { moveHistory(forward: false) }
+  func redo() { moveHistory(forward: true) }
+  private func moveHistory(forward: Bool) {
+    guard stageHistoryAvailable else { return }
+    let current = currentStep
+    var voice = mic
+    let target: StageStep
+    do {
+      guard let next = try history.step(forward: forward, current: current, validate: { step in
+        if step.song.voice != current.song.voice {
+          voice = try step.song.voice.map { try decode($0) } ?? []
+        }
+      }) else { return }
+      target = next
+    } catch {
+      alert = l("录音无法读取，当前演奏未变。", "Could not read the recording. Your performance is unchanged.")
+      return
+    }
     stop()
-    guard let a = undoStack.popLast() else { return }
-    if song.voice != a.voice { mic = (try? a.voice.map { try decode($0) }) ?? [] }
-    lastTake = nil
-    song = a
+    // A consumed or superseded take cannot become available for insertion again.
+    lastTake = target.takeGeneration == takeGeneration ? target.take : nil
+    mic = voice
+    song = target.song
     dirty = true
-    select(song.tracks.contains(track) ? track : 0, min(bar, song.bars - 1))
+    select(song.tracks.contains(target.track) ? target.track : 0, clip(target.bar, 0, song.bars - 1))
+  }
+  func setStageTempo(_ bpm: Int) {
+    let value = clip(bpm, 50, 210)
+    guard value != song.bpm else { return }
+    stop()
+    snapshot(.timeline)
+    song.bpm = value
+  }
+  func setStageLoop(_ enabled: Bool, range: ClosedRange<Int>? = nil) {
+    let start = range?.lowerBound ?? song.lo
+    let end = range?.upperBound ?? song.hi
+    guard start >= 0, end < song.bars, enabled != song.loop || start != song.lo || end != song.hi else { return }
+    snapshot(.timeline)
+    song.lo = start
+    song.hi = end
+    song.loop = enabled
   }
   func openInstruments(_ preferred: Int) {
     let target = preferred != 4 && cn.indices.contains(preferred) ? preferred : (track == 4 ? 0 : track)
@@ -463,7 +558,7 @@ final class Studio: ObservableObject {
   }
   func splice(_ i: Int, _ count: Int, _ add: Int, copy: Bool = false) {
     stop()
-    snapshot()
+    snapshot(.timeline)
     song.splice(i, count, add, copy: copy)
     select(track, min(song.bars - 1, copy ? i : bar))
   }
@@ -488,7 +583,10 @@ final class Studio: ObservableObject {
     queueStart = bar
     let first = bar * 16
     limit = (!audition && song.loop ? song.hi + 1 : song.bars) * 16
-    if record { lastTake = nil }
+    if record {
+      takeGeneration = UUID()
+      lastTake = nil
+    }
     rec = record
     running = true
     let recordMic = record && track == 4
@@ -528,7 +626,6 @@ final class Studio: ObservableObject {
     next = 0
     beat = first
     if record && !recordMic {
-      snapshot()
       for i in 1...4 { click(first - 4 * i) }
     }
     timer = Timer(timeInterval: 0.014, repeats: true) { [weak self] _ in self?.tick() }
@@ -620,7 +717,7 @@ final class Studio: ObservableObject {
         let samples = try decode(data)
         let d = min(limit - micBar * 16, Int(ceil(Double(samples.count) / (44100 * song.step))))
         guard d > 0, song.events.filter({ $0.t != 4 }).count < 16384 else { throw Failure.invalid }
-        snapshot()
+        snapshot(.recording)
         song.voice = data
         mic = samples
         song.events.removeAll { $0.t == 4 }
@@ -630,6 +727,7 @@ final class Studio: ObservableObject {
       } catch { alert = l("未取得有效录音", "No recording captured") }
     }
     if wasRecording {
+      recordingSnapshotted = false
       lastTake = PerformanceTake3(song, events: recorded, first: queueStart * 16, micFrames: mic.count)
       recorded.removeAll()
       if checkpoint { checkpointRecording() }
@@ -680,6 +778,7 @@ final class Studio: ObservableObject {
           Int((Double(audio.mix.now - origin + tail) / (44100 * song.step)).rounded()) - e.s, 1,
           limit - e.s)
       }
+      snapshot()
       song.events.append(e)
       recorded.append(e)
       dirty = true
