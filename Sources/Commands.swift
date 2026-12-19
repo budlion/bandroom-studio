@@ -124,11 +124,11 @@
     static func printJSON(_ value: Any) throws {
       let bytes = try JSONSerialization.data(
         withJSONObject: value, options: [.sortedKeys, .withoutEscapingSlashes])
-      FileHandle.standardOutput.write(bytes + Data([10]))
+      try FileHandle.standardOutput.write(contentsOf: bytes + Data([10]))
     }
     static func bytes(_ path: String) throws -> Data {
-      if path == "-" { return FileHandle.standardInput.readDataToEndOfFile() }
-      let url = URL(fileURLWithPath: path)
+      if path == "-" { return try FileHandle.standardInput.readToEnd() ?? Data() }
+      let url = URL(filePath: path)
       guard (try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) <= 140_000_000 else {
         throw ScoreError("File too large")
       }
@@ -256,7 +256,7 @@
           "seconds": Double(s.bars * 16) * s.step, "tracks": used,
         ]
         if let dest = options["--out"] {
-          let dir = URL(fileURLWithPath: dest, isDirectory: true)
+          let dir = URL(filePath: dest, directoryHint: .isDirectory)
           var stems = [Int]()
           if let arg = options["--stems"] {
             if arg == "all" {
@@ -272,18 +272,18 @@
           }
           let fm = FileManager.default
           let names = ["song.json", "mix.wav", "score.mid"] + stems.map { "track-\($0).wav" }
-          for name in names where fm.fileExists(atPath: dir.appendingPathComponent(name).path) {
+          for name in names where Files3.exists(dir.appending(path: name)) {
             throw ScoreError("Output exists. Choose a new directory.")
           }
           try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-          try data.write(to: dir.appendingPathComponent(names[0]), options: .withoutOverwriting)
-          try s.wav().write(to: dir.appendingPathComponent(names[1]), options: .withoutOverwriting)
-          try s.midi().write(to: dir.appendingPathComponent(names[2]), options: .withoutOverwriting)
+          try data.write(to: dir.appending(path: names[0]), options: .withoutOverwriting)
+          try s.wav().write(to: dir.appending(path: names[1]), options: .withoutOverwriting)
+          try s.midi().write(to: dir.appending(path: names[2]), options: .withoutOverwriting)
           for t in stems {
             try s.wav(t).write(
-              to: dir.appendingPathComponent("track-\(t).wav"), options: .withoutOverwriting)
+              to: dir.appending(path: "track-\(t).wav"), options: .withoutOverwriting)
           }
-          result["files"] = names.map { dir.appendingPathComponent($0).path }
+          result["files"] = names.map { dir.appending(path: $0).path(percentEncoded: false) }
         } else if options["--stems"] != nil {
           throw ScoreError("Stems require --out")
         }

@@ -8,7 +8,7 @@ struct Peaks3: Sendable {
   var duration = 0.0
   static func read(_ data: Data) throws -> Peaks3 {
     guard !data.isEmpty, data.count <= 180 * 1024 * 1024 else { throw OpusError("录音大小超限") }
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try data.write(to: url)
     defer { try? FileManager.default.removeItem(at: url) }
     let file = try AVAudioFile(forReading: url)

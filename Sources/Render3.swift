@@ -23,7 +23,7 @@ private final class Bank3 {
       guard known.l.count <= limit else { throw OpusError("脉冲响应请限制在 12 秒内") }
       return known
     }
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try data.write(to: url)
     defer { try? FileManager.default.removeItem(at: url) }
     let file = try AVAudioFile(forReading: url)
@@ -624,11 +624,11 @@ private final class RemixPackage3 {
     let manifest = Manifest(frames: frames, tailSeconds: tail, dry: dry)
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
-    try encoder.encode(manifest).write(to: directory.appendingPathComponent("manifest.json"))
+    try encoder.encode(manifest).write(to: directory.appending(path: "manifest.json"))
     let header = Bounce3.wavHeader(frames: frames, rate: manifest.rate, bits: manifest.bits)
     let names = dry.map(\.file) + manifest.returns + [manifest.reference]
     files = try names.map { name in
-      let url = directory.appendingPathComponent(name)
+      let url = directory.appending(path: name)
       try header.write(to: url, options: .withoutOverwriting)
       let handle = try FileHandle(forWritingTo: url)
       try handle.seekToEnd()
@@ -692,11 +692,11 @@ enum Render3 {
   /// mastered bounce from the same pass, including any stateful plug-ins.
   static func remix(_ score: Opus, to directory: URL, tail: Double = 0) throws -> Bounce3 {
     let fm = FileManager.default
-    guard !fm.fileExists(atPath: directory.path) else {
+    guard !Files3.exists(directory) else {
       throw OpusError("输出目录已存在，请指定新目录")
     }
-    let stage = directory.deletingLastPathComponent().appendingPathComponent(
-      "Bandroom-Remixing-" + UUID().uuidString, isDirectory: true)
+    let stage = directory.deletingLastPathComponent().appending(
+      path: "Bandroom-Remixing-" + UUID().uuidString, directoryHint: .isDirectory)
     try fm.createDirectory(at: stage, withIntermediateDirectories: false)
     defer { try? fm.removeItem(at: stage) }
     let result = try bounce(score, solo: nil, tail: tail, directory: stage, progress: nil)

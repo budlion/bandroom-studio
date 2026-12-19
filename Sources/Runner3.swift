@@ -25,10 +25,10 @@
       _ project: Opus, _ scope: Selection3, _ paths: (String, String), _ url: URL, _ destination: String
     ) throws {
       let fm = FileManager.default
-      let dest = URL(fileURLWithPath: destination, isDirectory: true)
-      guard !fm.fileExists(atPath: dest.path) else { throw OpusError("Choose a new output directory.") }
+      let dest = URL(filePath: destination, directoryHint: .isDirectory)
+      guard !Files3.exists(dest) else { throw OpusError("Choose a new output directory.") }
       func candidate(_ path: String, _ name: String) throws -> Candidate3 {
-        let file = URL(fileURLWithPath: path)
+        let file = URL(filePath: path)
         let attrs = try file.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
         guard path != "-", attrs.isRegularFile == true, let size = attrs.fileSize, size <= 1_048_576 else {
           throw OpusError("Each proposal must be a regular file of at most 1 MiB.")
@@ -45,14 +45,15 @@
         if let blocked = clip.blocked { throw OpusError(blocked) }
         guard clip.lufs.isFinite, clip.lufs > -70 else { throw OpusError("Cannot match this quiet take.") }
       }
-      let temp = dest.deletingLastPathComponent().appendingPathComponent("Bandroom-Listen-" + UUID().uuidString)
+      let temp = dest.deletingLastPathComponent().appending(
+        path: "Bandroom-Listen-" + UUID().uuidString, directoryHint: .isDirectory)
       try fm.createDirectory(at: temp, withIntermediateDirectories: true)
       defer { try? fm.removeItem(at: temp) }
       let names = ["original", "A", "B", "AB"]
       var rows = [[String: Any]]()
       for (index, clip) in clips.enumerated() {
         let file = names[index] + ".wav"
-        try clip.wav.write(to: temp.appendingPathComponent(file), options: .atomic)
+        try clip.wav.write(to: temp.appending(path: file), options: .atomic)
         var entry: [String: Any] = [
           "file": file, "originalLUFS": clip.lufs, "appliedGain": Double(clip.gain), "seconds": clip.seconds,
         ]
@@ -64,7 +65,7 @@
         "combined": ideas.count == 3, "targetLUFS": clips.map(\.lufs).min()!,
       ]
       let data = try JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys])
-      try data.write(to: temp.appendingPathComponent("comparison.json"), options: .atomic)
+      try data.write(to: temp.appending(path: "comparison.json"), options: .atomic)
       guard try Files3.hash(Files3.read(url)) == scope.base else {
         throw OpusError("Project changed while rendering.")
       }
@@ -197,7 +198,8 @@
         }
       }
       let mixOnly = only == "mix"
-      let patternInput = URL(fileURLWithPath: source).pathExtension.lowercased() == "strudel"
+      let url = URL(filePath: source)
+      let patternInput = url.pathExtension.lowercased() == "strudel"
       let patternOutput = only == "strudel" || only == "strudel-source"
       guard cycles == nil || patternInput || patternFile != nil, startBar == nil || patternFile != nil,
         !(patternInput && patternFile != nil),
@@ -210,7 +212,6 @@
         !remix || (writesAudio && !mixOnly && stems.isEmpty)
       else { throw OpusError(usage) }
       let old: Opus
-      let url = URL(fileURLWithPath: source)
       let initial: Data?
       switch source {
       case "demo":
@@ -253,7 +254,7 @@
         }
         if let plugin {
           guard out == nil, only == nil, accepted == nil, tail == nil else { throw OpusError(usage) }
-          let data = try ArrangementPlugin3.read(URL(fileURLWithPath: plugin))
+          let data = try ArrangementPlugin3.read(URL(filePath: plugin))
           let manifest = try ArrangementPlugin3.parse(data)
           let candidate = try ArrangementHost3.plan(manifest, source: s, scope: scope)
           try Commands.printJSON(JSONSerialization.jsonObject(with: JSONEncoder().encode(candidate.proposal)))
@@ -281,7 +282,7 @@
         s = suggestion.score
       }
       if let patternFile {
-        s = try Strudel3.read(Strudel3.bytes(URL(fileURLWithPath: patternFile)),
+        s = try Strudel3.read(Strudel3.bytes(URL(filePath: patternFile)),
           cycles: cycles, into: s, bar: startBar ?? 0)
       }
       if let code { s = try s.scripted(String(decoding: Commands.bytes(code), as: UTF8.self)) }
@@ -292,7 +293,7 @@
           guard !zones.isEmpty else { throw OpusError("请选择古筝或二胡") }
           s.parts[x.i].zones = zones
         } else {
-          let path = URL(fileURLWithPath: x.path)
+          let path = URL(filePath: x.path)
           try s.loadAudio(
             Files3.read(path), path.lastPathComponent, kind: x.kind, index: x.i, at: x.q,
             root: x.root, velocity: x.vel)
@@ -332,14 +333,14 @@
         return
       }
       let fm = FileManager.default
-      let dest = URL(fileURLWithPath: out, isDirectory: true)
-      guard !fm.fileExists(atPath: dest.path) else { throw OpusError("输出目录已存在，请指定新目录") }
-      let tmp = dest.deletingLastPathComponent().appendingPathComponent(
-        "Bandroom-Exporting-" + UUID().uuidString)
+      let dest = URL(filePath: out, directoryHint: .isDirectory)
+      guard !Files3.exists(dest) else { throw OpusError("输出目录已存在，请指定新目录") }
+      let tmp = dest.deletingLastPathComponent().appending(
+        path: "Bandroom-Exporting-" + UUID().uuidString, directoryHint: .isDirectory)
       try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
       defer { try? fm.removeItem(at: tmp) }
       func save(_ name: String, _ data: Data) throws {
-        try data.write(to: tmp.appendingPathComponent(name), options: .atomic)
+        try data.write(to: tmp.appending(path: name), options: .atomic)
       }
       if let pattern {
         try save(only == "strudel-source" ? "original.strudel" : "notes.strudel", pattern)
@@ -353,7 +354,7 @@
       if writesAudio {
         func writeWave(_ id: UUID?, _ file: String) throws {
           let bounce = remix && id == nil
-            ? try Render3.remix(s, to: tmp.appendingPathComponent("remix", isDirectory: true), tail: tail ?? 0)
+            ? try Render3.remix(s, to: tmp.appending(path: "remix", directoryHint: .isDirectory), tail: tail ?? 0)
             : try Render3.render(s, solo: id, tail: tail ?? 0)
           try save(file, bounce.wav(rate: rate, bits: bits))
           if id == nil {

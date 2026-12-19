@@ -15,6 +15,13 @@ extension Opus {
 }
 
 enum Files3 {
+  /// A directory URL can still collide with a regular file. Check its decoded
+  /// filesystem name without the directory hint's trailing slash.
+  static func exists(_ url: URL) -> Bool {
+    var path = url.path(percentEncoded: false)
+    while path.last == "/" && path != "/" { path.removeLast() }
+    return FileManager.default.fileExists(atPath: path)
+  }
   static func read(_ url: URL) throws -> Data {
     guard (try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) <= Opus.maxProjectBytes
     else { throw OpusError("文件过大") }
