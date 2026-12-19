@@ -141,7 +141,7 @@ struct StrudelPanel3: View {
   @State private var busy = false
   @State private var importing = false
   @State private var confirm = false
-  @State private var output = Document(Data())
+  @State private var output = ExportFile3()
   @State private var saving = false
   @State private var filename = ""
   @State private var player: Preview3?
@@ -355,9 +355,8 @@ struct StrudelPanel3: View {
         }
       } catch { status = error.localizedDescription }
     }
-    .fileExporter(
-      isPresented: $saving, document: output,
-      contentType: filename.hasSuffix(".wav") ? .wav : .data, defaultFilename: filename
+    .exportFile3(
+      isPresented: $saving, item: output, defaultFilename: filename
     ) { result in
       if case .failure(let error) = result { status = error.localizedDescription }
     }
@@ -365,7 +364,7 @@ struct StrudelPanel3: View {
 
   private func save(_ data: Data, _ name: String) {
     filename = name
-    output = Document(data)
+    output = ExportFile3(data, format: name.hasSuffix(".wav") ? .previewWAV : .data)
     saving = true
   }
 

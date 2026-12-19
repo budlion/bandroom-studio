@@ -65,7 +65,7 @@ struct IdeaDesk3: View {
   @State private var timer: Task<Void, Never>?
   @State private var saving = false
   @State private var exporting: IdeaSession3.ExportStamp?
-  @State private var output = Document(Data())
+  @State private var output = ExportFile3()
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       HStack {
@@ -108,12 +108,16 @@ struct IdeaDesk3: View {
       revoke()
       session.reset()
     }
-    .fileExporter(
-      isPresented: $saving, document: output, contentType: .wav,
-      defaultFilename: "Bandroom-\(session.selected)"
+    .exportFile3(
+      isPresented: $saving, item: output,
+      defaultFilename: "Bandroom-\(session.selected)",
+      onCancellation: {
+        output = ExportFile3()
+        exporting = nil
+      }
     ) { result in
       if case .success = result, let exporting { session.recordExport(exporting) }
-      output = Document(Data())
+      output = ExportFile3()
       exporting = nil
     }
   }
@@ -293,7 +297,7 @@ struct IdeaDesk3: View {
           }.buttonStyle(.borderedProminent)
           Button(tr("导出试听 WAV", "Export WAV")) {
             exporting = session.exportStamp
-            output = Document(current.wav)
+            output = ExportFile3(current.wav, format: .previewWAV)
             saving = true
           }
         }.disabled(current.blocked != nil)

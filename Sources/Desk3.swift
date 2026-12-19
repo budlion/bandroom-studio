@@ -27,7 +27,7 @@ final class Desk3: ObservableObject {
   @Published var error = ""
   @Published var progress: Double?
   @Published var playing = false
-  @Published var output = Document(Data())
+  @Published var output = ExportFile3()
   @Published var saving = false
   @Published var importing = false
   @Published var rate = 48000
@@ -41,7 +41,7 @@ final class Desk3: ObservableObject {
   @Published var invitation: Selection3?
   @Published var incomingIdea: Candidate3?
   var inviteDeadline = Date.distantPast
-  var kind = "project", filename = "", type: UTType = .data
+  var kind = "project", filename = ""
   func setLoop(_ next: BarLoop3?) {
     attempt { try commit(.loop(next)) }
   }
@@ -334,11 +334,10 @@ final class Desk3: ObservableObject {
   func export(_ data: Data, _ format: String, title: String, suffix: String) {
     let ext =
       ["staff", "number", "tab"].contains(format) ? "html" : format == "stem" ? "wav" : format
-    type = UTType(filenameExtension: ext) ?? .data
     filename =
       (String(title.prefix(max(1, 63 - suffix.count))) + "-" + String(suffix.prefix(62)))
       .replacingOccurrences(of: "/", with: "-") + "." + ext
-    output = Document(data)
+    output = ExportFile3(data, suffix: ext)
     saving = true
   }
   func request(_ type: String) {
