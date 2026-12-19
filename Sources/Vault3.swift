@@ -9,8 +9,8 @@ final class Vault3 {
     folder = url
     self.byteLimit = byteLimit
   }
-  var current: URL { folder.appendingPathComponent("current.json") }
-  var backup: URL { folder.appendingPathComponent("previous.json") }
+  var current: URL { folder.appending(path: "current.json") }
+  var backup: URL { folder.appending(path: "previous.json") }
   func sizes() -> [String: Int64] {
     var result = [String: Int64]()
     for file in [current] + versions() {
@@ -45,7 +45,7 @@ final class Vault3 {
       let file =
         formatter.string(from: Date()) + " · " + shortName + " · " + UUID().uuidString.prefix(5)
         + ".json"
-      try data.write(to: folder.appendingPathComponent(String(file)), options: .atomic)
+      try data.write(to: folder.appending(path: String(file)), options: .atomic)
     } else {
       if let raw = try? Files3.read(current) {
         let unchanged = lastWrittenDigest.map { Files3.hash(raw) == $0 } ?? false

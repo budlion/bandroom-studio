@@ -195,7 +195,7 @@ extension Opus {
     guard !data.isEmpty, data.count <= 180 * 1024 * 1024, parts.indices.contains(index) else {
       throw Failure.invalid
     }
-    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try data.write(to: file)
     defer { try? FileManager.default.removeItem(at: file) }
     let a = try AVAudioFile(forReading: file)

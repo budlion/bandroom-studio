@@ -10,7 +10,7 @@ import SwiftUI
       let args = CommandLine.arguments
       if args.dropFirst().first == "--cli" {
         do { try Commands.main(Array(args.dropFirst(2))) } catch {
-          FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+          try? FileHandle.standardError.write(contentsOf: Data((error.localizedDescription + "\n").utf8))
           exit(1)
         }
         return

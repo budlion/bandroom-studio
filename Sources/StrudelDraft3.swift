@@ -309,7 +309,7 @@ import SwiftUI
     codeChanged = false
     error = ""
     needsExport = false
-    if FileManager.default.fileExists(atPath: indexURL.path) {
+    if Files3.exists(indexURL) {
       if let bytes = try? Strudel3.bytes(indexURL), bytes.count <= 65_536,
         let index = try? PropertyListDecoder().decode(Index.self, from: bytes),
         (1...Self.capacity).contains(index.items.count),

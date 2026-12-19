@@ -83,7 +83,7 @@ final class Desk3: ObservableObject {
     session = ProjectSession3(first)
     if let restored {
       hint = restored.1
-    } else if let vault, FileManager.default.fileExists(atPath: vault.current.path) {
+    } else if let vault, Files3.exists(vault.current) {
       error = "会话与备份均无法读取，请从版本库恢复"
     }
     versions = vault?.versions() ?? []

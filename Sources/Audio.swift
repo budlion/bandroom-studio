@@ -67,7 +67,7 @@ enum AudioEngineAPI3 {
 let rate = 44100
 func sampleFrame(_ seconds: Double) -> Int { Int((seconds * 44100).rounded()) }
 func decode(_ data: Data, hz: Double = 44100) throws -> [Float] {
-  let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
   try data.write(to: url)
   defer { try? FileManager.default.removeItem(at: url) }
   let file = try AVAudioFile(forReading: url)

@@ -245,7 +245,7 @@ final class Studio: ObservableObject {
   private let recoveryEnabled: Bool
   private let stageIO = DispatchQueue(label: "studio.bandroom.performance", qos: .userInitiated)
   private func sessionURL(_ genre: Genre, recovery: Bool = false) -> URL {
-    stageFolder.appendingPathComponent(genre.rawValue + (recovery ? ".draft.bandroom" : ".bandroom"))
+    stageFolder.appending(path: genre.rawValue + (recovery ? ".draft.bandroom" : ".bandroom"))
   }
   var session: URL { sessionURL(song.genre) }
   init(restore: Bool = true, stageFolder: URL? = nil, preferences: UserDefaults = .standard) {
@@ -265,7 +265,7 @@ final class Studio: ObservableObject {
   private func restoreStage(_ style: Genre) throws -> Bool {
     for recovery in [true, false] {
       let url = sessionURL(style, recovery: recovery)
-      guard FileManager.default.fileExists(atPath: url.path) else { continue }
+      guard Files3.exists(url) else { continue }
       do {
         let saved = try Song.read(Data(contentsOf: url, options: .mappedIfSafe))
         guard saved.genre == style else { throw Failure.invalid }
@@ -360,7 +360,7 @@ final class Studio: ObservableObject {
     guard bytes.count <= 140_000_000 else { throw OpusError("Performance exceeds the session size limit") }
     try bytes.write(to: sessionURL(value.genre, recovery: recovery), options: .atomic)
     let draft = sessionURL(value.genre, recovery: true)
-    if !recovery && fm.fileExists(atPath: draft.path) { try fm.removeItem(at: draft) }
+    if !recovery && Files3.exists(draft) { try fm.removeItem(at: draft) }
     persistedDraft = recovery ? revision : nil
     preferences.set(value.genre.rawValue, forKey: "Bandroom3.LastGenre")
   }
@@ -601,8 +601,8 @@ final class Studio: ObservableObject {
     }
     if recordMic {
       do {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(
-          UUID().uuidString + ".wav")
+        let url = FileManager.default.temporaryDirectory.appending(
+          path: UUID().uuidString + ".wav")
         let r = try AVAudioRecorder(
           url: url,
           settings: [

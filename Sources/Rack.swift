@@ -1343,7 +1343,7 @@ private let artBank: [String: Image] = {
     #if os(macOS)
       if let im = NSImage(contentsOf: url) { result[name] = Image(nsImage: im) }
     #else
-      if let im = UIImage(contentsOfFile: url.path) { result[name] = Image(uiImage: im) }
+      if let im = UIImage(contentsOfFile: url.path(percentEncoded: false)) { result[name] = Image(uiImage: im) }
     #endif
   }
   return result
